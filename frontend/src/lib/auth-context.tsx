@@ -16,7 +16,7 @@ import { Hub } from 'aws-amplify/utils';
 
 const ROLE_PRIORITY = [
   'SuperAdmin', 'OrgAdmin', 'OrgManager', 'OrgUser',
-  'TeamAdmin', 'TeamManager', 'TeamUser', 'Athlete',
+  'TeamAdmin', 'TeamManager', 'RideLeader', 'TeamUser', 'Athlete',
 ] as const;
 
 export type UserRole = typeof ROLE_PRIORITY[number];

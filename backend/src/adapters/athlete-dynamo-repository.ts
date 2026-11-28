@@ -4,10 +4,37 @@ import { AthleteEntity } from '../entities/athlete.js';
 import { NotFoundError } from '../lib/errors.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 
+function omitUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, value]) => value !== undefined && value !== null),
+  ) as Partial<T>;
+}
+
 export class AthleteDynamoRepository implements AthleteRepository {
   async create(
     athlete: CreateAthleteDto & { athleteId: string; organizationId: string },
   ): Promise<Athlete> {
+    const optionalFields = omitUndefined({
+      dateOfBirth: athlete.dateOfBirth,
+      grade: athlete.grade,
+      jerseyNumber: athlete.jerseyNumber,
+      emergencyContactName: athlete.emergencyContactName,
+      emergencyContactPhone: athlete.emergencyContactPhone,
+      guardians: athlete.guardians,
+      medicalConditions: athlete.medicalConditions,
+      allergies: athlete.allergies,
+      medications: athlete.medications,
+      dietaryNotes: athlete.dietaryNotes,
+      seasonYear: athlete.seasonYear,
+      pitzoneStatus: athlete.pitzoneStatus,
+      duesStatus: athlete.duesStatus,
+      kitOrdered: athlete.kitOrdered,
+      kitPickedUp: athlete.kitPickedUp,
+      teamsGuestUserId: athlete.teamsGuestUserId,
+      stravaAthleteId: athlete.stravaAthleteId,
+      notes: athlete.notes,
+    });
+
     const result = await AthleteEntity.create({
       athleteId: athlete.athleteId,
       organizationId: athlete.organizationId,
@@ -17,11 +44,7 @@ export class AthleteDynamoRepository implements AthleteRepository {
       phone: athlete.phone ?? '',
       status: 'active',
       positions: athlete.positions ?? [],
-      ...(athlete.dateOfBirth != null && { dateOfBirth: athlete.dateOfBirth }),
-      ...(athlete.jerseyNumber != null && { jerseyNumber: athlete.jerseyNumber }),
-      ...(athlete.emergencyContactName != null && { emergencyContactName: athlete.emergencyContactName }),
-      ...(athlete.emergencyContactPhone != null && { emergencyContactPhone: athlete.emergencyContactPhone }),
-      ...(athlete.notes != null && { notes: athlete.notes }),
+      ...optionalFields,
     }).go();
 
     return result.data as unknown as Athlete;

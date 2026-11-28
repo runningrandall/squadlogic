@@ -37,8 +37,8 @@ describe('AuthStack', () => {
     });
   });
 
-  test('creates 8 User Pool Groups', () => {
-    template.resourceCountIs('AWS::Cognito::UserPoolGroup', 8);
+  test('creates 9 User Pool Groups including RideLeader', () => {
+    template.resourceCountIs('AWS::Cognito::UserPoolGroup', 9);
 
     const expectedGroups = [
       'SuperAdmin',
@@ -47,6 +47,7 @@ describe('AuthStack', () => {
       'OrgUser',
       'TeamAdmin',
       'TeamManager',
+      'RideLeader',
       'TeamUser',
       'Athlete',
     ];
@@ -69,8 +70,8 @@ describe('AuthStack', () => {
     );
   });
 
-  test('creates 8 Cedar policies', () => {
-    template.resourceCountIs('AWS::VerifiedPermissions::Policy', 8);
+  test('creates 10 Cedar policies including RideLeader policies', () => {
+    template.resourceCountIs('AWS::VerifiedPermissions::Policy', 10);
   });
 
   test('creates Cognito Identity Source for Verified Permissions', () => {

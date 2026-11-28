@@ -15,6 +15,8 @@ import raceEventRoutes from './handlers/race-events/routes.js';
 import waveConfigRoutes from './handlers/wave-config/routes.js';
 import brandingRoutes from './handlers/branding/routes.js';
 import exportRoutes from './handlers/exports/routes.js';
+import obligationRoutes from './handlers/obligations/routes.js';
+import rosterSyncRoutes from './handlers/roster-sync/routes.js';
 
 export async function buildApp() {
   const app = fastify({ logger: false });
@@ -36,6 +38,8 @@ export async function buildApp() {
   await app.register(waveConfigRoutes);
   await app.register(brandingRoutes);
   await app.register(exportRoutes);
+  await app.register(obligationRoutes);
+  await app.register(rosterSyncRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 

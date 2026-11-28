@@ -4,10 +4,26 @@ import { CoachEntity } from '../entities/coach.js';
 import { NotFoundError } from '../lib/errors.js';
 import type { CoachRepository } from '../ports/coach-repository.js';
 
+function omitUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, value]) => value !== undefined && value !== null),
+  ) as Partial<T>;
+}
+
 export class CoachDynamoRepository implements CoachRepository {
   async create(
     coach: CreateCoachDto & { coachId: string; organizationId: string },
   ): Promise<Coach> {
+    const optionalFields = omitUndefined({
+      roleType: coach.roleType,
+      nicaLicenseLevel: coach.nicaLicenseLevel,
+      licenseExpiresAt: coach.licenseExpiresAt,
+      shadowRidesCompleted: coach.shadowRidesCompleted,
+      shadowCleared: coach.shadowCleared,
+      teamsUserId: coach.teamsUserId,
+      notes: coach.notes,
+    });
+
     const result = await CoachEntity.create({
       coachId: coach.coachId,
       organizationId: coach.organizationId,
@@ -18,7 +34,7 @@ export class CoachDynamoRepository implements CoachRepository {
       status: 'active',
       certifications: coach.certifications ?? [],
       specialties: coach.specialties ?? [],
-      ...(coach.notes != null && { notes: coach.notes }),
+      ...optionalFields,
     }).go();
 
     return result.data as unknown as Coach;
