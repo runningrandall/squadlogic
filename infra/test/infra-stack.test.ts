@@ -165,4 +165,51 @@ describe('InfraStack', () => {
     template.hasOutput('GoogleApiSecretArn', {});
   });
 
+  // ─── Microsoft Teams Sync Pipeline Tests ───
+
+  test('creates SQS queue and DLQ for Teams sync', () => {
+    template.hasResourceProperties('AWS::SQS::Queue', {
+      QueueName: 'TeamManager-TeamsSync-DLQ-test',
+    });
+    template.hasResourceProperties('AWS::SQS::Queue', {
+      QueueName: 'TeamManager-TeamsSync-test',
+      VisibilityTimeout: 60,
+      RedrivePolicy: Match.objectLike({
+        maxReceiveCount: 3,
+      }),
+    });
+  });
+
+  test('creates Teams sync worker Lambda with SQS event source mapping', () => {
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'TeamManager-TeamsSync-test',
+      Runtime: 'nodejs22.x',
+      MemorySize: 256,
+      Timeout: 30,
+    });
+    template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
+      BatchSize: 10,
+      FunctionResponseTypes: ['ReportBatchItemFailures'],
+    });
+  });
+
+  test('creates EventBridge rule routing squadlogic.api events to Teams sync queue', () => {
+    template.hasResourceProperties('AWS::Events::Rule', {
+      Name: 'TeamManager-TeamsSync-test',
+      EventPattern: {
+        source: ['squadlogic.api'],
+        'detail-type': [
+          'PracticePublished',
+          'WeatherAlertIssued',
+          'AttendanceSynced',
+          'RideGroupPlacementChanged',
+        ],
+      },
+    });
+  });
+
+  test('outputs Teams sync queue URL', () => {
+    template.hasOutput('TeamsSyncQueueUrl', {});
+  });
+
 });

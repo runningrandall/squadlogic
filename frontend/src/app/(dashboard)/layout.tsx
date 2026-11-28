@@ -104,6 +104,10 @@ function Sidebar() {
           Trailhead Check-In
         </Link>
 
+        <Link href="/communications" className={linkClasses('/communications')}>
+          Communications
+        </Link>
+
         <Link href="/race-day" className={linkClasses('/race-day', false)}>
           Race Day
         </Link>

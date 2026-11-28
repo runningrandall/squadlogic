@@ -1,0 +1,66 @@
+import type { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { SecretsManagerOrgSecretsAdapter } from '../secrets-manager-org-secrets-adapter.js';
+import type { TeamsSyncConfig } from '../../domain/teams-sync.js';
+
+const sampleConfig: TeamsSyncConfig = {
+  enabled: true,
+  tenantId: 'tenant-1',
+  clientId: 'client-1',
+  clientSecret: 'secret-1',
+  teamId: 'team-guid',
+  inviteMode: 'guardians_and_riders',
+  webhooks: { announcements: 'https://example.com/a' },
+};
+
+describe('SecretsManagerOrgSecretsAdapter', () => {
+  it('constructs with default client when none provided', () => {
+    const adapter = new SecretsManagerOrgSecretsAdapter();
+    expect(adapter).toBeDefined();
+  });
+
+  it('returns null when secret does not exist (ResourceNotFoundException)', async () => {
+    const send = vi.fn().mockRejectedValue({ name: 'ResourceNotFoundException' });
+    const adapter = new SecretsManagerOrgSecretsAdapter({ send } as unknown as SecretsManagerClient);
+
+    expect(await adapter.getTeamsConfig('org-1')).toBeNull();
+  });
+
+  it('rethrows non-ResourceNotFoundException errors', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('AccessDenied'));
+    const adapter = new SecretsManagerOrgSecretsAdapter({ send } as unknown as SecretsManagerClient);
+
+    await expect(adapter.getTeamsConfig('org-1')).rejects.toThrow('AccessDenied');
+  });
+
+  it('reads existing msTeams config and handles empty SecretString', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ SecretString: JSON.stringify({ msTeams: sampleConfig }) })
+      .mockResolvedValueOnce({ SecretString: undefined });
+    const adapter = new SecretsManagerOrgSecretsAdapter({ send } as unknown as SecretsManagerClient);
+
+    expect(await adapter.getTeamsConfig('org-1')).toEqual(sampleConfig);
+    expect(await adapter.getTeamsConfig('org-1')).toBeNull();
+  });
+
+  it('creates secret when none exists and updates preserving sibling keys when it exists', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce({ name: 'ResourceNotFoundException' })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ SecretString: JSON.stringify({ strava: { clientId: 's1' } }) })
+      .mockResolvedValueOnce({});
+
+    const adapter = new SecretsManagerOrgSecretsAdapter({ send } as unknown as SecretsManagerClient);
+
+    await adapter.saveTeamsConfig('org-1', sampleConfig);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1][0].input.Name).toBe('squadlogic/org/org-1/secrets');
+
+    await adapter.saveTeamsConfig('org-1', sampleConfig);
+    expect(send).toHaveBeenCalledTimes(4);
+    const saved = JSON.parse(send.mock.calls[3][0].input.SecretString);
+    expect(saved.strava).toEqual({ clientId: 's1' });
+    expect(saved.msTeams).toEqual(sampleConfig);
+  });
+});
