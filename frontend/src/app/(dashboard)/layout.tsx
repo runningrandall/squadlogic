@@ -39,6 +39,9 @@ function Sidebar() {
         { label: 'Roster', href: `/teams/${selectedTeam.teamId}/roster` },
         { label: 'Coaches', href: `/teams/${selectedTeam.teamId}/coaches` },
         { label: 'Squads', href: `/teams/${selectedTeam.teamId}/groups` },
+        { label: 'Ride Groups', href: `/teams/${selectedTeam.teamId}/ride-groups` },
+        { label: 'Time Trials', href: `/teams/${selectedTeam.teamId}/time-trials` },
+        { label: 'Skills', href: `/teams/${selectedTeam.teamId}/skills` },
         { label: 'Challenges', href: `/teams/${selectedTeam.teamId}/challenges` },
       ]
     : [];
