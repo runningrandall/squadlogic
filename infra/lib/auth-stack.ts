@@ -136,7 +136,7 @@ export class AuthStack extends cdk.Stack {
 
     this.userPoolClientId = userPoolClient.userPoolClientId;
 
-    // User Pool Groups (8 roles)
+    // User Pool Groups (9 roles)
     const groups = [
       'SuperAdmin',
       'OrgAdmin',
@@ -144,6 +144,7 @@ export class AuthStack extends cdk.Stack {
       'OrgUser',
       'TeamAdmin',
       'TeamManager',
+      'RideLeader',
       'TeamUser',
       'Athlete',
     ] as const;
@@ -430,6 +431,34 @@ export class AuthStack extends cdk.Stack {
           description: 'Athlete: View within own team',
           statement: [
             'permit (principal in SquadLogic::Role::"Athlete", action in [SquadLogic::Action::"View"], resource)',
+            'when { principal.organizationId == resource.organizationId && principal.teamId == resource.teamId };',
+          ].join('\n'),
+        },
+      },
+    });
+
+    // 9. RideLeader: View within own team (roster, groups, medical cards)
+    new avp.CfnPolicy(this, 'PolicyRideLeaderView', {
+      policyStoreId: policyStore.attrPolicyStoreId,
+      definition: {
+        static: {
+          description: 'RideLeader: View roster, groups, and medical cards within own team',
+          statement: [
+            'permit (principal in SquadLogic::Role::"RideLeader", action in [SquadLogic::Action::"View"], resource)',
+            'when { principal.organizationId == resource.organizationId && principal.teamId == resource.teamId };',
+          ].join('\n'),
+        },
+      },
+    });
+
+    // 10. RideLeader: Create and Update field-ops resources (attendance, trail hours, incidents) within own team
+    new avp.CfnPolicy(this, 'PolicyRideLeaderFieldOps', {
+      policyStoreId: policyStore.attrPolicyStoreId,
+      definition: {
+        static: {
+          description: 'RideLeader: Create and Update field-ops resources within own team',
+          statement: [
+            'permit (principal in SquadLogic::Role::"RideLeader", action in [SquadLogic::Action::"Create", SquadLogic::Action::"Update"], resource is SquadLogic::Resource)',
             'when { principal.organizationId == resource.organizationId && principal.teamId == resource.teamId };',
           ].join('\n'),
         },

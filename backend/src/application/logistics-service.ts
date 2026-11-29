@@ -17,7 +17,6 @@ const MEETING_DURATION  = 10;   // wave meeting lasts 10 minutes → WU start = 
 const STAGING_BEFORE    = 15;   // staging opens 15 minutes before race start
 const STAGING_BUFFER    = 5;    // buffer between WU end and staging (5 min transition)
 // WU end = startTime - STAGING_BEFORE - STAGING_BUFFER = startTime - 20
-const SPLIT_SHARED_MEETING_SPAN = 90; // splits starting within 90 min of each other share one wave meeting
 
 const VARSITY_JVA_PATTERN = /varsity|jv\s*a/i;
 
@@ -56,10 +55,10 @@ export class LogisticsService {
   // Per-category timing (each category has its own start time):
   //   stagingTime  = categoryStart − 15 min
   //   warmupEnd    = stagingTime − 5 min (bathroom/walk-time buffer)
-  // Exception: a category's splits ("<Category> Split N") often land in different waves. A
-  // split starting within SPLIT_SHARED_MEETING_SPAN of its category's earliest split (same
-  // day) attends that earliest split's wave meeting instead of its own wave's. Its warmup
-  // start, warmup end, staging and start stay its own.
+  // Exception: a category's splits ("<Category> Split N") often land in different waves.
+  // All splits of the same category on the same day attend ONE combined category wave meeting
+  // anchored to the earliest split's wave meeting. Each split's warmup start, warmup end,
+  // staging, and start times remain its own.
   enrichSchedule(schedule: TeamWaveSchedule): TeamWaveSchedule {
     const waveFirstStart = schedule.waves.map((wave) => {
       const waveStartMinutes = wave.categories
@@ -93,9 +92,8 @@ export class LogisticsService {
     };
   }
 
-  // Maps each split (keyed by day + split name + start) that borrows an earlier split's wave
-  // meeting to that meeting time. Splits are clustered per day and base category, each cluster
-  // spanning at most SPLIT_SHARED_MEETING_SPAN from its earliest start.
+  // Maps every split (keyed by day + split name + start) to the earliest split's wave
+  // meeting for that base category on the same race day (1 combined wave meeting per category).
   private sharedSplitMeetings(schedule: TeamWaveSchedule, waveFirstStart: number[]): Map<string, string> {
     const splitsByCategory = new Map<string, { key: string; start: number; waveStart: number }[]>();
     schedule.waves.forEach((wave, waveIndex) => {
@@ -116,10 +114,10 @@ export class LogisticsService {
     const meetings = new Map<string, string>();
     for (const splits of splitsByCategory.values()) {
       splits.sort((a, b) => a.start - b.start);
-      let anchor: (typeof splits)[number] | undefined;
+      const anchor = splits[0];
+      const meetingTime = this.formatTime(anchor.waveStart - WAVE_MEETING_LEAD);
       for (const split of splits) {
-        if (!anchor || split.start - anchor.start > SPLIT_SHARED_MEETING_SPAN) anchor = split;
-        meetings.set(split.key, this.formatTime(anchor.waveStart - WAVE_MEETING_LEAD));
+        meetings.set(split.key, meetingTime);
       }
     }
     return meetings;

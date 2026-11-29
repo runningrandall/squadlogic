@@ -9,6 +9,7 @@ const ROLE_PRIORITY = [
   'OrgUser',
   'TeamAdmin',
   'TeamManager',
+  'RideLeader',
   'TeamUser',
   'Athlete',
 ] as const;

@@ -216,7 +216,7 @@ describe('LogisticsService', () => {
         expect(split1.warmupStart).toBe('09:10');
       });
 
-      it('a split exactly 90 min after the first still shares; 91 min starts a new meeting', () => {
+      it('all splits of the same category on the same day share the earliest split\'s wave meeting even >90 min apart', () => {
         const enriched = service.enrichSchedule({
           ...schedule,
           waves: [
@@ -228,8 +228,10 @@ describe('LogisticsService', () => {
         });
         expect(logisticsOf(enriched, 0).waveMeetingTime).toBe('07:00');
         expect(logisticsOf(enriched, 1).waveMeetingTime).toBe('07:00');
-        expect(logisticsOf(enriched, 2).waveMeetingTime).toBe('08:31'); // new group anchored on Split 3
-        expect(logisticsOf(enriched, 3).waveMeetingTime).toBe('08:31'); // 69 min after Split 3
+        expect(logisticsOf(enriched, 2).waveMeetingTime).toBe('07:00');
+        expect(logisticsOf(enriched, 3).waveMeetingTime).toBe('07:00');
+        expect(logisticsOf(enriched, 3).warmupStart).toBe('09:50'); // own wave warm-up preserved
+        expect(logisticsOf(enriched, 3).stagingTime).toBe('10:25'); // own staging preserved
       });
 
       it('splits on different race days never share a meeting', () => {
