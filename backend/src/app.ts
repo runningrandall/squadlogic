@@ -17,6 +17,9 @@ import brandingRoutes from './handlers/branding/routes.js';
 import exportRoutes from './handlers/exports/routes.js';
 import obligationRoutes from './handlers/obligations/routes.js';
 import rosterSyncRoutes from './handlers/roster-sync/routes.js';
+import timeTrialRoutes from './handlers/time-trials/routes.js';
+import skillAssessmentRoutes from './handlers/skill-assessments/routes.js';
+import rideGroupBoardRoutes from './handlers/ride-group-board/routes.js';
 
 export async function buildApp() {
   const app = fastify({ logger: false });
@@ -40,6 +43,9 @@ export async function buildApp() {
   await app.register(exportRoutes);
   await app.register(obligationRoutes);
   await app.register(rosterSyncRoutes);
+  await app.register(timeTrialRoutes);
+  await app.register(skillAssessmentRoutes);
+  await app.register(rideGroupBoardRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 
