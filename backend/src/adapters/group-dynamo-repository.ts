@@ -4,10 +4,26 @@ import { GroupEntity } from '../entities/group.js';
 import { NotFoundError } from '../lib/errors.js';
 import type { GroupRepository } from '../ports/group-repository.js';
 
+function omitUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, value]) => value !== undefined && value !== null),
+  ) as Partial<T>;
+}
+
 export class GroupDynamoRepository implements GroupRepository {
   async create(
     group: CreateGroupDto & { groupId: string; organizationId: string },
   ): Promise<Group> {
+    const optionalFields = omitUndefined({
+      aliases: group.aliases,
+      sortOrder: group.sortOrder,
+      targetRatio: group.targetRatio,
+      minLeaders: group.minLeaders,
+      leaderCoachIds: group.leaderCoachIds,
+      teamsChannelId: group.teamsChannelId,
+      teamsChannelName: group.teamsChannelName,
+    });
+
     const result = await GroupEntity.create({
       groupId: group.groupId,
       organizationId: group.organizationId,
@@ -15,6 +31,7 @@ export class GroupDynamoRepository implements GroupRepository {
       name: group.name,
       description: group.description ?? '',
       status: 'active',
+      ...optionalFields,
     }).go();
 
     return result.data as unknown as Group;

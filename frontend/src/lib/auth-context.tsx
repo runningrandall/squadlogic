@@ -13,6 +13,7 @@ import {
   fetchAuthSession,
 } from 'aws-amplify/auth';
 import { Hub } from 'aws-amplify/utils';
+import { clearAllOfflineData } from '@/lib/trailhead-offline-db';
 
 const ROLE_PRIORITY = [
   'SuperAdmin', 'OrgAdmin', 'OrgManager', 'OrgUser',
@@ -134,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const handleSignOut = useCallback(async () => {
+    await clearAllOfflineData();
     await amplifySignOut();
     setUser(null);
   }, []);

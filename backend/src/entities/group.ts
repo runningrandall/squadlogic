@@ -38,6 +38,37 @@ export const GroupEntity = new Entity(
         required: false,
         default: [],
       },
+      sortOrder: {
+        type: 'number',
+        required: false,
+        default: 0,
+      },
+      targetRatio: {
+        type: 'number',
+        required: false,
+        default: 6,
+      },
+      minLeaders: {
+        type: 'number',
+        required: false,
+        default: 2,
+      },
+      leaderCoachIds: {
+        type: 'list',
+        items: {
+          type: 'string',
+        },
+        required: false,
+        default: [],
+      },
+      teamsChannelId: {
+        type: 'string',
+        required: false,
+      },
+      teamsChannelName: {
+        type: 'string',
+        required: false,
+      },
       status: {
         type: ['active', 'inactive'] as const,
         required: true,

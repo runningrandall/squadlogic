@@ -63,6 +63,28 @@ interface Schedule {
   waves: WaveGroup[];
 }
 
+interface EligibilityCheckItem {
+  key: string;
+  matched: boolean;
+  status: 'eligible' | 'action_needed' | 'unmatched';
+  issues: string[];
+}
+
+interface RaceEligibilityReport {
+  seasonYear: number;
+  summary: {
+    total: number;
+    eligible: number;
+    actionNeeded: number;
+    unmatched: number;
+  };
+  results: Record<string, EligibilityCheckItem>;
+}
+
+function normalizeNameKey(firstName: string, lastName: string): string {
+  return `${lastName.trim().toLowerCase()}|${firstName.trim().toLowerCase()}`;
+}
+
 // A multi-day race (e.g. State) shows its full date range rather than just the first day.
 function formatEventDates(eventDate: string, eventDates?: string[]): string {
   return eventDates && eventDates.length > 1
@@ -96,6 +118,8 @@ export default function RaceDayPage() {
   const [error, setError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [sheetsUrl, setSheetsUrl] = useState<string | null>(null);
+  const [eligibility, setEligibility] = useState<RaceEligibilityReport | null>(null);
+  const [isCheckingEligibility, setIsCheckingEligibility] = useState(false);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -189,7 +213,35 @@ export default function RaceDayPage() {
     setTeams([]);
     setSelectedTeam('');
     setSchedule(null);
+    setEligibility(null);
     setError(null);
+  }
+
+  async function handleCheckEligibility() {
+    if (!schedule) return;
+    setIsCheckingEligibility(true);
+    setError(null);
+    try {
+      const athletes = schedule.waves.flatMap((w) =>
+        w.categories.flatMap((c) =>
+          c.athletes.map((a) => ({
+            firstName: a.firstName,
+            lastName: a.lastName,
+            bibNumber: a.bibNumber,
+          })),
+        ),
+      );
+      const parsedYear = parseInt(schedule.eventDate.slice(0, 4), 10);
+      const report = await api.post<RaceEligibilityReport>('/race-eligibility/check', {
+        seasonYear: Number.isNaN(parsedYear) ? undefined : parsedYear,
+        athletes,
+      });
+      setEligibility(report);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to check roster eligibility');
+    } finally {
+      setIsCheckingEligibility(false);
+    }
   }
 
   return (
@@ -405,9 +457,37 @@ export default function RaceDayPage() {
                 >
                   Export Sheets
                 </button>
+                <button
+                  type="button"
+                  onClick={handleCheckEligibility}
+                  disabled={isCheckingEligibility}
+                  className="px-4 py-2 border border-gray-300 bg-white text-gray-700 rounded-lg hover:bg-gray-50 disabled:bg-gray-100 text-sm font-medium"
+                >
+                  {isCheckingEligibility ? 'Checking...' : 'Check Eligibility'}
+                </button>
               </div>
             </div>
           </div>
+
+          {/* Optional Roster Eligibility Summary */}
+          {eligibility && (
+            <div className="mb-4 p-4 bg-white border border-gray-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div className="font-medium text-gray-800">
+                Roster Eligibility ({eligibility.seasonYear} Season):
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5">
+                  {eligibility.summary.eligible} Eligible
+                </span>
+                <span className="rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5">
+                  {eligibility.summary.actionNeeded} Action Needed
+                </span>
+                <span className="rounded-full bg-gray-200 text-gray-700 px-2.5 py-0.5">
+                  {eligibility.summary.unmatched} Unmatched
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* Sheets URL */}
           {sheetsUrl && (
@@ -464,7 +544,35 @@ export default function RaceDayPage() {
                             className={idx % 2 === 1 ? 'bg-gray-50' : ''}
                           >
                             <td className="px-4 py-2 font-medium">
-                              {athlete.lastName}, {athlete.firstName}
+                              <div>
+                                {athlete.lastName}, {athlete.firstName}
+                              </div>
+                              {eligibility && (() => {
+                                const check = eligibility.results[normalizeNameKey(athlete.firstName, athlete.lastName)];
+                                if (!check) return null;
+                                if (check.status === 'eligible') {
+                                  return (
+                                    <span className="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                                      Eligible
+                                    </span>
+                                  );
+                                }
+                                if (check.status === 'action_needed') {
+                                  return (
+                                    <span
+                                      title={check.issues.join(', ')}
+                                      className="inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800"
+                                    >
+                                      {check.issues.join(' · ')}
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <span className="inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600">
+                                    Unmatched
+                                  </span>
+                                );
+                              })()}
                             </td>
                             <td className="px-4 py-2">{athlete.callUpNumber ?? '—'}</td>
                             <td className="px-4 py-2">{athlete.bibNumber}</td>
