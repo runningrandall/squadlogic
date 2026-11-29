@@ -276,4 +276,64 @@ describe('RaceDayPage', () => {
     expect(screen.getByText('No file selected')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Import$/ })).toBeDisabled();
   });
+
+  it('checks optional roster eligibility badges when Check Eligibility is clicked', async () => {
+    mockApi.post.mockResolvedValueOnce({
+      eventId: 'evt-elig',
+      eventName: 'UTAH HS MTB 2027',
+      eventDate: '2027-08-21',
+      eventLocation: 'Eagle Mountain, UT',
+      teams: ['Lehi MTB'],
+      participantCount: 1,
+    });
+    mockApi.get.mockResolvedValueOnce({ teams: [{ name: 'Lehi MTB', count: 1 }] });
+
+    const { container } = render(<RaceDayPage />);
+    await chooseFile(container);
+    fireEvent.click(screen.getByRole('button', { name: /^Import$/ }));
+    await waitFor(() => expect(screen.getByText('Select Your Team')).toBeInTheDocument());
+
+    mockApi.post.mockResolvedValueOnce({
+      teamName: 'Lehi MTB',
+      eventName: 'UTAH HS MTB 2027',
+      eventDate: '2027-08-21',
+      totalAthletes: 1,
+      waves: [
+        {
+          waveName: 'Wave 1',
+          categories: [
+            {
+              categoryName: 'JV A Boys',
+              stageTime: '08:00',
+              startTime: '08:20',
+              laps: 3,
+              athletes: [{ firstName: 'John', lastName: 'Adams', bibNumber: '42', callUpNumber: '2' }],
+            },
+          ],
+        },
+      ],
+    });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Lehi MTB' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Schedule' }));
+    await waitFor(() => expect(screen.getByText('Adams, John')).toBeInTheDocument());
+
+    mockApi.post.mockResolvedValueOnce({
+      seasonYear: 2027,
+      summary: { total: 1, eligible: 0, actionNeeded: 1, unmatched: 0 },
+      results: {
+        'adams|john': {
+          key: 'adams|john',
+          matched: true,
+          status: 'action_needed',
+          issues: ['PitZone pending'],
+        },
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check Eligibility' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('1 Action Needed')).toBeInTheDocument();
+      expect(screen.getByText('PitZone pending')).toBeInTheDocument();
+    });
+  });
 });
