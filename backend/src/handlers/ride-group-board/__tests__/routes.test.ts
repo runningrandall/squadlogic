@@ -14,6 +14,7 @@ vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({ AthleteDynamo
 vi.mock('../../../adapters/coach-dynamo-repository.js', () => ({ CoachDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/time-trial-dynamo-repository.js', () => ({ TimeTrialDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/skill-assessment-dynamo-repository.js', () => ({ SkillAssessmentDynamoRepository: vi.fn() }));
+vi.mock('../../../adapters/rider-activity-dynamo-repository.js', () => ({ RiderActivityDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({ EventBridgePublisher: vi.fn() }));
 vi.mock('../../../application/ride-group-board-service.js', () => ({
   RideGroupBoardService: vi.fn(() => mockService),

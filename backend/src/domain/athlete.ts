@@ -41,6 +41,8 @@ export interface Athlete {
   kitPickedUp?: boolean;
   teamsGuestUserId?: string | null;
   stravaAthleteId?: string | null;
+  stravaConsentAt?: string | null;
+  stravaConsentBy?: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -69,6 +71,8 @@ export const CreateAthleteSchema = z.object({
   kitPickedUp: z.boolean().optional(),
   teamsGuestUserId: z.string().max(200).optional(),
   stravaAthleteId: z.string().max(100).optional(),
+  stravaConsentAt: z.string().max(60).optional(),
+  stravaConsentBy: z.string().max(120).optional(),
   notes: z.string().max(2000).optional(),
 });
 
@@ -97,6 +101,8 @@ export const UpdateAthleteSchema = z.object({
   kitPickedUp: z.boolean().optional(),
   teamsGuestUserId: z.string().max(200).optional(),
   stravaAthleteId: z.string().max(100).optional(),
+  stravaConsentAt: z.string().max(60).optional(),
+  stravaConsentBy: z.string().max(120).optional(),
   notes: z.string().max(2000).optional(),
   status: z.enum(['active', 'inactive', 'injured', 'suspended']).optional(),
 });

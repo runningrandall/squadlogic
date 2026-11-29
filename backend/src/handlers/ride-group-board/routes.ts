@@ -5,6 +5,7 @@ import { CoachDynamoRepository } from '../../adapters/coach-dynamo-repository.js
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { GroupDynamoRepository } from '../../adapters/group-dynamo-repository.js';
 import { GroupMemberDynamoRepository } from '../../adapters/group-member-dynamo-repository.js';
+import { RiderActivityDynamoRepository } from '../../adapters/rider-activity-dynamo-repository.js';
 import { SkillAssessmentDynamoRepository } from '../../adapters/skill-assessment-dynamo-repository.js';
 import { TimeTrialDynamoRepository } from '../../adapters/time-trial-dynamo-repository.js';
 import { RideGroupBoardService } from '../../application/ride-group-board-service.js';
@@ -34,6 +35,7 @@ function createBoardService(): RideGroupBoardService {
     new TimeTrialDynamoRepository(),
     new SkillAssessmentDynamoRepository(),
     new EventBridgePublisher(),
+    new RiderActivityDynamoRepository(),
   );
 }
 

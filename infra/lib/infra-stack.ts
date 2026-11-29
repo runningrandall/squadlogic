@@ -1,10 +1,13 @@
 import * as cdk from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
@@ -33,6 +36,8 @@ export class InfraStack extends cdk.Stack {
   public readonly api: apigwv2.HttpApi;
   public readonly logoBucket: s3.Bucket;
   public readonly googleApiSecret: secretsmanager.Secret;
+  public readonly teamsSyncQueue: sqs.Queue;
+  public readonly teamsSyncDlq: sqs.Queue;
 
   constructor(scope: Construct, id: string, props: InfraStackProps) {
     super(scope, id, props);
@@ -200,6 +205,87 @@ export class InfraStack extends cdk.Stack {
       }),
     );
 
+    const orgSecretsArnPattern = `arn:aws:secretsmanager:${this.region}:${this.account}:secret:squadlogic/org/*`;
+
+    backendFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          'secretsmanager:GetSecretValue',
+          'secretsmanager:PutSecretValue',
+          'secretsmanager:CreateSecret',
+        ],
+        resources: [orgSecretsArnPattern],
+      }),
+    );
+
+    // ── Microsoft Teams Sync Async Pipeline (EventBridge -> SQS -> Worker Lambda) ──
+    this.teamsSyncDlq = new sqs.Queue(this, 'TeamsSyncDLQ', {
+      queueName: `TeamManager-TeamsSync-DLQ-${stageName}`,
+      retentionPeriod: cdk.Duration.days(14),
+    });
+
+    this.teamsSyncQueue = new sqs.Queue(this, 'TeamsSyncQueue', {
+      queueName: `TeamManager-TeamsSync-${stageName}`,
+      visibilityTimeout: cdk.Duration.seconds(60),
+      deadLetterQueue: {
+        queue: this.teamsSyncDlq,
+        maxReceiveCount: 3,
+      },
+    });
+
+    const teamsSyncFn = new NodejsFunction(this, 'TeamsSyncFn', {
+      functionName: `TeamManager-TeamsSync-${stageName}`,
+      runtime: lambda.Runtime.NODEJS_22_X,
+      entry: path.resolve('..', 'backend', 'src', 'teams-sync-worker.ts'),
+      handler: 'handler',
+      timeout: cdk.Duration.seconds(30),
+      memorySize: 256,
+      bundling: {
+        format: cdk.aws_lambda_nodejs.OutputFormat.ESM,
+        target: 'node22',
+        mainFields: ['module', 'main'],
+        banner:
+          "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
+        externalModules: ['@aws-sdk/*'],
+      },
+      environment: {
+        NODE_ENV: 'production',
+        TABLE_NAME: this.table.tableName,
+        EVENT_BUS_NAME: this.eventBus.eventBusName,
+      },
+    });
+
+    this.table.grantReadWriteData(teamsSyncFn);
+    teamsSyncFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['secretsmanager:GetSecretValue'],
+        resources: [orgSecretsArnPattern],
+      }),
+    );
+    teamsSyncFn.addEventSource(
+      new SqsEventSource(this.teamsSyncQueue, {
+        batchSize: 10,
+        reportBatchItemFailures: true,
+      }),
+    );
+
+    new events.Rule(this, 'TeamsSyncRule', {
+      eventBus: this.eventBus,
+      ruleName: `TeamManager-TeamsSync-${stageName}`,
+      description: 'Routes practice, weather, attendance, and ride-group events to Microsoft Teams sync queue',
+      eventPattern: {
+        source: ['squadlogic.api'],
+        detailType: [
+          'PracticePublished',
+          'WeatherAlertIssued',
+          'AttendanceSynced',
+          'RideGroupPlacementChanged',
+          'WeeklySummaryGenerated',
+        ],
+      },
+      targets: [new targets.SqsQueue(this.teamsSyncQueue)],
+    });
+
     // ── HTTP API Gateway ──
     const integration = new HttpLambdaIntegration('BackendIntegration', backendFn);
 
@@ -296,6 +382,11 @@ export class InfraStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'GoogleApiSecretArn', {
       value: this.googleApiSecret.secretArn,
       description: 'Secrets Manager ARN for Google API credentials',
+    });
+
+    new cdk.CfnOutput(this, 'TeamsSyncQueueUrl', {
+      value: this.teamsSyncQueue.queueUrl,
+      description: 'SQS Queue URL for Microsoft Teams sync worker',
     });
   }
 }

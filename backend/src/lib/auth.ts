@@ -60,8 +60,8 @@ async function authPlugin(fastify: FastifyInstance): Promise<void> {
   fastify.decorateRequest('teamId', undefined);
 
   fastify.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
-    // Skip auth for health check
-    if (request.url === '/health') return;
+    // Skip auth for health check and public calendar feeds
+    if (request.url === '/health' || request.url.startsWith('/public/')) return;
 
     const authHeader = request.headers.authorization;
 

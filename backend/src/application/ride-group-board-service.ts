@@ -3,12 +3,14 @@ import type { Athlete } from '../domain/athlete.js';
 import type { Coach } from '../domain/coach.js';
 import { computeGroupCoverage, type Group, type GroupCoverage } from '../domain/group.js';
 import type { GroupMember } from '../domain/group-member.js';
+import { aggregateRiderVolume, type RiderActivity } from '../domain/strava-sync.js';
 import { NotFoundError } from '../lib/errors.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { CoachRepository } from '../ports/coach-repository.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
 import type { GroupMemberRepository } from '../ports/group-member-repository.js';
 import type { GroupRepository } from '../ports/group-repository.js';
+import type { RiderActivityRepository } from '../ports/rider-activity-repository.js';
 import type { SkillAssessmentRepository } from '../ports/skill-assessment-repository.js';
 import type { TimeTrialRepository } from '../ports/time-trial-repository.js';
 
@@ -20,6 +22,9 @@ export interface BoardRiderCard {
   latestTimeTrialSeconds: number | null;
   latestSkillAverage: number | null;
   latestSkillLabel: string | null;
+  stravaMiles7d: number | null;
+  stravaMiles30d: number | null;
+  stravaElevationFeet30d: number | null;
 }
 
 export interface BoardLeader {
@@ -76,6 +81,7 @@ export class RideGroupBoardService {
     private readonly timeTrialRepo: TimeTrialRepository,
     private readonly skillRepo: SkillAssessmentRepository,
     private readonly eventPublisher: EventPublisher,
+    private readonly riderActivityRepo?: RiderActivityRepository,
   ) {}
 
   private async loadAllPages<T>(
@@ -92,7 +98,7 @@ export class RideGroupBoardService {
   }
 
   async getBoard(organizationId: string, teamId: string): Promise<RideGroupBoard> {
-    const [groups, athletes, coaches, timeTrials, assessments] = await Promise.all([
+    const [groups, athletes, coaches, timeTrials, assessments, activities] = await Promise.all([
       this.loadAllPages((cursor) =>
         this.groupRepo.listByTeam(organizationId, teamId, { limit: 100, cursor }),
       ),
@@ -108,7 +114,19 @@ export class RideGroupBoardService {
       this.loadAllPages((cursor) =>
         this.skillRepo.listByTeam(organizationId, teamId, { limit: 200, cursor }),
       ),
+      this.riderActivityRepo
+        ? this.loadAllPages<RiderActivity>((cursor) =>
+            this.riderActivityRepo!.listByTeam(organizationId, teamId, { limit: 200, cursor }),
+          )
+        : Promise.resolve<RiderActivity[]>([]),
     ]);
+
+    const activitiesByAthlete = new Map<string, RiderActivity[]>();
+    for (const act of activities) {
+      const list = activitiesByAthlete.get(act.athleteId) ?? [];
+      list.push(act);
+      activitiesByAthlete.set(act.athleteId, list);
+    }
 
     const activeGroups = groups
       .filter((g) => g.status === 'active')
@@ -144,6 +162,8 @@ export class RideGroupBoardService {
 
     const toRiderCard = (athlete: Athlete): BoardRiderCard => {
       const skill = latestSkillByAthlete.get(athlete.athleteId);
+      const riderActs = activitiesByAthlete.get(athlete.athleteId);
+      const volume = riderActs && riderActs.length > 0 ? aggregateRiderVolume(riderActs) : null;
       return {
         athleteId: athlete.athleteId,
         firstName: athlete.firstName,
@@ -152,6 +172,9 @@ export class RideGroupBoardService {
         latestTimeTrialSeconds: latestTtByAthlete.get(athlete.athleteId) ?? null,
         latestSkillAverage: skill?.averageScore ?? null,
         latestSkillLabel: skill?.label ?? null,
+        stravaMiles7d: volume ? volume.miles7d : null,
+        stravaMiles30d: volume ? volume.miles30d : null,
+        stravaElevationFeet30d: volume ? volume.elevationFeet30d : null,
       };
     };
 
