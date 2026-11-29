@@ -236,4 +236,58 @@ describe('RideGroupBoardService', () => {
       service.updateGroupLeaders('org-1', 'missing', { leaderCoachIds: ['c1'] }),
     ).rejects.toThrow(NotFoundError);
   });
+
+  it('enriches rider cards with optional Strava 7d/30d volume when riderActivityRepo is provided', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const riderActivityRepo = {
+      upsert: vi.fn(),
+      listByAthlete: vi.fn(),
+      deleteByAthlete: vi.fn(),
+      listByTeam: vi.fn().mockResolvedValueOnce({
+        items: [
+          {
+            organizationId: 'org-1',
+            athleteId: 'a1',
+            teamId: 't1',
+            externalId: 's1',
+            activityDate: today,
+            sportType: 'MountainBikeRide',
+            distanceMeters: 16093.44,
+            elevationGainMeters: 304.8,
+            movingTimeSeconds: 3600,
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+        cursor: undefined,
+      }),
+    };
+
+    const withStrava = new RideGroupBoardService(
+      groupRepo,
+      groupMemberRepo,
+      athleteRepo,
+      coachRepo,
+      timeTrialRepo,
+      skillRepo,
+      eventPublisher,
+      riderActivityRepo,
+    );
+
+    groupRepo.listByTeam.mockResolvedValueOnce({ items: [], cursor: undefined });
+    athleteRepo.listByOrganization.mockResolvedValueOnce({
+      items: [
+        { athleteId: 'a1', organizationId: 'org-1', firstName: 'Zoe', lastName: 'Fast', email: '', phone: '', dateOfBirth: null, positions: [], jerseyNumber: null, status: 'active', emergencyContactName: null, emergencyContactPhone: null, notes: null, createdAt: '', updatedAt: '' },
+      ],
+      cursor: undefined,
+    });
+    coachRepo.listByOrganization.mockResolvedValueOnce({ items: [], cursor: undefined });
+    timeTrialRepo.listByTeam.mockResolvedValueOnce({ items: [], cursor: undefined });
+    skillRepo.listByTeam.mockResolvedValueOnce({ items: [], cursor: undefined });
+
+    const board = await withStrava.getBoard('org-1', 't1');
+    expect(board.unassignedAthletes[0].stravaMiles7d).toBe(10);
+    expect(board.unassignedAthletes[0].stravaMiles30d).toBe(10);
+    expect(board.unassignedAthletes[0].stravaElevationFeet30d).toBe(1000);
+  });
 });

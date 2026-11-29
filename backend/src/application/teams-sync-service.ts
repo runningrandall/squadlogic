@@ -87,7 +87,7 @@ function hasGraphCredentials(config: TeamsSyncConfig | null): config is TeamsSyn
 
 export class TeamsSyncService {
   constructor(
-    private readonly orgSecrets: OrgSecretsPort,
+    private readonly orgSecrets: Pick<OrgSecretsPort, 'getTeamsConfig' | 'saveTeamsConfig'>,
     private readonly teamsGateway: TeamsGatewayPort,
     private readonly logRepo: TeamsSyncLogRepository,
     private readonly athleteRepo: AthleteRepository,
@@ -411,6 +411,22 @@ export class TeamsSyncService {
         title: 'Trailhead Attendance Synced',
         body: `Synced ${String(detail.synced ?? 0)} check-in record(s) (${String(detail.skipped ?? 0)} skipped).`,
         facts: [{ title: 'Event ID', value: String(detail.eventId ?? 'unknown') }],
+      });
+      return { handled: true, action: 'webhook_post' };
+    }
+
+    if (detailType === 'WeeklySummaryGenerated') {
+      if (!config.webhooks.coaches) return { handled: false };
+      await this.postAnnouncement(organizationId, teamId, {
+        channel: 'coaches',
+        title: 'Weekly Coaches Briefing — Strava Volume',
+        body: `Top 7-day riders: ${String(detail.topRiders ?? 'None logged')}`,
+        facts: [
+          { title: 'Connected Riders', value: String(detail.connectedRiders ?? 0) },
+          { title: '7-Day Team Miles', value: `${String(detail.totalMiles7d ?? 0)} mi` },
+          { title: '7-Day Climbing', value: `${String(detail.totalElevationFeet7d ?? 0)} ft` },
+          { title: '30-Day Team Miles', value: `${String(detail.totalMiles30d ?? 0)} mi` },
+        ],
       });
       return { handled: true, action: 'webhook_post' };
     }

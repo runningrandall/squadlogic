@@ -4,11 +4,13 @@ import {
   PutSecretValueCommand,
   SecretsManagerClient,
 } from '@aws-sdk/client-secrets-manager';
+import type { StravaOrgConfig } from '../domain/strava-sync.js';
 import type { TeamsSyncConfig } from '../domain/teams-sync.js';
 import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
 
 interface OrgSecretBlob {
   msTeams?: TeamsSyncConfig;
+  strava?: StravaOrgConfig;
   [key: string]: unknown;
 }
 
@@ -36,14 +38,13 @@ export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
     }
   }
 
-  async getTeamsConfig(organizationId: string): Promise<TeamsSyncConfig | null> {
-    const blob = await this.readBlob(organizationId);
-    return blob?.msTeams ?? null;
-  }
-
-  async saveTeamsConfig(organizationId: string, config: TeamsSyncConfig): Promise<void> {
+  private async writeBlobField(
+    organizationId: string,
+    key: 'msTeams' | 'strava',
+    value: TeamsSyncConfig | StravaOrgConfig,
+  ): Promise<void> {
     const existing = await this.readBlob(organizationId);
-    const updated: OrgSecretBlob = { ...(existing ?? {}), msTeams: config };
+    const updated: OrgSecretBlob = { ...(existing ?? {}), [key]: value };
     const secretString = JSON.stringify(updated);
 
     if (existing === null) {
@@ -63,5 +64,23 @@ export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
         SecretString: secretString,
       }),
     );
+  }
+
+  async getTeamsConfig(organizationId: string): Promise<TeamsSyncConfig | null> {
+    const blob = await this.readBlob(organizationId);
+    return blob?.msTeams ?? null;
+  }
+
+  async saveTeamsConfig(organizationId: string, config: TeamsSyncConfig): Promise<void> {
+    await this.writeBlobField(organizationId, 'msTeams', config);
+  }
+
+  async getStravaConfig(organizationId: string): Promise<StravaOrgConfig | null> {
+    const blob = await this.readBlob(organizationId);
+    return blob?.strava ?? null;
+  }
+
+  async saveStravaConfig(organizationId: string, config: StravaOrgConfig): Promise<void> {
+    await this.writeBlobField(organizationId, 'strava', config);
   }
 }

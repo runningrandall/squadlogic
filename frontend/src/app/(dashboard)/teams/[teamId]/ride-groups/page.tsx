@@ -14,6 +14,9 @@ interface BoardRiderCard {
   latestTimeTrialSeconds: number | null;
   latestSkillAverage: number | null;
   latestSkillLabel: string | null;
+  stravaMiles7d?: number | null;
+  stravaMiles30d?: number | null;
+  stravaElevationFeet30d?: number | null;
 }
 
 interface BoardLeader {
@@ -365,6 +368,11 @@ export default function RideGroupsBoardPage() {
                         {rider.grade ? `Gr ${rider.grade}` : 'Gr —'} · TT:{' '}
                         {formatSeconds(rider.latestTimeTrialSeconds)} · Skill:{' '}
                         {rider.latestSkillAverage !== null ? `${rider.latestSkillAverage}/4` : '—'}
+                        {rider.stravaMiles30d !== null && rider.stravaMiles30d !== undefined && (
+                          <span className="ml-1.5 inline-flex items-center rounded bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-700">
+                            {rider.stravaMiles30d} mi (30d)
+                          </span>
+                        )}
                       </div>
                     </div>
                     <RoleGuard allowedRoles={MANAGER_ROLES}>
