@@ -108,6 +108,10 @@ function Sidebar() {
           Communications
         </Link>
 
+        <Link href="/strava" className={linkClasses('/strava')}>
+          Strava Sync
+        </Link>
+
         <Link href="/race-day" className={linkClasses('/race-day', false)}>
           Race Day
         </Link>

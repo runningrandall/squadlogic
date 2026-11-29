@@ -280,6 +280,7 @@ export class InfraStack extends cdk.Stack {
           'WeatherAlertIssued',
           'AttendanceSynced',
           'RideGroupPlacementChanged',
+          'WeeklySummaryGenerated',
         ],
       },
       targets: [new targets.SqsQueue(this.teamsSyncQueue)],

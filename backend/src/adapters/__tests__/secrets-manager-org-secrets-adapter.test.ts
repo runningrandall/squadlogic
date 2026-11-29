@@ -63,4 +63,24 @@ describe('SecretsManagerOrgSecretsAdapter', () => {
     expect(saved.strava).toEqual({ clientId: 's1' });
     expect(saved.msTeams).toEqual(sampleConfig);
   });
+
+  it('reads and writes strava config while preserving msTeams config', async () => {
+    const stravaCfg = { enabled: true, clientId: '123', clientSecret: 'sec' };
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ SecretString: JSON.stringify({ msTeams: sampleConfig }) })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        SecretString: JSON.stringify({ msTeams: sampleConfig, strava: stravaCfg }),
+      });
+
+    const adapter = new SecretsManagerOrgSecretsAdapter({ send } as unknown as SecretsManagerClient);
+
+    await adapter.saveStravaConfig('org-1', stravaCfg);
+    const saved = JSON.parse(send.mock.calls[1][0].input.SecretString);
+    expect(saved.msTeams).toEqual(sampleConfig);
+    expect(saved.strava).toEqual(stravaCfg);
+
+    expect(await adapter.getStravaConfig('org-1')).toEqual(stravaCfg);
+  });
 });

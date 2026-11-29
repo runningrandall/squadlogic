@@ -411,6 +411,28 @@ describe('TeamsSyncService', () => {
       }),
     ).toEqual({ handled: true, action: 'webhook_post' });
 
+    // WeeklySummaryGenerated missing webhook then success
+    orgSecrets.getTeamsConfig.mockResolvedValueOnce({ ...fullConfig, webhooks: {} });
+    expect(
+      await service.handleDomainEvent('WeeklySummaryGenerated', {
+        organizationId: 'org-1',
+        teamId: 'team-1',
+      }),
+    ).toEqual({ handled: false });
+
+    orgSecrets.getTeamsConfig.mockResolvedValue(fullConfig);
+    expect(
+      await service.handleDomainEvent('WeeklySummaryGenerated', {
+        organizationId: 'org-1',
+        teamId: 'team-1',
+        connectedRiders: 5,
+        totalMiles7d: 42.5,
+        totalElevationFeet7d: 3100,
+        totalMiles30d: 180.2,
+        topRiders: 'Alex Rider (14.2 mi)',
+      }),
+    ).toEqual({ handled: true, action: 'webhook_post' });
+
     // RideGroupPlacementChanged missing ids / no channel / two-adult skip / success
     expect(
       await service.handleDomainEvent('RideGroupPlacementChanged', {

@@ -130,6 +130,14 @@ export const AthleteEntity = new Entity(
         type: 'string',
         required: false,
       },
+      stravaConsentAt: {
+        type: 'string',
+        required: false,
+      },
+      stravaConsentBy: {
+        type: 'string',
+        required: false,
+      },
       notes: {
         type: 'string',
         required: false,

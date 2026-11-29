@@ -24,6 +24,7 @@ import practiceEventRoutes from './handlers/practice-events/routes.js';
 import attendanceRoutes from './handlers/attendance/routes.js';
 import incidentRoutes from './handlers/incidents/routes.js';
 import teamsSyncRoutes from './handlers/teams-sync/routes.js';
+import stravaSyncRoutes from './handlers/strava-sync/routes.js';
 
 export async function buildApp() {
   const app = fastify({ logger: false });
@@ -54,6 +55,7 @@ export async function buildApp() {
   await app.register(attendanceRoutes);
   await app.register(incidentRoutes);
   await app.register(teamsSyncRoutes);
+  await app.register(stravaSyncRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 

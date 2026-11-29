@@ -203,6 +203,7 @@ describe('InfraStack', () => {
           'WeatherAlertIssued',
           'AttendanceSynced',
           'RideGroupPlacementChanged',
+          'WeeklySummaryGenerated',
         ],
       },
     });
