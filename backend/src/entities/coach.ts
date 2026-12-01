@@ -34,6 +34,34 @@ export const CoachEntity = new Entity(
         required: false,
         default: '',
       },
+      roleType: {
+        type: ['head_coach', 'assistant_coach', 'ride_leader', 'role_lead'] as const,
+        required: false,
+        default: 'assistant_coach',
+      },
+      nicaLicenseLevel: {
+        type: ['none', '1', '2', '3'] as const,
+        required: false,
+        default: 'none',
+      },
+      licenseExpiresAt: {
+        type: 'string',
+        required: false,
+      },
+      shadowRidesCompleted: {
+        type: 'number',
+        required: false,
+        default: 0,
+      },
+      shadowCleared: {
+        type: 'boolean',
+        required: false,
+        default: false,
+      },
+      teamsUserId: {
+        type: 'string',
+        required: false,
+      },
       certifications: {
         type: 'list',
         items: {

@@ -1,5 +1,16 @@
 import { z } from 'zod';
 
+export const CoachRoleTypeSchema = z.enum([
+  'head_coach',
+  'assistant_coach',
+  'ride_leader',
+  'role_lead',
+]);
+export type CoachRoleType = z.infer<typeof CoachRoleTypeSchema>;
+
+export const NicaLicenseLevelSchema = z.enum(['none', '1', '2', '3']);
+export type NicaLicenseLevel = z.infer<typeof NicaLicenseLevelSchema>;
+
 export interface Coach {
   coachId: string;
   organizationId: string;
@@ -7,6 +18,12 @@ export interface Coach {
   lastName: string;
   email: string;
   phone: string;
+  roleType?: CoachRoleType;
+  nicaLicenseLevel?: NicaLicenseLevel;
+  licenseExpiresAt?: string | null;
+  shadowRidesCompleted?: number;
+  shadowCleared?: boolean;
+  teamsUserId?: string | null;
   certifications: string[];
   specialties: string[];
   status: 'active' | 'inactive';
@@ -20,6 +37,12 @@ export const CreateCoachSchema = z.object({
   lastName: z.string().min(1).max(100),
   email: z.string().email(),
   phone: z.string().optional(),
+  roleType: CoachRoleTypeSchema.optional(),
+  nicaLicenseLevel: NicaLicenseLevelSchema.optional(),
+  licenseExpiresAt: z.string().date().optional(),
+  shadowRidesCompleted: z.number().int().min(0).max(50).optional(),
+  shadowCleared: z.boolean().optional(),
+  teamsUserId: z.string().max(200).optional(),
   certifications: z.array(z.string()).default([]),
   specialties: z.array(z.string()).default([]),
   notes: z.string().max(2000).optional(),
@@ -32,6 +55,12 @@ export const UpdateCoachSchema = z.object({
   lastName: z.string().min(1).max(100).optional(),
   email: z.string().email().optional(),
   phone: z.string().optional(),
+  roleType: CoachRoleTypeSchema.optional(),
+  nicaLicenseLevel: NicaLicenseLevelSchema.optional(),
+  licenseExpiresAt: z.string().date().optional(),
+  shadowRidesCompleted: z.number().int().min(0).max(50).optional(),
+  shadowCleared: z.boolean().optional(),
+  teamsUserId: z.string().max(200).optional(),
   certifications: z.array(z.string()).optional(),
   specialties: z.array(z.string()).optional(),
   notes: z.string().max(2000).optional(),

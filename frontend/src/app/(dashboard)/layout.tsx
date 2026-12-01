@@ -39,6 +39,9 @@ function Sidebar() {
         { label: 'Roster', href: `/teams/${selectedTeam.teamId}/roster` },
         { label: 'Coaches', href: `/teams/${selectedTeam.teamId}/coaches` },
         { label: 'Squads', href: `/teams/${selectedTeam.teamId}/groups` },
+        { label: 'Ride Groups', href: `/teams/${selectedTeam.teamId}/ride-groups` },
+        { label: 'Time Trials', href: `/teams/${selectedTeam.teamId}/time-trials` },
+        { label: 'Skills', href: `/teams/${selectedTeam.teamId}/skills` },
         { label: 'Challenges', href: `/teams/${selectedTeam.teamId}/challenges` },
       ]
     : [];
@@ -91,6 +94,22 @@ function Sidebar() {
 
         <Link href="/coaches" className={linkClasses('/coaches')}>
           Coaches
+        </Link>
+
+        <Link href="/schedule" className={linkClasses('/schedule')}>
+          Schedule &amp; Plans
+        </Link>
+
+        <Link href="/trailhead" className={linkClasses('/trailhead')}>
+          Trailhead Check-In
+        </Link>
+
+        <Link href="/communications" className={linkClasses('/communications')}>
+          Communications
+        </Link>
+
+        <Link href="/strava" className={linkClasses('/strava')}>
+          Strava Sync
         </Link>
 
         <Link href="/race-day" className={linkClasses('/race-day', false)}>

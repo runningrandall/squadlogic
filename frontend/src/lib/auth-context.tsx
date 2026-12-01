@@ -6,16 +6,18 @@ import {
   signUp as amplifySignUp,
   signOut as amplifySignOut,
   confirmSignUp as amplifyConfirmSignUp,
+  confirmSignIn as amplifyConfirmSignIn,
   resetPassword as amplifyResetPassword,
   confirmResetPassword as amplifyConfirmResetPassword,
   getCurrentUser,
   fetchAuthSession,
 } from 'aws-amplify/auth';
 import { Hub } from 'aws-amplify/utils';
+import { clearAllOfflineData } from '@/lib/trailhead-offline-db';
 
 const ROLE_PRIORITY = [
   'SuperAdmin', 'OrgAdmin', 'OrgManager', 'OrgUser',
-  'TeamAdmin', 'TeamManager', 'TeamUser', 'Athlete',
+  'TeamAdmin', 'TeamManager', 'RideLeader', 'TeamUser', 'Athlete',
 ] as const;
 
 export type UserRole = typeof ROLE_PRIORITY[number];
@@ -34,6 +36,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   signIn: (email: string, password: string) => Promise<{ nextStep: string }>;
+  confirmNewPassword: (newPassword: string) => Promise<{ nextStep: string }>;
   signUp: (email: string, password: string) => Promise<void>;
   confirmSignUp: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -111,6 +114,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { nextStep: result.nextStep.signInStep };
   }, [loadUser]);
 
+  const handleConfirmNewPassword = useCallback(async (newPassword: string) => {
+    const result = await amplifyConfirmSignIn({ challengeResponse: newPassword });
+    if (result.isSignedIn) {
+      await loadUser();
+    }
+    return { nextStep: result.nextStep.signInStep };
+  }, [loadUser]);
+
   const handleSignUp = useCallback(async (email: string, password: string) => {
     await amplifySignUp({
       username: email,
@@ -124,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const handleSignOut = useCallback(async () => {
+    await clearAllOfflineData();
     await amplifySignOut();
     setUser(null);
   }, []);
@@ -150,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         isAuthenticated: !!user,
         signIn: handleSignIn,
+        confirmNewPassword: handleConfirmNewPassword,
         signUp: handleSignUp,
         confirmSignUp: handleConfirmSignUp,
         signOut: handleSignOut,

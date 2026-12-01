@@ -73,7 +73,7 @@ describe('InfraStack', () => {
           {
             AllowedHeaders: ['*'],
             AllowedMethods: Match.arrayWith(['GET', 'PUT', 'POST', 'DELETE']),
-            AllowedOrigins: ['https://*.cloudfront.net'],
+            AllowedOrigins: Match.arrayWith(['http://localhost:3000', 'https://test.squadlogic.io']),
             ExposedHeaders: ['ETag'],
             MaxAge: 3600,
           },
@@ -132,50 +132,6 @@ describe('InfraStack', () => {
     });
   });
 
-  test('creates WAF WebACL with rate limiting rule', () => {
-    template.hasResourceProperties('AWS::WAFv2::WebACL', {
-      Name: 'TeamManager-WAF-test',
-      DefaultAction: { Allow: {} },
-      Scope: 'REGIONAL',
-      Rules: [
-        Match.objectLike({
-          Name: 'RaceResultImportRateLimit',
-          Action: {
-            Block: {
-              CustomResponse: {
-                ResponseCode: 429,
-              },
-            },
-          },
-          Statement: {
-            RateBasedStatement: {
-              Limit: 100,
-              AggregateKeyType: 'IP',
-              ScopeDownStatement: {
-                ByteMatchStatement: {
-                  SearchString: '/race-events/import',
-                  FieldToMatch: {
-                    UriPath: {},
-                  },
-                  PositionalConstraint: 'STARTS_WITH',
-                },
-              },
-            },
-          },
-        }),
-      ],
-    });
-  });
-
-  test('WAF WebACL has CloudWatch metrics enabled', () => {
-    template.hasResourceProperties('AWS::WAFv2::WebACL', {
-      VisibilityConfig: {
-        CloudWatchMetricsEnabled: true,
-        SampledRequestsEnabled: true,
-      },
-    });
-  });
-
   test('creates Lambda function for backend API', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: 'TeamManager-API-test',
@@ -209,7 +165,52 @@ describe('InfraStack', () => {
     template.hasOutput('GoogleApiSecretArn', {});
   });
 
-  test('outputs WAF WebACL ARN', () => {
-    template.hasOutput('WafWebAclArn', {});
+  // ─── Microsoft Teams Sync Pipeline Tests ───
+
+  test('creates SQS queue and DLQ for Teams sync', () => {
+    template.hasResourceProperties('AWS::SQS::Queue', {
+      QueueName: 'TeamManager-TeamsSync-DLQ-test',
+    });
+    template.hasResourceProperties('AWS::SQS::Queue', {
+      QueueName: 'TeamManager-TeamsSync-test',
+      VisibilityTimeout: 60,
+      RedrivePolicy: Match.objectLike({
+        maxReceiveCount: 3,
+      }),
+    });
   });
+
+  test('creates Teams sync worker Lambda with SQS event source mapping', () => {
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'TeamManager-TeamsSync-test',
+      Runtime: 'nodejs22.x',
+      MemorySize: 256,
+      Timeout: 30,
+    });
+    template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
+      BatchSize: 10,
+      FunctionResponseTypes: ['ReportBatchItemFailures'],
+    });
+  });
+
+  test('creates EventBridge rule routing squadlogic.api events to Teams sync queue', () => {
+    template.hasResourceProperties('AWS::Events::Rule', {
+      Name: 'TeamManager-TeamsSync-test',
+      EventPattern: {
+        source: ['squadlogic.api'],
+        'detail-type': [
+          'PracticePublished',
+          'WeatherAlertIssued',
+          'AttendanceSynced',
+          'RideGroupPlacementChanged',
+          'WeeklySummaryGenerated',
+        ],
+      },
+    });
+  });
+
+  test('outputs Teams sync queue URL', () => {
+    template.hasOutput('TeamsSyncQueueUrl', {});
+  });
+
 });

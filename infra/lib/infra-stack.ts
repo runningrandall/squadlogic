@@ -1,17 +1,19 @@
 import * as cdk from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
-import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import * as path from 'node:path';
 import type { Construct } from 'constructs';
 
@@ -34,7 +36,8 @@ export class InfraStack extends cdk.Stack {
   public readonly api: apigwv2.HttpApi;
   public readonly logoBucket: s3.Bucket;
   public readonly googleApiSecret: secretsmanager.Secret;
-  public readonly wafWebAcl: wafv2.CfnWebACL;
+  public readonly teamsSyncQueue: sqs.Queue;
+  public readonly teamsSyncDlq: sqs.Queue;
 
   constructor(scope: Construct, id: string, props: InfraStackProps) {
     super(scope, id, props);
@@ -47,11 +50,12 @@ export class InfraStack extends cdk.Stack {
       partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'ttl',
       removalPolicy:
         stageName === 'dev'
           ? cdk.RemovalPolicy.DESTROY
           : cdk.RemovalPolicy.RETAIN,
-      pointInTimeRecovery: stageName !== 'dev',
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: stageName !== 'dev' },
     });
 
     this.table.addGlobalSecondaryIndex({
@@ -108,9 +112,9 @@ export class InfraStack extends cdk.Stack {
             s3.HttpMethods.DELETE,
           ],
           allowedOrigins:
-            stageName === 'dev'
-              ? ['http://localhost:3000']
-              : [`https://*.cloudfront.net`],
+            stageName === 'prod'
+              ? [`https://${props.domainName}`]
+              : ['http://localhost:3000', `https://${stageName}.${props.domainName}`],
           exposedHeaders: ['ETag'],
           maxAge: 3600,
         },
@@ -154,57 +158,6 @@ export class InfraStack extends cdk.Stack {
       },
     );
 
-    // WAF WebACL with rate limiting for RaceResult import endpoint
-    this.wafWebAcl = new wafv2.CfnWebACL(this, 'ApiWafWebAcl', {
-      name: `TeamManager-WAF-${stageName}`,
-      defaultAction: { allow: {} },
-      scope: 'REGIONAL',
-      visibilityConfig: {
-        cloudWatchMetricsEnabled: true,
-        metricName: `TeamManager-WAF-${stageName}`,
-        sampledRequestsEnabled: true,
-      },
-      rules: [
-        {
-          name: 'RaceResultImportRateLimit',
-          priority: 1,
-          action: {
-            block: {
-              customResponse: {
-                responseCode: 429,
-              },
-            },
-          },
-          statement: {
-            rateBasedStatement: {
-              limit: 100,
-              aggregateKeyType: 'IP',
-              scopeDownStatement: {
-                byteMatchStatement: {
-                  searchString: '/race-events/import',
-                  fieldToMatch: {
-                    uriPath: {},
-                  },
-                  textTransformations: [
-                    {
-                      priority: 0,
-                      type: 'LOWERCASE',
-                    },
-                  ],
-                  positionalConstraint: 'STARTS_WITH',
-                },
-              },
-            },
-          },
-          visibilityConfig: {
-            cloudWatchMetricsEnabled: true,
-            metricName: `RaceResultImportRateLimit-${stageName}`,
-            sampledRequestsEnabled: true,
-          },
-        },
-      ],
-    });
-
     // ── Lambda Function (Fastify backend) ──
     const backendFn = new NodejsFunction(this, 'BackendFn', {
       functionName: `TeamManager-API-${stageName}`,
@@ -220,6 +173,10 @@ export class InfraStack extends cdk.Stack {
         banner:
           "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
         externalModules: ['@aws-sdk/*'],
+        // pdfkit uses __dirname to resolve built-in font files (e.g. Helvetica.afm).
+        // Bundling it into the ESM output loses __dirname, so we install it as a
+        // real node_modules package where Node's CJS loader provides __dirname correctly.
+        nodeModules: ['pdfkit'],
       },
       environment: {
         NODE_ENV: 'production',
@@ -247,6 +204,87 @@ export class InfraStack extends cdk.Stack {
         resources: [`arn:aws:verifiedpermissions::${this.account}:policy-store/${props.policyStoreId}`],
       }),
     );
+
+    const orgSecretsArnPattern = `arn:aws:secretsmanager:${this.region}:${this.account}:secret:squadlogic/org/*`;
+
+    backendFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          'secretsmanager:GetSecretValue',
+          'secretsmanager:PutSecretValue',
+          'secretsmanager:CreateSecret',
+        ],
+        resources: [orgSecretsArnPattern],
+      }),
+    );
+
+    // ── Microsoft Teams Sync Async Pipeline (EventBridge -> SQS -> Worker Lambda) ──
+    this.teamsSyncDlq = new sqs.Queue(this, 'TeamsSyncDLQ', {
+      queueName: `TeamManager-TeamsSync-DLQ-${stageName}`,
+      retentionPeriod: cdk.Duration.days(14),
+    });
+
+    this.teamsSyncQueue = new sqs.Queue(this, 'TeamsSyncQueue', {
+      queueName: `TeamManager-TeamsSync-${stageName}`,
+      visibilityTimeout: cdk.Duration.seconds(60),
+      deadLetterQueue: {
+        queue: this.teamsSyncDlq,
+        maxReceiveCount: 3,
+      },
+    });
+
+    const teamsSyncFn = new NodejsFunction(this, 'TeamsSyncFn', {
+      functionName: `TeamManager-TeamsSync-${stageName}`,
+      runtime: lambda.Runtime.NODEJS_22_X,
+      entry: path.resolve('..', 'backend', 'src', 'teams-sync-worker.ts'),
+      handler: 'handler',
+      timeout: cdk.Duration.seconds(30),
+      memorySize: 256,
+      bundling: {
+        format: cdk.aws_lambda_nodejs.OutputFormat.ESM,
+        target: 'node22',
+        mainFields: ['module', 'main'],
+        banner:
+          "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
+        externalModules: ['@aws-sdk/*'],
+      },
+      environment: {
+        NODE_ENV: 'production',
+        TABLE_NAME: this.table.tableName,
+        EVENT_BUS_NAME: this.eventBus.eventBusName,
+      },
+    });
+
+    this.table.grantReadWriteData(teamsSyncFn);
+    teamsSyncFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['secretsmanager:GetSecretValue'],
+        resources: [orgSecretsArnPattern],
+      }),
+    );
+    teamsSyncFn.addEventSource(
+      new SqsEventSource(this.teamsSyncQueue, {
+        batchSize: 10,
+        reportBatchItemFailures: true,
+      }),
+    );
+
+    new events.Rule(this, 'TeamsSyncRule', {
+      eventBus: this.eventBus,
+      ruleName: `TeamManager-TeamsSync-${stageName}`,
+      description: 'Routes practice, weather, attendance, and ride-group events to Microsoft Teams sync queue',
+      eventPattern: {
+        source: ['squadlogic.api'],
+        detailType: [
+          'PracticePublished',
+          'WeatherAlertIssued',
+          'AttendanceSynced',
+          'RideGroupPlacementChanged',
+          'WeeklySummaryGenerated',
+        ],
+      },
+      targets: [new targets.SqsQueue(this.teamsSyncQueue)],
+    });
 
     // ── HTTP API Gateway ──
     const integration = new HttpLambdaIntegration('BackendIntegration', backendFn);
@@ -346,9 +384,9 @@ export class InfraStack extends cdk.Stack {
       description: 'Secrets Manager ARN for Google API credentials',
     });
 
-    new cdk.CfnOutput(this, 'WafWebAclArn', {
-      value: this.wafWebAcl.attrArn,
-      description: 'WAF WebACL ARN for API rate limiting',
+    new cdk.CfnOutput(this, 'TeamsSyncQueueUrl', {
+      value: this.teamsSyncQueue.queueUrl,
+      description: 'SQS Queue URL for Microsoft Teams sync worker',
     });
   }
 }

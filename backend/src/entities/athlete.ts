@@ -39,6 +39,10 @@ export const AthleteEntity = new Entity(
         type: 'string',
         required: false,
       },
+      grade: {
+        type: 'number',
+        required: false,
+      },
       positions: {
         type: 'list',
         items: {
@@ -61,6 +65,76 @@ export const AthleteEntity = new Entity(
         required: false,
       },
       emergencyContactPhone: {
+        type: 'string',
+        required: false,
+      },
+      guardians: {
+        type: 'list',
+        items: {
+          type: 'map',
+          properties: {
+            name: { type: 'string', required: true },
+            email: { type: 'string', required: true, default: '' },
+            phone: { type: 'string', required: true, default: '' },
+            isPrimary: { type: 'boolean', required: true, default: false },
+          },
+        },
+        required: false,
+        default: [],
+      },
+      medicalConditions: {
+        type: 'string',
+        required: false,
+      },
+      allergies: {
+        type: 'string',
+        required: false,
+      },
+      medications: {
+        type: 'string',
+        required: false,
+      },
+      dietaryNotes: {
+        type: 'string',
+        required: false,
+      },
+      seasonYear: {
+        type: 'number',
+        required: false,
+      },
+      pitzoneStatus: {
+        type: ['pending', 'verified'] as const,
+        required: false,
+        default: 'pending',
+      },
+      duesStatus: {
+        type: ['unpaid', 'partial', 'paid', 'scholarship'] as const,
+        required: false,
+        default: 'unpaid',
+      },
+      kitOrdered: {
+        type: 'boolean',
+        required: false,
+        default: false,
+      },
+      kitPickedUp: {
+        type: 'boolean',
+        required: false,
+        default: false,
+      },
+      teamsGuestUserId: {
+        type: 'string',
+        required: false,
+      },
+      stravaAthleteId: {
+        type: 'string',
+        required: false,
+      },
+      stravaConsentAt: {
+        type: 'string',
+        required: false,
+      },
+      stravaConsentBy: {
         type: 'string',
         required: false,
       },

@@ -1,0 +1,10 @@
+{
+  "name": "SquadLogic Trailhead",
+  "short_name": "SquadLogic",
+  "description": "High school MTB team management and offline trailhead check-in",
+  "start_url": "/trailhead",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#2563eb",
+  "icons": []
+}
