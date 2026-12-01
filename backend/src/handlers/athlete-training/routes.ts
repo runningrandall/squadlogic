@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { AthleteDynamoRepository } from '../../adapters/athlete-dynamo-repository.js';
+import { AthleteGoalDynamoRepository } from '../../adapters/athlete-goal-dynamo-repository.js';
 import { AttendanceDynamoRepository } from '../../adapters/attendance-dynamo-repository.js';
 import { RiderActivityDynamoRepository } from '../../adapters/rider-activity-dynamo-repository.js';
 import { TimeTrialDynamoRepository } from '../../adapters/time-trial-dynamo-repository.js';
@@ -13,6 +14,7 @@ function createAthleteTrainingService(): AthleteTrainingService {
     new RiderActivityDynamoRepository(),
     new TimeTrialDynamoRepository(),
     new AttendanceDynamoRepository(),
+    new AthleteGoalDynamoRepository(),
   );
 }
 

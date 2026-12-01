@@ -10,6 +10,9 @@ const mockService = {
 vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({
   AthleteDynamoRepository: vi.fn(),
 }));
+vi.mock('../../../adapters/athlete-goal-dynamo-repository.js', () => ({
+  AthleteGoalDynamoRepository: vi.fn(),
+}));
 vi.mock('../../../adapters/rider-activity-dynamo-repository.js', () => ({
   RiderActivityDynamoRepository: vi.fn(),
 }));

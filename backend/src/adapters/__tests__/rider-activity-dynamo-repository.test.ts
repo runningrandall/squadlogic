@@ -40,6 +40,27 @@ describe('RiderActivityDynamoRepository', () => {
     });
     expect(res.externalId).toBe('act-1');
     expect(RiderActivityEntity.put).toHaveBeenCalled();
+
+    mockPutGo.mockResolvedValueOnce({ data: { externalId: 'act-2', trainingLoad: 75 } });
+    const enriched = await repo.upsert({
+      organizationId: 'org-1',
+      athleteId: 'ath-1',
+      teamId: 't1',
+      externalId: 'act-2',
+      activityDate: '2027-06-11',
+      sportType: 'MountainBikeRide',
+      distanceMeters: 15000,
+      elevationGainMeters: 400,
+      movingTimeSeconds: 3600,
+      elapsedTimeSeconds: 3900,
+      averageHeartrate: 155,
+      maxHeartrate: 182,
+      averageWatts: 195,
+      sufferScore: 65,
+      trainingLoad: 75,
+      loadSource: 'suffer_score',
+    });
+    expect(enriched.trainingLoad).toBe(75);
   });
 
   it('lists by athlete and by team with optional pagination', async () => {
