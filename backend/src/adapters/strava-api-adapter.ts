@@ -13,6 +13,11 @@ interface RawStravaActivity {
   distance?: number;
   total_elevation_gain?: number;
   moving_time?: number;
+  elapsed_time?: number;
+  average_heartrate?: number;
+  max_heartrate?: number;
+  average_watts?: number;
+  suffer_score?: number;
 }
 
 export class StravaApiAdapter implements StravaGatewayPort {
@@ -95,32 +100,59 @@ export class StravaApiAdapter implements StravaGatewayPort {
   async listRecentActivities(
     accessToken: string,
     afterEpochSeconds: number,
+    maxPages = 4,
   ): Promise<SanitizedStravaActivity[]> {
-    const res = await this.fetchImpl(
-      `${STRAVA_API_BASE}/athlete/activities?after=${Math.floor(afterEpochSeconds)}&per_page=100`,
-      {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      },
-    );
+    const collected: SanitizedStravaActivity[] = [];
+    const perPage = 100;
 
-    if (!res.ok) {
-      throw new Error(`Strava list activities failed (${res.status})`);
+    for (let page = 1; page <= maxPages; page++) {
+      const res = await this.fetchImpl(
+        `${STRAVA_API_BASE}/athlete/activities?after=${Math.floor(afterEpochSeconds)}&per_page=${perPage}&page=${page}`,
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+      );
+
+      if (!res.ok) {
+        throw new Error(`Strava list activities failed (${res.status})`);
+      }
+
+      const raw = (await res.json()) as RawStravaActivity[];
+
+      // Privacy by design: strip ALL GPS polylines, lat/lng, locations, and titles.
+      for (const item of raw) {
+        collected.push({
+          externalId: String(item.id),
+          activityDate: (item.start_date_local ?? item.start_date ?? new Date().toISOString()).slice(
+            0,
+            10,
+          ),
+          sportType: item.sport_type ?? item.type ?? 'Ride',
+          distanceMeters: Math.round(item.distance ?? 0),
+          elevationGainMeters: Math.round(item.total_elevation_gain ?? 0),
+          movingTimeSeconds: Math.round(item.moving_time ?? 0),
+          ...(typeof item.elapsed_time === 'number' && {
+            elapsedTimeSeconds: Math.round(item.elapsed_time),
+          }),
+          ...(typeof item.average_heartrate === 'number' && {
+            averageHeartrate: Math.round(item.average_heartrate),
+          }),
+          ...(typeof item.max_heartrate === 'number' && {
+            maxHeartrate: Math.round(item.max_heartrate),
+          }),
+          ...(typeof item.average_watts === 'number' && {
+            averageWatts: Math.round(item.average_watts),
+          }),
+          ...(typeof item.suffer_score === 'number' && {
+            sufferScore: Math.round(item.suffer_score),
+          }),
+        });
+      }
+
+      if (raw.length < perPage) break;
     }
 
-    const raw = (await res.json()) as RawStravaActivity[];
-
-    // Privacy by design: strip ALL GPS polylines, lat/lng, and location fields.
-    return raw.map((item) => ({
-      externalId: String(item.id),
-      activityDate: (item.start_date_local ?? item.start_date ?? new Date().toISOString()).slice(
-        0,
-        10,
-      ),
-      sportType: item.sport_type ?? item.type ?? 'Ride',
-      distanceMeters: Math.round(item.distance ?? 0),
-      elevationGainMeters: Math.round(item.total_elevation_gain ?? 0),
-      movingTimeSeconds: Math.round(item.moving_time ?? 0),
-    }));
+    return collected;
   }
 
   async deauthorize(accessToken: string): Promise<void> {

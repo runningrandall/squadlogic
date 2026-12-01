@@ -18,6 +18,17 @@ export class RiderActivityDynamoRepository implements RiderActivityRepository {
       distanceMeters: activity.distanceMeters,
       elevationGainMeters: activity.elevationGainMeters,
       movingTimeSeconds: activity.movingTimeSeconds,
+      ...(activity.elapsedTimeSeconds !== undefined && {
+        elapsedTimeSeconds: activity.elapsedTimeSeconds,
+      }),
+      ...(activity.averageHeartrate !== undefined && {
+        averageHeartrate: activity.averageHeartrate,
+      }),
+      ...(activity.maxHeartrate !== undefined && { maxHeartrate: activity.maxHeartrate }),
+      ...(activity.averageWatts !== undefined && { averageWatts: activity.averageWatts }),
+      ...(activity.sufferScore !== undefined && { sufferScore: activity.sufferScore }),
+      ...(activity.trainingLoad !== undefined && { trainingLoad: activity.trainingLoad }),
+      ...(activity.loadSource !== undefined && { loadSource: activity.loadSource }),
     }).go();
 
     return result.data as unknown as RiderActivity;

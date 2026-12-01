@@ -60,6 +60,13 @@ export const StravaWebhookEventSchema = z.object({
 });
 export type StravaWebhookEventDto = z.output<typeof StravaWebhookEventSchema>;
 
+export const SyncStravaActivitiesSchema = z.object({
+  days: z.number().int().min(1).max(365).default(30),
+});
+export type SyncStravaActivitiesDto = z.output<typeof SyncStravaActivitiesSchema>;
+
+export type TrainingLoadSource = 'suffer_score' | 'heart_rate' | 'duration_climbing';
+
 /**
  * Privacy-by-design activity record: stores aggregate totals ONLY.
  * No GPS polylines, start/end coordinates, or route maps are persisted.
@@ -74,6 +81,13 @@ export interface RiderActivity {
   distanceMeters: number;
   elevationGainMeters: number;
   movingTimeSeconds: number;
+  elapsedTimeSeconds?: number;
+  averageHeartrate?: number;
+  maxHeartrate?: number;
+  averageWatts?: number;
+  sufferScore?: number;
+  trainingLoad?: number;
+  loadSource?: TrainingLoadSource;
   createdAt: string;
   updatedAt: string;
 }

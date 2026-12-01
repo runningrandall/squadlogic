@@ -87,6 +87,11 @@ describe('StravaApiAdapter', () => {
             distance: 15234.6,
             total_elevation_gain: 412.2,
             moving_time: 3610,
+            elapsed_time: 3800,
+            average_heartrate: 154.6,
+            max_heartrate: 182.1,
+            average_watts: 195.4,
+            suffer_score: 72.3,
             start_latlng: [40.39, -111.85],
             end_latlng: [40.39, -111.85],
             map: { summary_polyline: 'secret_gps_polyline' },
@@ -108,6 +113,11 @@ describe('StravaApiAdapter', () => {
       distanceMeters: 15235,
       elevationGainMeters: 412,
       movingTimeSeconds: 3610,
+      elapsedTimeSeconds: 3800,
+      averageHeartrate: 155,
+      maxHeartrate: 182,
+      averageWatts: 195,
+      sufferScore: 72,
     });
     expect('map' in acts[0]).toBe(false);
     expect('start_latlng' in acts[0]).toBe(false);
