@@ -1,10 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useNav } from '@/lib/nav-context';
 import { RoleGuard } from '@/components/role-guard';
+import {
+  ReadinessBadge,
+  type TrainingReadinessStatus,
+} from '@/components/training/ReadinessBadge';
 
 interface PublicStravaOrgConfig {
   enabled: boolean;
@@ -39,6 +44,31 @@ interface TeamStravaSummary {
   riders: RiderVolumeRow[];
 }
 
+interface TeamWatchlistRow {
+  athleteId: string;
+  firstName: string;
+  lastName: string;
+  connected: boolean;
+  status: TrainingReadinessStatus;
+  fitnessCtl: number;
+  fatigueAtl: number;
+  formTsb: number;
+  acwr: number | null;
+  seasonMiles: number;
+  seasonElevationFeet: number;
+  alerts: { code: string; severity: string; title: string; message: string }[];
+}
+
+interface TeamTrainingWatchlist {
+  teamId: string;
+  seasonStart: string;
+  seasonEnd: string;
+  flaggedCount: number;
+  connectedCount: number;
+  flaggedRiders: TeamWatchlistRow[];
+  riders: TeamWatchlistRow[];
+}
+
 const MANAGER_ROLES: ('SuperAdmin' | 'OrgAdmin' | 'OrgManager' | 'TeamAdmin' | 'TeamManager')[] = [
   'SuperAdmin',
   'OrgAdmin',
@@ -58,8 +88,13 @@ export default function StravaSyncPage() {
   const { selectedTeam, teams } = useNav();
   const activeTeam = selectedTeam ?? teams[0] ?? null;
 
+  const currentYear = new Date().getUTCFullYear();
+  const [seasonStart, setSeasonStart] = useState(`${currentYear}-01-01`);
+  const [seasonEnd, setSeasonEnd] = useState(`${currentYear}-12-31`);
+
   const [config, setConfig] = useState<PublicStravaOrgConfig | null>(null);
   const [summary, setSummary] = useState<TeamStravaSummary | null>(null);
+  const [watchlist, setWatchlist] = useState<TeamTrainingWatchlist | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isSavingConfig, setIsSavingConfig] = useState(false);
@@ -78,12 +113,18 @@ export default function StravaSyncPage() {
     try {
       setIsLoading(true);
       setError(null);
-      const [cfg, sum] = await Promise.all([
+      const [cfg, sum, wl] = await Promise.all([
         api.get<PublicStravaOrgConfig>(`/teams/${activeTeam.teamId}/strava/config`),
         api.get<TeamStravaSummary>(`/teams/${activeTeam.teamId}/strava/summary`),
+        api
+          .get<TeamTrainingWatchlist>(
+            `/teams/${activeTeam.teamId}/strava/watchlist?seasonStart=${encodeURIComponent(seasonStart)}&seasonEnd=${encodeURIComponent(seasonEnd)}`,
+          )
+          .catch(() => null),
       ]);
       setConfig(cfg);
       setSummary(sum);
+      setWatchlist(wl);
       setEnabled(cfg.enabled);
       setClientId(cfg.clientId ?? '');
       setClientSecret('');
@@ -93,7 +134,7 @@ export default function StravaSyncPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [activeTeam]);
+  }, [activeTeam, seasonStart, seasonEnd]);
 
   useEffect(() => {
     if (user && activeTeam) {
@@ -119,17 +160,17 @@ export default function StravaSyncPage() {
     }
   }
 
-  async function handleSyncNow() {
+  async function handleSync(days: 30 | 365) {
     if (!activeTeam) return;
     try {
       setIsSyncing(true);
       setError(null);
       const res = await api.post<{ syncedRiders: number; activitiesUpserted: number }>(
         `/teams/${activeTeam.teamId}/strava/sync`,
-        {},
+        { days },
       );
       setStatusMessage(
-        `Synced ${res.activitiesUpserted} activity total(s) across ${res.syncedRiders} connected rider(s).`,
+        `Synced ${res.activitiesUpserted} activity total(s) (${days}-day window) across ${res.syncedRiders} connected rider(s).`,
       );
       await loadData();
     } catch (err) {
@@ -191,14 +232,18 @@ export default function StravaSyncPage() {
     }
   }
 
+  const watchlistByAthlete = new Map(
+    (watchlist?.riders ?? []).map((row) => [row.athleteId, row]),
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Optional Strava Volume Sync</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Strava Training &amp; Volume Sync</h1>
           <p className="text-sm text-gray-500 mt-1">
             {activeTeam
-              ? `Team: ${activeTeam.name} · Privacy-safe aggregate miles & climbing (no GPS stored)`
+              ? `Team: ${activeTeam.name} · Fitness/Fatigue/Form & overtraining guardrails (no GPS stored)`
               : 'Select a team in the sidebar to view rider Strava volume.'}
           </p>
         </div>
@@ -208,10 +253,18 @@ export default function StravaSyncPage() {
               <button
                 type="button"
                 disabled={isSyncing}
-                onClick={handleSyncNow}
+                onClick={() => handleSync(30)}
                 className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
               >
-                {isSyncing ? 'Syncing...' : 'Sync Strava Now'}
+                {isSyncing ? 'Syncing...' : 'Sync 30d Now'}
+              </button>
+              <button
+                type="button"
+                disabled={isSyncing}
+                onClick={() => handleSync(365)}
+                className="rounded-lg border border-orange-300 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-800 hover:bg-orange-100 disabled:opacity-50"
+              >
+                Backfill Season (365d)
               </button>
               <button
                 type="button"
@@ -226,6 +279,53 @@ export default function StravaSyncPage() {
         )}
       </div>
 
+      {activeTeam && (
+        <div className="rounded-xl bg-white border border-gray-200 p-4 flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Season Start</label>
+              <input
+                type="date"
+                value={seasonStart}
+                onChange={(e) => setSeasonStart(e.target.value)}
+                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Season End</label>
+              <input
+                type="date"
+                value={seasonEnd}
+                onChange={(e) => setSeasonEnd(e.target.value)}
+                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+              />
+            </div>
+          </div>
+          <div className="flex gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setSeasonStart(`${currentYear}-01-01`);
+                setSeasonEnd(`${currentYear}-12-31`);
+              }}
+              className="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Full Year
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSeasonStart(`${currentYear}-04-01`);
+                setSeasonEnd(`${currentYear}-11-15`);
+              }}
+              className="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50"
+            >
+              NICA Season (Apr–Nov)
+            </button>
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-700">
           {error}
@@ -235,6 +335,42 @@ export default function StravaSyncPage() {
       {statusMessage && (
         <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
           {statusMessage}
+        </div>
+      )}
+
+      {/* Coaches Overtraining & Recovery Watchlist */}
+      {watchlist && watchlist.flaggedRiders.length > 0 && (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-amber-950">
+              Coaches Watchlist ({watchlist.flaggedRiders.length} flagged)
+            </h2>
+            <span className="text-xs text-amber-800">
+              Overtraining risk, consecutive active days, or 14d+ inactivity
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {watchlist.flaggedRiders.map((rider) => (
+              <Link
+                key={rider.athleteId}
+                href={`/athletes/${rider.athleteId}/training`}
+                className="rounded-lg bg-white border border-amber-200 p-3.5 hover:border-amber-400 transition-colors block"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-gray-900 text-sm">
+                    {rider.firstName} {rider.lastName}
+                  </span>
+                  <ReadinessBadge status={rider.status} />
+                </div>
+                <div className="text-xs text-gray-600 mt-1">
+                  CTL {rider.fitnessCtl} · TSB {rider.formTsb} · ACWR {rider.acwr ?? '—'}
+                </div>
+                {rider.alerts[0] && (
+                  <div className="text-xs text-amber-900 mt-1">{rider.alerts[0].message}</div>
+                )}
+              </Link>
+            ))}
+          </div>
         </div>
       )}
 
@@ -269,7 +405,7 @@ export default function StravaSyncPage() {
 
           <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              Rider Training Volume &amp; Consent Links
+              Rider Training Readiness &amp; Consent Links
             </h2>
             {isLoading ? (
               <p className="text-sm text-gray-500">Loading riders...</p>
@@ -281,63 +417,88 @@ export default function StravaSyncPage() {
                   <thead className="border-b border-gray-200 text-xs uppercase text-gray-500">
                     <tr>
                       <th className="py-2 pr-4">Rider</th>
-                      <th className="py-2 pr-4">Status / Consent</th>
+                      <th className="py-2 pr-4">Readiness</th>
+                      <th className="py-2 pr-4">CTL / TSB / ACWR</th>
                       <th className="py-2 pr-4">7-Day</th>
-                      <th className="py-2 pr-4">30-Day</th>
+                      <th className="py-2 pr-4">Season</th>
                       <th className="py-2">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {summary.riders.map((r) => (
-                      <tr key={r.athleteId}>
-                        <td className="py-2.5 pr-4 font-medium text-gray-900">
-                          {r.firstName} {r.lastName}
-                        </td>
-                        <td className="py-2.5 pr-4">
-                          {r.connected ? (
-                            <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                              Connected {r.stravaConsentBy ? `(${r.stravaConsentBy})` : ''}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-600">
-                              Not Connected
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2.5 pr-4 text-gray-700">
-                          {r.miles7d} mi · {r.elevationFeet7d.toLocaleString()} ft ({r.rides7d})
-                        </td>
-                        <td className="py-2.5 pr-4 text-gray-700">
-                          {r.miles30d} mi · {r.elevationFeet30d.toLocaleString()} ft ({r.rides30d})
-                        </td>
-                        <td className="py-2.5 flex flex-wrap gap-2">
-                          <RoleGuard allowedRoles={MANAGER_ROLES}>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyConnectLink(r.athleteId)}
-                              className="rounded border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    {summary.riders.map((r) => {
+                      const wlRow = watchlistByAthlete.get(r.athleteId);
+                      return (
+                        <tr key={r.athleteId}>
+                          <td className="py-2.5 pr-4">
+                            <Link
+                              href={`/athletes/${r.athleteId}/training`}
+                              className="font-medium text-blue-700 hover:underline"
                             >
-                              {copiedAthleteId === r.athleteId
-                                ? 'Copied Link!'
-                                : 'Copy Connect Link'}
-                            </button>
-                          </RoleGuard>
-                          {r.connected && (
-                            <RoleGuard allowedRoles={ADMIN_ROLES}>
+                              {r.firstName} {r.lastName}
+                            </Link>
+                            {r.connected && r.stravaConsentBy && (
+                              <div className="text-[11px] text-gray-500">
+                                Consent: {r.stravaConsentBy}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-4">
+                            {r.connected && wlRow ? (
+                              <ReadinessBadge status={wlRow.status} />
+                            ) : (
+                              <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-600">
+                                Not Connected
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-4 text-xs text-gray-700 font-mono">
+                            {wlRow && r.connected
+                              ? `${wlRow.fitnessCtl} / ${wlRow.formTsb > 0 ? '+' : ''}${wlRow.formTsb} / ${wlRow.acwr ?? '—'}`
+                              : '—'}
+                          </td>
+                          <td className="py-2.5 pr-4 text-gray-700">
+                            {r.miles7d} mi · {r.elevationFeet7d.toLocaleString()} ft
+                          </td>
+                          <td className="py-2.5 pr-4 text-gray-700">
+                            {wlRow
+                              ? `${wlRow.seasonMiles} mi · ${wlRow.seasonElevationFeet.toLocaleString()} ft`
+                              : `${r.miles30d} mi`}
+                          </td>
+                          <td className="py-2.5 flex flex-wrap gap-2">
+                            <Link
+                              href={`/athletes/${r.athleteId}/training`}
+                              className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                            >
+                              Dashboard
+                            </Link>
+                            <RoleGuard allowedRoles={MANAGER_ROLES}>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  handleRevoke(r.athleteId, `${r.firstName} ${r.lastName}`)
-                                }
-                                className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                                onClick={() => handleCopyConnectLink(r.athleteId)}
+                                className="rounded border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
                               >
-                                Disconnect
+                                {copiedAthleteId === r.athleteId
+                                  ? 'Copied Link!'
+                                  : 'Copy Connect Link'}
                               </button>
                             </RoleGuard>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                            {r.connected && (
+                              <RoleGuard allowedRoles={ADMIN_ROLES}>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleRevoke(r.athleteId, `${r.firstName} ${r.lastName}`)
+                                  }
+                                  className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                                >
+                                  Disconnect
+                                </button>
+                              </RoleGuard>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

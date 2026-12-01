@@ -18,6 +18,16 @@ export const RiderActivityEntity = new Entity(
       distanceMeters: { type: 'number', required: true },
       elevationGainMeters: { type: 'number', required: true },
       movingTimeSeconds: { type: 'number', required: true },
+      elapsedTimeSeconds: { type: 'number', required: false },
+      averageHeartrate: { type: 'number', required: false },
+      maxHeartrate: { type: 'number', required: false },
+      averageWatts: { type: 'number', required: false },
+      sufferScore: { type: 'number', required: false },
+      trainingLoad: { type: 'number', required: false },
+      loadSource: {
+        type: ['suffer_score', 'heart_rate', 'duration_climbing'] as const,
+        required: false,
+      },
       createdAt: {
         type: 'string',
         readOnly: true,

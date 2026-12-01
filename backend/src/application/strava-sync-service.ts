@@ -12,6 +12,7 @@ import {
   type StravaOrgConfig,
   type StravaWebhookEventDto,
 } from '../domain/strava-sync.js';
+import { computeActivityLoad } from '../domain/training-analytics.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
@@ -62,7 +63,7 @@ export interface TeamSyncResult {
 }
 
 const CONNECT_LINK_TTL_SECONDS = 7 * 24 * 60 * 60;
-const THIRTY_DAYS_SECONDS = 30 * 24 * 60 * 60;
+const DAY_SECONDS = 24 * 60 * 60;
 
 function toPublicConfig(config: StravaOrgConfig | null): PublicStravaOrgConfig {
   if (!config) {
@@ -249,6 +250,7 @@ export class StravaSyncService {
     teamId: string,
     athleteId: string,
     config: StravaOrgConfig,
+    days = 30,
   ): Promise<number> {
     const tokens = config.riderTokens ?? {};
     const existing = tokens[athleteId];
@@ -268,9 +270,11 @@ export class StravaSyncService {
       await this.orgSecrets.saveStravaConfig(organizationId, { ...config, riderTokens: tokens });
     }
 
-    const afterSec = nowSec - THIRTY_DAYS_SECONDS;
-    const activities = await this.stravaGateway.listRecentActivities(accessToken, afterSec);
+    const afterSec = nowSec - days * DAY_SECONDS;
+    const maxPages = days > 90 ? 4 : 2;
+    const activities = await this.stravaGateway.listRecentActivities(accessToken, afterSec, maxPages);
     for (const act of activities) {
+      const load = computeActivityLoad(act);
       await this.activityRepo.upsert({
         organizationId,
         athleteId,
@@ -281,12 +285,48 @@ export class StravaSyncService {
         distanceMeters: act.distanceMeters,
         elevationGainMeters: act.elevationGainMeters,
         movingTimeSeconds: act.movingTimeSeconds,
+        ...(act.elapsedTimeSeconds !== undefined && {
+          elapsedTimeSeconds: act.elapsedTimeSeconds,
+        }),
+        ...(act.averageHeartrate !== undefined && { averageHeartrate: act.averageHeartrate }),
+        ...(act.maxHeartrate !== undefined && { maxHeartrate: act.maxHeartrate }),
+        ...(act.averageWatts !== undefined && { averageWatts: act.averageWatts }),
+        ...(act.sufferScore !== undefined && { sufferScore: act.sufferScore }),
+        trainingLoad: load.trainingLoad,
+        loadSource: load.loadSource,
       });
     }
     return activities.length;
   }
 
-  async syncTeamActivities(organizationId: string, teamId: string): Promise<TeamSyncResult> {
+  async syncRiderHistory(
+    organizationId: string,
+    teamId: string,
+    athleteId: string,
+    days = 365,
+  ): Promise<{ athleteId: string; activitiesUpserted: number; days: number }> {
+    const config = await this.orgSecrets.getStravaConfig(organizationId);
+    if (!hasOAuthCredentials(config)) {
+      throw new ValidationError('Strava integration is not enabled or configured');
+    }
+    if (!config.riderTokens?.[athleteId]) {
+      throw new ValidationError('Athlete does not have an active Strava connection');
+    }
+    const activitiesUpserted = await this.syncSingleRiderActivities(
+      organizationId,
+      teamId,
+      athleteId,
+      config,
+      days,
+    );
+    return { athleteId, activitiesUpserted, days };
+  }
+
+  async syncTeamActivities(
+    organizationId: string,
+    teamId: string,
+    days = 30,
+  ): Promise<TeamSyncResult> {
     const config = await this.orgSecrets.getStravaConfig(organizationId);
     if (!hasOAuthCredentials(config)) {
       throw new ValidationError('Strava integration is not enabled or configured');
@@ -299,7 +339,13 @@ export class StravaSyncService {
 
     for (const athleteId of athleteIds) {
       try {
-        const count = await this.syncSingleRiderActivities(organizationId, teamId, athleteId, config);
+        const count = await this.syncSingleRiderActivities(
+          organizationId,
+          teamId,
+          athleteId,
+          config,
+          days,
+        );
         syncedRiders++;
         activitiesUpserted += count;
       } catch (err) {

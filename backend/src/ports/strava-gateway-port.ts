@@ -7,6 +7,11 @@ export interface SanitizedStravaActivity {
   distanceMeters: number;
   elevationGainMeters: number;
   movingTimeSeconds: number;
+  elapsedTimeSeconds?: number;
+  averageHeartrate?: number;
+  maxHeartrate?: number;
+  averageWatts?: number;
+  sufferScore?: number;
 }
 
 export interface StravaGatewayPort {
@@ -18,6 +23,7 @@ export interface StravaGatewayPort {
   listRecentActivities(
     accessToken: string,
     afterEpochSeconds: number,
+    maxPages?: number,
   ): Promise<SanitizedStravaActivity[]>;
   deauthorize(accessToken: string): Promise<void>;
 }

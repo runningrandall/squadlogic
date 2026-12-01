@@ -322,11 +322,59 @@ describe('StravaSyncService', () => {
       ])
       .mockRejectedValueOnce(new Error('Token revoked'));
 
-    const res = await service.syncTeamActivities('org-1', 't1');
+    const res = await service.syncTeamActivities('org-1', 't1', 365);
     expect(res.syncedRiders).toBe(1);
     expect(res.activitiesUpserted).toBe(1);
     expect(res.errors).toEqual([{ athleteId: 'ath-2', message: 'Token revoked' }]);
     expect(stravaGateway.refreshAccessToken).toHaveBeenCalledWith(expect.any(Object), 'ref-1');
+  });
+
+  it('backfills single-rider history via syncRiderHistory and validates connection', async () => {
+    orgSecrets.getStravaConfig.mockResolvedValueOnce(null);
+    await expect(service.syncRiderHistory('org-1', 't1', 'ath-1', 365)).rejects.toThrow(
+      ValidationError,
+    );
+
+    orgSecrets.getStravaConfig.mockResolvedValueOnce({ ...baseConfig, riderTokens: {} });
+    await expect(service.syncRiderHistory('org-1', 't1', 'ath-1', 365)).rejects.toThrow(
+      'active Strava connection',
+    );
+
+    orgSecrets.getStravaConfig.mockResolvedValueOnce({
+      ...baseConfig,
+      riderTokens: {
+        'ath-1': {
+          stravaAthleteId: '101',
+          accessToken: 'acc-1',
+          refreshToken: 'ref-1',
+          expiresAt: Math.floor(Date.now() / 1000) + 3600,
+        },
+      },
+    });
+    stravaGateway.listRecentActivities.mockResolvedValueOnce([
+      {
+        externalId: 'a99',
+        activityDate: '2027-06-14',
+        sportType: 'MountainBikeRide',
+        distanceMeters: 16000,
+        elevationGainMeters: 300,
+        movingTimeSeconds: 3600,
+        elapsedTimeSeconds: 3800,
+        averageHeartrate: 155,
+        maxHeartrate: 180,
+        averageWatts: 200,
+        sufferScore: 60,
+      },
+    ]);
+
+    const res = await service.syncRiderHistory('org-1', 't1', 'ath-1', 365);
+    expect(res).toEqual({ athleteId: 'ath-1', activitiesUpserted: 1, days: 365 });
+    expect(activityRepo.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        trainingLoad: 69,
+        loadSource: 'suffer_score',
+      }),
+    );
   });
 
   it('revokes rider connection even if remote deauthorize fails, and purges stored activities', async () => {
