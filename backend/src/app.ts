@@ -27,6 +27,7 @@ import teamsSyncRoutes from './handlers/teams-sync/routes.js';
 import stravaSyncRoutes from './handlers/strava-sync/routes.js';
 import raceEligibilityRoutes from './handlers/race-eligibility/routes.js';
 import athleteTrainingRoutes from './handlers/athlete-training/routes.js';
+import athleteGoalRoutes from './handlers/athlete-goals/routes.js';
 
 export async function buildApp() {
   const app = fastify({ logger: false });
@@ -60,6 +61,7 @@ export async function buildApp() {
   await app.register(stravaSyncRoutes);
   await app.register(raceEligibilityRoutes);
   await app.register(athleteTrainingRoutes);
+  await app.register(athleteGoalRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 

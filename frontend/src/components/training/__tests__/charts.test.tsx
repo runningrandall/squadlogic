@@ -13,6 +13,7 @@ describe('Training Dashboard Chart Components', () => {
 
     rerender(
       <PmcChart
+        targetPeakCtl={35}
         series={[
           { date: '2027-06-14', dailyLoad: 60, fitnessCtl: 22.1, fatigueAtl: 28.4, formTsb: -6.3 },
           { date: '2027-06-15', dailyLoad: 80, fitnessCtl: 23.5, fatigueAtl: 35.8, formTsb: -12.3 },
@@ -22,6 +23,7 @@ describe('Training Dashboard Chart Components', () => {
     expect(screen.getByText(/Fitness \(CTL\): 23.5/)).toBeInTheDocument();
     expect(screen.getByText(/Fatigue \(ATL\): 35.8/)).toBeInTheDocument();
     expect(screen.getByText(/Form \(TSB\): -12.3/)).toBeInTheDocument();
+    expect(screen.getByText(/Goal CTL 35/)).toBeInTheDocument();
   });
 
   it('renders VolumeBarChart and ConsistencyHeatmap with ReadinessBadge', () => {
@@ -30,6 +32,7 @@ describe('Training Dashboard Chart Components', () => {
         <ReadinessBadge status="overtraining_risk" />
         <VolumeBarChart
           metric="miles"
+          targetValue={30}
           buckets={[
             {
               key: '2027-06-08',

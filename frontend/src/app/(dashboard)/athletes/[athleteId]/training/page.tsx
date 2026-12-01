@@ -21,6 +21,10 @@ import {
   ReadinessBadge,
   type TrainingReadinessStatus,
 } from '@/components/training/ReadinessBadge';
+import {
+  AthleteGoalCard,
+  type AthleteGoalSummary,
+} from '@/components/training/AthleteGoalCard';
 
 interface PeriodKpiSummary {
   miles: number;
@@ -96,6 +100,7 @@ interface AthleteTrainingDashboardData {
     presentCount: number;
     attendanceRatePct: number | null;
   };
+  goalSummary: AthleteGoalSummary | null;
 }
 
 const MANAGER_ROLES: ('SuperAdmin' | 'OrgAdmin' | 'OrgManager' | 'TeamAdmin' | 'TeamManager')[] = [
@@ -305,6 +310,15 @@ export default function AthleteTrainingDashboardPage() {
         </div>
       ) : (
         <>
+          {/* Athlete Season Goal & Personal Baseline Card */}
+          <AthleteGoalCard
+            athleteId={athleteId}
+            teamId={activeTeam?.teamId ?? ''}
+            seasonYear={parseInt(seasonStart.slice(0, 4), 10) || currentYear}
+            goalSummary={data.goalSummary ?? null}
+            onUpdated={loadDashboard}
+          />
+
           {/* Coach Guardrail Alerts */}
           {data.analytics.readiness.alerts.length > 0 && (
             <div className="space-y-2">
@@ -453,7 +467,10 @@ export default function AthleteTrainingDashboardPage() {
                 shaded zone below -30 indicates deep fatigue / overreaching.
               </p>
             </div>
-            <PmcChart series={data.analytics.pmcSeries} />
+            <PmcChart
+              series={data.analytics.pmcSeries}
+              targetPeakCtl={data.goalSummary?.requirements.targetPeakCtl}
+            />
           </div>
 
           {/* Weekly / Monthly Progression Bar Chart */}
@@ -501,6 +518,17 @@ export default function AthleteTrainingDashboardPage() {
                   : data.analytics.monthlyRollups
               }
               metric={metric}
+              targetValue={
+                chartTab === 'weekly' && data.goalSummary
+                  ? metric === 'miles'
+                    ? data.goalSummary.requirements.targetWeeklyMiles
+                    : metric === 'elevationFeet'
+                      ? data.goalSummary.requirements.targetWeeklyElevationFeet
+                      : metric === 'movingHours'
+                        ? data.goalSummary.requirements.targetWeeklyHours
+                        : null
+                  : null
+              }
             />
           </div>
 

@@ -1,3 +1,10 @@
+import {
+  computeGoalRequirements,
+  evaluateGoalProgress,
+  type AthleteGoal,
+  type GoalProgress,
+  type GoalRequirements,
+} from '../domain/athlete-goal.js';
 import type { RiderActivity } from '../domain/strava-sync.js';
 import {
   buildAthleteTrainingAnalytics,
@@ -6,6 +13,7 @@ import {
   type TrainingReadinessStatus,
 } from '../domain/training-analytics.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
+import type { AthleteGoalRepository } from '../ports/athlete-goal-repository.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { AttendanceRepository } from '../ports/attendance-repository.js';
 import type { RiderActivityRepository } from '../ports/rider-activity-repository.js';
@@ -38,6 +46,11 @@ export interface AthleteTrainingDashboard {
     presentCount: number;
     attendanceRatePct: number | null;
   };
+  goalSummary: {
+    goal: AthleteGoal;
+    requirements: GoalRequirements;
+    progress: GoalProgress;
+  } | null;
 }
 
 export interface TeamWatchlistRow {
@@ -109,6 +122,7 @@ export class AthleteTrainingService {
     private readonly activityRepo: RiderActivityRepository,
     private readonly timeTrialRepo: TimeTrialRepository,
     private readonly attendanceRepo: AttendanceRepository,
+    private readonly goalRepo?: AthleteGoalRepository,
   ) {}
 
   async getAthleteDashboard(
@@ -123,7 +137,8 @@ export class AthleteTrainingService {
       throw new NotFoundError(`Athlete ${athleteId} not found`);
     }
 
-    const [activities, ttResults, attendanceRecords] = await Promise.all([
+    const seasonYear = parseInt(seasonStart.slice(0, 4), 10);
+    const [activities, ttResults, attendanceRecords, goal] = await Promise.all([
       loadAllPages<RiderActivity>((cursor) =>
         this.activityRepo.listByAthlete(organizationId, athleteId, { limit: 200, cursor }),
       ),
@@ -133,6 +148,9 @@ export class AthleteTrainingService {
       loadAllPages((cursor) =>
         this.attendanceRepo.listByAthlete(organizationId, athleteId, { limit: 200, cursor }),
       ),
+      this.goalRepo
+        ? this.goalRepo.getByAthleteAndSeason(organizationId, seasonYear, athleteId)
+        : Promise.resolve(null),
     ]);
 
     const connected = Boolean(athlete.stravaAthleteId);
@@ -158,6 +176,13 @@ export class AthleteTrainingService {
     );
     const presentCount = seasonAttendance.filter((a) => Boolean(a.checkedInAt || a.checkedOutAt)).length;
 
+    let goalSummary: AthleteTrainingDashboard['goalSummary'] = null;
+    if (goal) {
+      const requirements = computeGoalRequirements(goal, now);
+      const progress = evaluateGoalProgress(goal, requirements, analytics, now);
+      goalSummary = { goal, requirements, progress };
+    }
+
     return {
       athlete: {
         athleteId: athlete.athleteId,
@@ -178,6 +203,7 @@ export class AthleteTrainingService {
             ? Math.round((presentCount / seasonAttendance.length) * 100)
             : null,
       },
+      goalSummary,
     };
   }
 

@@ -24,9 +24,11 @@ const METRIC_META: Record<VolumeMetric, { label: string; unit: string; color: st
 export function VolumeBarChart({
   buckets,
   metric,
+  targetValue,
 }: {
   buckets: PeriodVolumeBucket[];
   metric: VolumeMetric;
+  targetValue?: number | null;
 }) {
   if (buckets.length === 0) {
     return (
@@ -38,7 +40,7 @@ export function VolumeBarChart({
 
   const meta = METRIC_META[metric];
   const values = buckets.map((b) => b[metric]);
-  const maxVal = Math.max(1, ...values);
+  const maxVal = Math.max(1, ...values, targetValue ?? 0);
   const avgVal = values.reduce((s, v) => s + v, 0) / values.length;
 
   const width = 760;
@@ -50,6 +52,8 @@ export function VolumeBarChart({
   const gap = 6;
   const barW = Math.max(8, (plotW - gap * (buckets.length - 1)) / buckets.length);
   const avgY = pad.top + plotH - (avgVal / maxVal) * plotH;
+  const targetY =
+    targetValue && targetValue > 0 ? pad.top + plotH - (targetValue / maxVal) * plotH : null;
 
   return (
     <div className="space-y-2">
@@ -94,6 +98,30 @@ export function VolumeBarChart({
           stroke="#6b7280"
           strokeDasharray="4 3"
         />
+
+        {/* Optional Weekly Goal Target line */}
+        {targetY !== null && targetValue && (
+          <g>
+            <line
+              x1={pad.left}
+              x2={pad.left + plotW}
+              y1={targetY}
+              y2={targetY}
+              stroke="#059669"
+              strokeWidth="1.8"
+              strokeDasharray="6 4"
+            />
+            <text
+              x={pad.left + plotW - 4}
+              y={Math.max(pad.top + 10, targetY - 4)}
+              textAnchor="end"
+              fontSize="10"
+              fill="#047857"
+            >
+              Goal: {targetValue} {meta.unit}
+            </text>
+          </g>
+        )}
 
         {buckets.map((bucket, idx) => {
           const val = bucket[metric];

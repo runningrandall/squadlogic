@@ -10,7 +10,13 @@ export interface PmcPoint {
   formTsb: number;
 }
 
-export function PmcChart({ series }: { series: PmcPoint[] }) {
+export function PmcChart({
+  series,
+  targetPeakCtl,
+}: {
+  series: PmcPoint[];
+  targetPeakCtl?: number | null;
+}) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   if (series.length === 0) {
@@ -27,7 +33,10 @@ export function PmcChart({ series }: { series: PmcPoint[] }) {
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const allVals = series.flatMap((p) => [p.fitnessCtl, p.fatigueAtl, p.formTsb, 0]);
+  const allVals = [
+    ...series.flatMap((p) => [p.fitnessCtl, p.fatigueAtl, p.formTsb, 0]),
+    ...(targetPeakCtl ? [targetPeakCtl] : []),
+  ];
   const maxVal = Math.max(20, ...allVals) * 1.1;
   const minVal = Math.min(-35, ...allVals) * 1.1;
   const span = Math.max(1, maxVal - minVal);
@@ -128,6 +137,30 @@ export function PmcChart({ series }: { series: PmcPoint[] }) {
 
         {/* Fitness CTL */}
         <path d={linePath((p) => p.fitnessCtl)} fill="none" stroke="#2563eb" strokeWidth="2.5" />
+
+        {/* Optional Target Peak CTL line */}
+        {targetPeakCtl && targetPeakCtl > 0 && (
+          <g>
+            <line
+              x1={pad.left}
+              x2={pad.left + plotW}
+              y1={yFor(targetPeakCtl)}
+              y2={yFor(targetPeakCtl)}
+              stroke="#1d4ed8"
+              strokeWidth="1.5"
+              strokeDasharray="6 4"
+            />
+            <text
+              x={pad.left + plotW - 4}
+              y={yFor(targetPeakCtl) - 4}
+              textAnchor="end"
+              fontSize="10"
+              fill="#1d4ed8"
+            >
+              Goal CTL {targetPeakCtl}
+            </text>
+          </g>
+        )}
 
         {/* Active hover cursor */}
         <line

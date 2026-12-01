@@ -168,4 +168,60 @@ describe('AthleteTrainingService', () => {
     expect(wl.flaggedRiders[0].athleteId).toBe('ath-inactive');
     expect(wl.riders).toHaveLength(2);
   });
+
+  it('includes goalSummary on athlete dashboard when optional goalRepo returns a season goal', async () => {
+    const goalRepo = {
+      upsert: vi.fn(),
+      listBySeason: vi.fn(),
+      listByAthlete: vi.fn(),
+      delete: vi.fn(),
+      getByAthleteAndSeason: vi.fn().mockResolvedValueOnce({
+        organizationId: 'org-1',
+        seasonYear: 2027,
+        athleteId: 'ath-1',
+        teamId: 't1',
+        primaryFocus: 'finish_races',
+        categoryTier: 'freshman_jvb',
+        targetEventName: 'State Champs',
+        targetEventDate: '2027-10-23',
+        committedDaysPerWeek: 3,
+        committedHoursPerWeek: 4,
+        riderStatement: 'Finish strong!',
+        skillGoal: null,
+        coachNotes: null,
+        status: 'active',
+        submittedBy: 'athlete',
+        targetWeeklyHours: null,
+        targetWeeklyMiles: null,
+        targetWeeklyElevationFeet: null,
+        targetPeakCtl: null,
+        baseline: null,
+        createdAt: '',
+        updatedAt: '',
+      }),
+    };
+
+    const withGoals = new AthleteTrainingService(
+      athleteRepo,
+      activityRepo,
+      timeTrialRepo,
+      attendanceRepo,
+      goalRepo,
+    );
+
+    athleteRepo.getById.mockResolvedValueOnce(makeAthlete());
+    activityRepo.listByAthlete.mockResolvedValueOnce({ items: [], cursor: undefined });
+    timeTrialRepo.listResultsByAthlete.mockResolvedValueOnce({ items: [], cursor: undefined });
+    attendanceRepo.listByAthlete.mockResolvedValueOnce({ items: [], cursor: undefined });
+
+    const dash = await withGoals.getAthleteDashboard(
+      'org-1',
+      'ath-1',
+      { seasonStart: '2027-04-01', seasonEnd: '2027-11-15' },
+      new Date('2027-06-15T12:00:00Z'),
+    );
+    expect(dash.goalSummary?.goal.riderStatement).toBe('Finish strong!');
+    expect(dash.goalSummary?.requirements.targetPeakCtl).toBe(30);
+    expect(dash.goalSummary?.progress.daysToTargetEvent).toBeGreaterThan(100);
+  });
 });
