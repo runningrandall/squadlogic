@@ -196,6 +196,12 @@ export default function AthleteDetailPage() {
           }`}>
             {athlete.status}
           </span>
+          <Link
+            href={`/athletes/${athlete.athleteId}/training`}
+            className="rounded-lg border border-orange-300 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-800 hover:bg-orange-100 transition-colors"
+          >
+            Training Dashboard
+          </Link>
           {!isEditing && (
             <RoleGuard allowedRoles={['SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager']}>
               <button

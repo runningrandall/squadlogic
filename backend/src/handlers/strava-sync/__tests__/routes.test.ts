@@ -11,6 +11,7 @@ const mockService = {
   saveConfig: vi.fn(),
   generateConnectLink: vi.fn(),
   syncTeamActivities: vi.fn(),
+  syncRiderHistory: vi.fn(),
   getTeamVolumeSummary: vi.fn(),
   revokeRiderConnection: vi.fn(),
   publishWeeklyCoachesBrief: vi.fn(),
@@ -148,8 +149,39 @@ describe('StravaSync routes', () => {
 
     mockService.syncTeamActivities.mockResolvedValue({ syncedRiders: 1, activitiesUpserted: 3, errors: [] });
     expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/teams/t1/strava/sync',
+          headers: teamManagerHeaders,
+          payload: { days: 365 },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
       (await app.inject({ method: 'POST', url: '/teams/t1/strava/sync', headers: teamManagerHeaders }))
         .statusCode,
+    ).toBe(200);
+
+    mockService.syncRiderHistory.mockResolvedValue({ athleteId: 'ath-1', activitiesUpserted: 10, days: 365 });
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/teams/t1/strava/athletes/ath-1/sync',
+          headers: teamManagerHeaders,
+          payload: { days: 365 },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/teams/t1/strava/athletes/ath-1/sync',
+          headers: teamManagerHeaders,
+        })
+      ).statusCode,
     ).toBe(200);
 
     mockService.getTeamVolumeSummary.mockResolvedValue({ teamId: 't1', riders: [] });

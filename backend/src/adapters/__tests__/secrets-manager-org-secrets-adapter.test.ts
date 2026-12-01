@@ -83,4 +83,19 @@ describe('SecretsManagerOrgSecretsAdapter', () => {
 
     expect(await adapter.getStravaConfig('org-1')).toEqual(stravaCfg);
   });
+
+  it('returns existing goalSigningSecret or generates and persists a new one', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ SecretString: JSON.stringify({ goalSigningSecret: 'existing-secret-1234567890' }) })
+      .mockResolvedValueOnce({ SecretString: JSON.stringify({}) })
+      .mockResolvedValueOnce({ SecretString: JSON.stringify({}) })
+      .mockResolvedValueOnce({});
+
+    const adapter = new SecretsManagerOrgSecretsAdapter({ send } as unknown as SecretsManagerClient);
+
+    expect(await adapter.getOrCreateGoalSigningSecret('org-1')).toBe('existing-secret-1234567890');
+    const created = await adapter.getOrCreateGoalSigningSecret('org-1');
+    expect(created).toHaveLength(64);
+  });
 });

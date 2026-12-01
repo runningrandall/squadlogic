@@ -10,6 +10,7 @@ import {
   CreateConnectLinkSchema,
   SaveStravaConfigSchema,
   StravaWebhookEventSchema,
+  SyncStravaActivitiesSchema,
 } from '../../domain/strava-sync.js';
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
@@ -142,11 +143,31 @@ export default async function stravaSyncRoutes(fastify: FastifyInstance): Promis
 
     authed.post(
       '/teams/:teamId/strava/sync',
-      async (request: FastifyRequest<{ Params: { teamId: string } }>, reply) => {
+      async (request: FastifyRequest<{ Params: { teamId: string }; Body?: unknown }>, reply) => {
         await requireRole(...MANAGER_ROLES)(request);
+        const dto = validate(SyncStravaActivitiesSchema, request.body ?? {});
         const result = await service.syncTeamActivities(
           request.organizationId,
           request.params.teamId,
+          dto.days,
+        );
+        return success(reply, result);
+      },
+    );
+
+    authed.post(
+      '/teams/:teamId/strava/athletes/:athleteId/sync',
+      async (
+        request: FastifyRequest<{ Params: { teamId: string; athleteId: string }; Body?: unknown }>,
+        reply,
+      ) => {
+        await requireRole(...MANAGER_ROLES)(request);
+        const dto = validate(SyncStravaActivitiesSchema, request.body ?? { days: 365 });
+        const result = await service.syncRiderHistory(
+          request.organizationId,
+          request.params.teamId,
+          request.params.athleteId,
+          dto.days,
         );
         return success(reply, result);
       },

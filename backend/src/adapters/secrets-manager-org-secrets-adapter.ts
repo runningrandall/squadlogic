@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   CreateSecretCommand,
   GetSecretValueCommand,
@@ -11,6 +12,7 @@ import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
 interface OrgSecretBlob {
   msTeams?: TeamsSyncConfig;
   strava?: StravaOrgConfig;
+  goalSigningSecret?: string;
   [key: string]: unknown;
 }
 
@@ -40,8 +42,8 @@ export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
 
   private async writeBlobField(
     organizationId: string,
-    key: 'msTeams' | 'strava',
-    value: TeamsSyncConfig | StravaOrgConfig,
+    key: 'msTeams' | 'strava' | 'goalSigningSecret',
+    value: TeamsSyncConfig | StravaOrgConfig | string,
   ): Promise<void> {
     const existing = await this.readBlob(organizationId);
     const updated: OrgSecretBlob = { ...(existing ?? {}), [key]: value };
@@ -82,5 +84,15 @@ export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
 
   async saveStravaConfig(organizationId: string, config: StravaOrgConfig): Promise<void> {
     await this.writeBlobField(organizationId, 'strava', config);
+  }
+
+  async getOrCreateGoalSigningSecret(organizationId: string): Promise<string> {
+    const blob = await this.readBlob(organizationId);
+    if (typeof blob?.goalSigningSecret === 'string' && blob.goalSigningSecret.length >= 16) {
+      return blob.goalSigningSecret;
+    }
+    const generated = randomBytes(32).toString('hex');
+    await this.writeBlobField(organizationId, 'goalSigningSecret', generated);
+    return generated;
   }
 }
