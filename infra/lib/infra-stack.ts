@@ -316,6 +316,7 @@ export class InfraStack extends cdk.Stack {
           'X-Organization-Id',
           'X-User-Role',
           'X-User-Id',
+          'X-User-Email',
           'X-Team-Id',
         ],
         maxAge: cdk.Duration.hours(1),
