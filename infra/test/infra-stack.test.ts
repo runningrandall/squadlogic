@@ -126,7 +126,7 @@ describe('InfraStack', () => {
 
   test('creates Secrets Manager secret for Google API credentials', () => {
     template.hasResourceProperties('AWS::SecretsManager::Secret', {
-      Name: 'squadlogic/google-api/credentials',
+      Name: 'squadlogic/test/google-api/credentials',
       Description:
         'Google API service account credentials for Sheets export',
     });

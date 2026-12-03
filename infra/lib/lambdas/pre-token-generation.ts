@@ -17,6 +17,7 @@ const ROLE_PRIORITY: readonly string[] = [
   'OrgUser',
   'TeamAdmin',
   'TeamManager',
+  'RideLeader',
   'TeamUser',
   'Athlete',
 ] as const;
@@ -49,6 +50,7 @@ export const handler = async (
 
   const organizationId = userAttributes['custom:organizationId'] ?? '';
   const teamId = userAttributes['custom:teamId'] ?? '';
+  const email = userAttributes['email'] ?? '';
 
   // Determine the highest-priority role from the user's groups
   let role = '';
@@ -66,6 +68,10 @@ export const handler = async (
 
   if (teamId) {
     claimsToAddOrOverride['custom:teamId'] = teamId;
+  }
+
+  if (email) {
+    claimsToAddOrOverride['email'] = email;
   }
 
   event.response = {
