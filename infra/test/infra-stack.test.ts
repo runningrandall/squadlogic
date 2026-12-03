@@ -126,7 +126,7 @@ describe('InfraStack', () => {
 
   test('creates Secrets Manager secret for Google API credentials', () => {
     template.hasResourceProperties('AWS::SecretsManager::Secret', {
-      Name: 'squadlogic/google-api/credentials',
+      Name: 'squadlogic/test/google-api/credentials',
       Description:
         'Google API service account credentials for Sheets export',
     });
@@ -141,12 +141,19 @@ describe('InfraStack', () => {
     });
   });
 
-  test('creates HTTP API Gateway', () => {
+  test('creates HTTP API Gateway with CORS allowing custom auth headers', () => {
     template.resourceCountIs('AWS::ApiGatewayV2::Api', 1);
 
     template.hasResourceProperties('AWS::ApiGatewayV2::Api', {
       Name: 'TeamManager-API-test',
       ProtocolType: 'HTTP',
+      CorsConfiguration: Match.objectLike({
+        AllowHeaders: Match.arrayWith([
+          'Authorization',
+          'X-Organization-Id',
+          'X-User-Email',
+        ]),
+      }),
     });
   });
 

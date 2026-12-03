@@ -90,6 +90,7 @@ export class AuthStack extends cdk.Stack {
           email: 'email',
           given_name: 'given_name',
           family_name: 'family_name',
+          name: 'name',
         },
       });
     }
@@ -188,6 +189,46 @@ export class AuthStack extends cdk.Stack {
 
     // Grant Cognito permission to invoke the Lambda
     preTokenGenerationFn.addPermission('CognitoInvoke', {
+      principal: new cdk.aws_iam.ServicePrincipal('cognito-idp.amazonaws.com'),
+      sourceArn: userPool.userPoolArn,
+    });
+
+    // Pre Sign-Up Lambda trigger — auto-links external Google sign-ins to
+    // existing native Cognito users with the same verified email address
+    const preSignUpFn = new NodejsFunction(this, 'PreSignUpFn', {
+      functionName: `TeamManager-PreSignUp-${stageName}`,
+      runtime: lambda.Runtime.NODEJS_22_X,
+      entry: path.resolve('lib', 'lambdas', 'pre-sign-up.ts'),
+      handler: 'handler',
+      timeout: cdk.Duration.seconds(10),
+      memorySize: 128,
+      bundling: {
+        format: cdk.aws_lambda_nodejs.OutputFormat.CJS,
+        target: 'node22',
+        externalModules: ['@aws-sdk/*'],
+      },
+      environment: {
+        NODE_ENV: stageName === 'dev' ? 'development' : 'production',
+      },
+    });
+
+    // Scope IAM to user pools in this account/region to avoid circular CFN dependency
+    preSignUpFn.addToRolePolicy(
+      new cdk.aws_iam.PolicyStatement({
+        actions: [
+          'cognito-idp:ListUsers',
+          'cognito-idp:AdminLinkProviderForUser',
+          'cognito-idp:AdminUpdateUserAttributes',
+        ],
+        resources: [
+          `arn:aws:cognito-idp:${this.region}:${this.account}:userpool/*`,
+        ],
+      }),
+    );
+
+    cfnUserPool.addPropertyOverride('LambdaConfig.PreSignUp', preSignUpFn.functionArn);
+
+    preSignUpFn.addPermission('CognitoInvokePreSignUp', {
       principal: new cdk.aws_iam.ServicePrincipal('cognito-idp.amazonaws.com'),
       sourceArn: userPool.userPoolArn,
     });
@@ -499,6 +540,11 @@ export class AuthStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'UserPoolDomain', {
       value: `${userPoolDomain.domainName}.auth.${this.region}.amazoncognito.com`,
       description: 'Cognito User Pool Domain',
+    });
+
+    new cdk.CfnOutput(this, 'GoogleAuthEnabled', {
+      value: googleIdp ? 'true' : 'false',
+      description: 'Whether Google Identity Provider is configured in Cognito',
     });
   }
 }

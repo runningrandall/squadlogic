@@ -83,17 +83,59 @@ describe('AuthStack', () => {
     );
   });
 
-  test('creates Pre Token Generation Lambda function', () => {
+  test('creates Pre Token Generation and Pre Sign-Up Lambda functions', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: 'TeamManager-PreTokenGen-test',
       Runtime: 'nodejs22.x',
       Handler: 'index.handler',
     });
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'TeamManager-PreSignUp-test',
+      Runtime: 'nodejs22.x',
+      Handler: 'index.handler',
+    });
   });
 
-  test('outputs UserPoolId, UserPoolClientId, and PolicyStoreId', () => {
+  test('outputs UserPoolId, UserPoolClientId, PolicyStoreId, and GoogleAuthEnabled', () => {
     template.hasOutput('UserPoolId', {});
     template.hasOutput('UserPoolClientId', {});
     template.hasOutput('PolicyStoreId', {});
+    template.hasOutput('GoogleAuthEnabled', { Value: 'false' });
+  });
+
+  test('configures Google IdP and custom callback URLs when credentials are provided', () => {
+    const googleApp = new cdk.App({
+      context: {
+        googleClientId: 'test-google-client-id',
+        googleClientSecret: 'test-google-client-secret',
+      },
+    });
+    const googleStack = new AuthStack(googleApp, 'TestGoogleAuthStack', {
+      stageName: 'dev',
+      callbackUrls: ['https://dev.squadlogic.io/auth/callback'],
+      logoutUrls: ['https://dev.squadlogic.io/login'],
+    });
+    const googleTemplate = Template.fromStack(googleStack);
+
+    googleTemplate.hasResourceProperties('AWS::Cognito::UserPoolIdentityProvider', {
+      ProviderName: 'Google',
+      ProviderType: 'Google',
+      ProviderDetails: Match.objectLike({
+        client_id: 'test-google-client-id',
+        client_secret: 'test-google-client-secret',
+      }),
+      AttributeMapping: Match.objectLike({
+        email: 'email',
+        name: 'name',
+      }),
+    });
+
+    googleTemplate.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      SupportedIdentityProviders: Match.arrayWith(['COGNITO', 'Google']),
+      CallbackURLs: ['https://dev.squadlogic.io/auth/callback'],
+      LogoutURLs: ['https://dev.squadlogic.io/login'],
+    });
+
+    googleTemplate.hasOutput('GoogleAuthEnabled', { Value: 'true' });
   });
 });

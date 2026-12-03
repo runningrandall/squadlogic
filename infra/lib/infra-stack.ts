@@ -144,11 +144,15 @@ export class InfraStack extends cdk.Stack {
     );
 
     // Secrets Manager placeholder for Google API credentials
+    // Keep dev secret name unchanged for backward compatibility; namespace other stages to prevent prod collision
     this.googleApiSecret = new secretsmanager.Secret(
       this,
       'GoogleApiCredentials',
       {
-        secretName: 'squadlogic/google-api/credentials',
+        secretName:
+          stageName === 'dev'
+            ? 'squadlogic/google-api/credentials'
+            : `squadlogic/${stageName}/google-api/credentials`,
         description:
           'Google API service account credentials for Sheets export',
         removalPolicy:
@@ -215,6 +219,18 @@ export class InfraStack extends cdk.Stack {
           'secretsmanager:CreateSecret',
         ],
         resources: [orgSecretsArnPattern],
+      }),
+    );
+
+    backendFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          'cognito-idp:AdminUpdateUserAttributes',
+          'cognito-idp:AdminAddUserToGroup',
+          'cognito-idp:AdminGetUser',
+          'cognito-idp:ListUsers',
+        ],
+        resources: [props.userPoolArn],
       }),
     );
 
@@ -300,6 +316,7 @@ export class InfraStack extends cdk.Stack {
           'X-Organization-Id',
           'X-User-Role',
           'X-User-Id',
+          'X-User-Email',
           'X-Team-Id',
         ],
         maxAge: cdk.Duration.hours(1),

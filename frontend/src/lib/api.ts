@@ -2,34 +2,25 @@ import { fetchAuthSession } from "aws-amplify/auth";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-async function getAuthToken(): Promise<string | undefined> {
-  try {
-    const session = await fetchAuthSession();
-    return session.tokens?.accessToken?.toString();
-  } catch {
-    return undefined;
-  }
-}
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  let token: string | undefined;
+  let organizationId: string | undefined;
+  let email: string | undefined;
 
-async function getOrganizationId(): Promise<string | undefined> {
   try {
     const session = await fetchAuthSession();
-    // Try access token first, then ID token (custom attrs may only be in ID token)
-    return (
+    token = session.tokens?.accessToken?.toString();
+    organizationId =
       (session.tokens?.accessToken?.payload?.['custom:organizationId'] as string) ||
       (session.tokens?.idToken?.payload?.['custom:organizationId'] as string) ||
-      undefined
-    );
+      undefined;
+    email =
+      (session.tokens?.idToken?.payload?.email as string) ||
+      (session.tokens?.accessToken?.payload?.email as string) ||
+      undefined;
   } catch {
-    return undefined;
+    // Unauthenticated or SSR
   }
-}
-
-async function getAuthHeaders(): Promise<Record<string, string>> {
-  const [token, organizationId] = await Promise.all([
-    getAuthToken(),
-    getOrganizationId(),
-  ]);
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -41,6 +32,10 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 
   if (organizationId) {
     headers["x-organization-id"] = organizationId;
+  }
+
+  if (email) {
+    headers["x-user-email"] = email;
   }
 
   return headers;

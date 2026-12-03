@@ -1,103 +1,220 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { signInWithRedirect } from 'aws-amplify/auth';
 import { useAuth } from '@/lib/auth-context';
+import {
+  GoogleAuthButton,
+  PENDING_INVITE_STORAGE_KEY,
+} from '@/components/google-auth-button';
 
-export default function SignUpPage() {
+const PASSWORD_PATTERN = '(?=.*\\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[\\W_]).{8,}';
+
+function SignUpForm() {
   const router = useRouter();
-  const { signUp } = useAuth();
+  const searchParams = useSearchParams();
+  const inviteCode = searchParams.get('invite');
+  const { user, signUp, isAuthenticated, isLoading } = useAuth();
+
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (inviteCode && typeof window !== 'undefined') {
+      window.sessionStorage.setItem(
+        PENDING_INVITE_STORAGE_KEY,
+        inviteCode.trim().toUpperCase(),
+      );
+    }
+  }, [inviteCode]);
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && user) {
+      if (user.organizationId || user.role === 'SuperAdmin') {
+        router.replace('/dashboard');
+      } else {
+        const dest = inviteCode
+          ? `/onboarding?invite=${encodeURIComponent(inviteCode)}`
+          : '/onboarding';
+        router.replace(dest);
+      }
+    }
+  }, [inviteCode, isLoading, isAuthenticated, router, user]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
-      await signUp(email, password);
-      router.push(`/confirm?email=${encodeURIComponent(email)}`);
+      await signUp(email.trim(), password, fullName.trim());
+      const q = new URLSearchParams({ email: email.trim() });
+      if (inviteCode) q.set('invite', inviteCode);
+      router.push(`/confirm?${q.toString()}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sign up failed');
+      const msg = err instanceof Error ? err.message : 'Sign up failed';
+      setError(
+        msg.includes('UsernameExistsException')
+          ? 'An account with this email already exists. Try signing in instead.'
+          : msg,
+      );
     } finally {
       setIsSubmitting(false);
     }
   }
 
+  if (isLoading || isAuthenticated) {
+    return <div className="text-center text-gray-500 py-8">Loading...</div>;
+  }
+
+  const loginHref = inviteCode
+    ? `/login?invite=${encodeURIComponent(inviteCode)}`
+    : '/login';
+
   return (
     <div>
-      <h1 className="text-2xl font-bold text-center mb-6">Create your account</h1>
+      <h1 className="text-2xl font-bold text-center text-gray-900 mb-1">
+        Create your account
+      </h1>
+      <p className="text-center text-sm text-gray-500 mb-6">
+        Fastest way: continue with Google — no password required
+      </p>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+        <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
           {error}
         </div>
       )}
 
+      <GoogleAuthButton
+        label="Continue with Google"
+        inviteCode={inviteCode}
+        onError={setError}
+      />
+
+      <div className="my-6 relative">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-gray-200" />
+        </div>
+        <div className="relative flex justify-center text-xs uppercase tracking-wide">
+          <span className="bg-white px-3 text-gray-400">or create with email</span>
+        </div>
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-          <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+        <div className="auth-field">
+          <label htmlFor="full-name" className="block text-sm font-medium text-gray-700 mb-1">
+            Full Name
+          </label>
+          <input
+            id="full-name"
+            name="full-name"
+            type="text"
+            autoComplete="name"
+            enterKeyHint="next"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            placeholder="you@example.com" />
+            placeholder="Alex Rivera"
+          />
+          <p className="field-error">Please enter your name.</p>
         </div>
-        <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-          <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
+
+        <div className="auth-field">
+          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+            Email
+          </label>
+          <span id="signup-email-hint" className="block text-xs text-gray-500 mb-1">
+            Format: you@example.com
+          </span>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            spellCheck={false}
+            enterKeyHint="next"
+            required
+            aria-describedby="signup-email-hint"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            minLength={8} />
+            placeholder="you@example.com"
+          />
+          <p className="field-error">
+            Enter an email address in the format you@example.com.
+          </p>
         </div>
-        <div>
-          <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
-          <input id="confirmPassword" type="password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            minLength={8} />
+
+        <div className="auth-field">
+          <label htmlFor="new-password" className="block text-sm font-medium text-gray-700 mb-1">
+            Password
+          </label>
+          <ul
+            id="signup-password-rules"
+            className="rules-list text-xs text-gray-500 list-disc pl-4 mb-1.5 space-y-0.5"
+          >
+            <li>At least 8 characters</li>
+            <li>One uppercase letter, one lowercase letter, one number, and one symbol</li>
+          </ul>
+          <div className="relative">
+            <input
+              id="new-password"
+              name="new-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              enterKeyHint="done"
+              required
+              minLength={8}
+              pattern={PASSWORD_PATTERN}
+              aria-describedby="signup-password-rules"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full px-3 py-2 pr-16 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-2 px-2 text-xs font-medium text-gray-600 hover:text-gray-900"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          <p className="field-error">
+            Password doesn&apos;t meet all the requirements listed above.
+          </p>
         </div>
-        <button type="submit" disabled={isSubmitting}
-          className="w-full py-2 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium">
-          {isSubmitting ? 'Creating account...' : 'Create account'}
+
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full py-2.5 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium transition-colors"
+        >
+          {isSubmitting ? 'Creating account...' : 'Create Account'}
         </button>
       </form>
 
-      <div className="mt-6">
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-300" />
-          </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="bg-white px-2 text-gray-500">Or continue with</span>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => signInWithRedirect({ provider: 'Google' })}
-          className="mt-4 w-full flex items-center justify-center gap-3 py-2 px-4 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium"
-        >
-          <svg className="w-5 h-5" viewBox="0 0 24 24">
-            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
-            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-          </svg>
-          Sign up with Google
-        </button>
-      </div>
-
-      <p className="mt-4 text-center text-sm text-gray-600">
-        Already have an account? <Link href="/login" className="text-blue-600 hover:underline">Sign in</Link>
+      <p className="mt-5 text-center text-sm text-gray-600">
+        Already have an account?{' '}
+        <Link href={loginHref} className="text-blue-600 font-medium hover:underline">
+          Sign in
+        </Link>
       </p>
     </div>
+  );
+}
+
+export default function SignUpPage() {
+  return (
+    <Suspense fallback={<div className="text-center text-gray-500 py-8">Loading...</div>}>
+      <SignUpForm />
+    </Suspense>
   );
 }
