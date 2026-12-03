@@ -1,18 +1,29 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+
+  const needsOnboarding =
+    isAuthenticated &&
+    user &&
+    !user.organizationId &&
+    user.role !== 'SuperAdmin' &&
+    pathname !== '/onboarding';
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (isLoading) return;
+    if (!isAuthenticated) {
       router.replace('/login');
+    } else if (needsOnboarding) {
+      router.replace('/onboarding');
     }
-  }, [isLoading, isAuthenticated, router]);
+  }, [isLoading, isAuthenticated, needsOnboarding, router]);
 
   if (isLoading) {
     return (
@@ -22,7 +33,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated || needsOnboarding) return null;
 
   return <>{children}</>;
 }

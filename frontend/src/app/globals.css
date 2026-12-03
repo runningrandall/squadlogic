@@ -1,1 +1,31 @@
 @import "tailwindcss";
+
+/* After-interaction form validation per modern web guidance (:user-invalid / :user-valid) */
+.auth-field input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+}
+
+.auth-field input:is(:user-valid, .user-valid-fallback) {
+  border-color: #16a34a;
+}
+
+.auth-field .field-error {
+  display: none;
+  color: #b91c1c;
+  font-size: 0.8125rem;
+  margin-top: 0.25rem;
+}
+
+.auth-field:has(input:is(:user-invalid, .user-invalid-fallback)) .field-error {
+  display: block;
+}
+
+.auth-field:has(input:is(:user-invalid, .user-invalid-fallback)) .rules-list {
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.auth-field:has(input:is(:user-valid, .user-valid-fallback)) .rules-list {
+  visibility: hidden;
+}
