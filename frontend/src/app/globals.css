@@ -29,3 +29,47 @@
 .auth-field:has(input:is(:user-valid, .user-valid-fallback)) .rules-list {
   visibility: hidden;
 }
+
+/* White-label brand surface contrast & accessible form controls (Modern Web Guidance) */
+.brand-primary-surface {
+  background-color: var(--brand-primary, #2563eb);
+  color: var(--brand-on-primary, #ffffff);
+}
+
+.brand-accent-surface {
+  background-color: var(--brand-accent, #0f172a);
+  color: var(--brand-on-accent, #ffffff);
+}
+
+@supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
+  .brand-primary-surface {
+    --wcag-y-threshold: 0.17913;
+    --y: max(0, sign(var(--wcag-y-threshold) - y));
+    color: color(from var(--brand-primary, #2563eb) xyz calc(var(--y) * 0.9505) var(--y) calc(var(--y) * 1.089));
+  }
+
+  .brand-accent-surface {
+    --wcag-y-threshold: 0.17913;
+    --y: max(0, sign(var(--wcag-y-threshold) - y));
+    color: color(from var(--brand-accent, #0f172a) xyz calc(var(--y) * 0.9505) var(--y) calc(var(--y) * 1.089));
+  }
+}
+
+@supports (color: contrast-color(red)) {
+  .brand-primary-surface {
+    color: contrast-color(var(--brand-primary, #2563eb));
+  }
+
+  .brand-accent-surface {
+    color: contrast-color(var(--brand-accent, #0f172a));
+  }
+}
+
+.brand-form-controls {
+  accent-color: var(--brand-primary, #2563eb);
+}
+
+input[type="checkbox"][role="switch"].brand-switch:focus-visible {
+  outline: 3px solid var(--brand-primary, #2563eb);
+  outline-offset: 3px;
+}

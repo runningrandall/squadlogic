@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AuthGuard } from '@/components/auth-guard';
 import { useAuth } from '@/lib/auth-context';
+import { sanitizeHttpUrl } from '@/lib/brand-theme';
+import { TeamBrandProvider, useTeamBrand } from '@/lib/brand-theme-context';
 import { NavProvider, useNav } from '@/lib/nav-context';
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
@@ -12,6 +14,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { teams, selectedTeam, selectTeam } = useNav();
+  const { brandProfile } = useTeamBrand();
+
+  const activeBrand =
+    brandProfile?.configured && brandProfile.teamDisplayName ? brandProfile : null;
+  const safeLogoUrl = sanitizeHttpUrl(activeBrand?.logoUrl);
 
   const linkClasses = (href: string, exact = true) => {
     const isActive = exact ? pathname === href : pathname.startsWith(href);
@@ -45,13 +52,37 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         { label: 'Time Trials', href: `/teams/${selectedTeam.teamId}/time-trials` },
         { label: 'Skills', href: `/teams/${selectedTeam.teamId}/skills` },
         { label: 'Challenges', href: `/teams/${selectedTeam.teamId}/challenges` },
+        { label: 'Branding & Hub', href: `/teams/${selectedTeam.teamId}/branding` },
       ]
     : [];
 
   return (
     <div className="flex flex-col h-full">
-      <div className="p-4 border-b border-gray-700 flex items-center justify-between">
-        <h1 className="text-xl font-bold">SquadLogic</h1>
+      <div
+        className="p-4 border-b border-gray-700 flex items-center justify-between gap-2"
+        style={
+          activeBrand
+            ? { borderBottomColor: 'var(--brand-primary, #374151)' }
+            : undefined
+        }
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          {safeLogoUrl && (
+            <img
+              src={safeLogoUrl}
+              alt={`${activeBrand?.teamDisplayName ?? 'Team'} logo`}
+              className="h-8 w-8 rounded-md object-contain bg-white/95 p-0.5 shrink-0"
+            />
+          )}
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold truncate">
+              {activeBrand ? activeBrand.teamDisplayName : 'SquadLogic'}
+            </h1>
+            {activeBrand && (
+              <p className="text-[11px] text-gray-400 truncate">Powered by SquadLogic</p>
+            )}
+          </div>
+        </div>
         {onNavigate && (
           <button
             type="button"
@@ -161,6 +192,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { brandProfile, cssVariables } = useTeamBrand();
+
+  const activeBrand =
+    brandProfile?.configured && brandProfile.teamDisplayName ? brandProfile : null;
+  const safeLogoUrl = sanitizeHttpUrl(activeBrand?.logoUrl);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -172,25 +208,40 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   }, [mobileMenuOpen]);
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-gray-50">
+    <div
+      className="min-h-screen flex flex-col md:flex-row bg-gray-50"
+      style={cssVariables}
+    >
       {/* Mobile Top Header for iOS/Android PWA */}
-      <header className="md:hidden sticky top-0 z-30 bg-gray-900 text-white px-4 py-3 flex items-center justify-between border-b border-gray-800">
+      <header className="md:hidden sticky top-0 z-30 bg-gray-900 text-white px-4 py-3 flex items-center justify-between gap-2 border-b border-gray-800">
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-expanded={mobileMenuOpen}
           aria-controls="mobile-sidebar-drawer"
           aria-label="Open navigation menu"
-          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg bg-gray-800 px-3 text-sm font-semibold text-gray-100 hover:bg-gray-700"
+          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg bg-gray-800 px-3 text-sm font-semibold text-gray-100 hover:bg-gray-700 shrink-0"
         >
           Menu
         </button>
-        <Link href="/trailhead" className="text-base font-bold tracking-tight">
-          SquadLogic
+        <Link
+          href="/trailhead"
+          className="flex items-center gap-2 min-w-0 text-base font-bold tracking-tight"
+        >
+          {safeLogoUrl && (
+            <img
+              src={safeLogoUrl}
+              alt=""
+              className="h-6 w-6 rounded object-contain bg-white/95 p-0.5 shrink-0"
+            />
+          )}
+          <span className="truncate">
+            {activeBrand ? activeBrand.teamDisplayName : 'SquadLogic'}
+          </span>
         </Link>
         <Link
           href="/trailhead"
-          className="min-h-[40px] inline-flex items-center rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700"
+          className="min-h-[40px] inline-flex items-center rounded-lg brand-primary-surface px-3 text-xs font-semibold hover:opacity-90 shrink-0"
         >
           Trailhead
         </Link>
@@ -237,7 +288,9 @@ export default function DashboardLayout({
   return (
     <AuthGuard>
       <NavProvider>
-        <ResponsiveShell>{children}</ResponsiveShell>
+        <TeamBrandProvider>
+          <ResponsiveShell>{children}</ResponsiveShell>
+        </TeamBrandProvider>
       </NavProvider>
     </AuthGuard>
   );

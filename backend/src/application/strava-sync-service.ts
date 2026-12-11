@@ -13,12 +13,17 @@ import {
   type StravaWebhookEventDto,
 } from '../domain/strava-sync.js';
 import { computeActivityLoad } from '../domain/training-analytics.js';
+import {
+  toPublicTeamBrandSummary,
+  type PublicTeamBrandSummary,
+} from '../domain/team-brand-profile.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
 import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
 import type { RiderActivityRepository } from '../ports/rider-activity-repository.js';
 import type { StravaGatewayPort } from '../ports/strava-gateway-port.js';
+import type { TeamBrandProfileRepository } from '../ports/team-brand-profile-repository.js';
 
 export interface ConnectLinkResult {
   token: string;
@@ -35,6 +40,7 @@ export interface PublicConnectInfo {
   minimumAge: number;
   stravaClientId: string;
   alreadyConnected: boolean;
+  teamBranding: PublicTeamBrandSummary | null;
 }
 
 export interface RiderVolumeRow extends RiderVolumeMetrics {
@@ -94,6 +100,7 @@ export class StravaSyncService {
     private readonly activityRepo: RiderActivityRepository,
     private readonly athleteRepo: AthleteRepository,
     private readonly eventPublisher: EventPublisher,
+    private readonly brandProfileRepo?: Pick<TeamBrandProfileRepository, 'getByTeam'>,
   ) {}
 
   async getPublicConfig(organizationId: string): Promise<PublicStravaOrgConfig> {
@@ -181,6 +188,10 @@ export class StravaSyncService {
 
     const age = computeAgeYears(athlete.dateOfBirth);
     const ageEligible = age === null || age >= STRAVA_MINIMUM_AGE;
+    const brandProfile =
+      this.brandProfileRepo && payload.teamId
+        ? await this.brandProfileRepo.getByTeam(organizationId, payload.teamId)
+        : null;
 
     return {
       organizationId: payload.organizationId,
@@ -191,6 +202,7 @@ export class StravaSyncService {
       minimumAge: STRAVA_MINIMUM_AGE,
       stravaClientId: config.clientId!,
       alreadyConnected: Boolean(athlete.stravaAthleteId),
+      teamBranding: toPublicTeamBrandSummary(brandProfile),
     };
   }
 

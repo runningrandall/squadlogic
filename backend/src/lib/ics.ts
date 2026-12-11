@@ -29,7 +29,15 @@ function formatIcsUtc(isoString: string): string {
   );
 }
 
-export function buildIcsCalendar(calendarName: string, events: IcsEventInput[]): string {
+export interface IcsCalendarOptions {
+  calendarDescription?: string | null;
+}
+
+export function buildIcsCalendar(
+  calendarName: string,
+  events: IcsEventInput[],
+  options?: IcsCalendarOptions,
+): string {
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -38,6 +46,10 @@ export function buildIcsCalendar(calendarName: string, events: IcsEventInput[]):
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(calendarName)}`,
   ];
+
+  if (options?.calendarDescription) {
+    lines.push(`X-WR-CALDESC:${escapeIcsText(options.calendarDescription)}`);
+  }
 
   const dtstamp = formatIcsUtc(new Date().toISOString());
 

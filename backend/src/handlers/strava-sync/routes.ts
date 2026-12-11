@@ -4,6 +4,7 @@ import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { RiderActivityDynamoRepository } from '../../adapters/rider-activity-dynamo-repository.js';
 import { SecretsManagerOrgSecretsAdapter } from '../../adapters/secrets-manager-org-secrets-adapter.js';
 import { StravaApiAdapter } from '../../adapters/strava-api-adapter.js';
+import { TeamBrandProfileDynamoRepository } from '../../adapters/team-brand-profile-dynamo-repository.js';
 import { StravaSyncService } from '../../application/strava-sync-service.js';
 import {
   CompleteStravaConnectSchema,
@@ -23,6 +24,7 @@ function createStravaSyncService(): StravaSyncService {
     new RiderActivityDynamoRepository(),
     new AthleteDynamoRepository(),
     new EventBridgePublisher(),
+    new TeamBrandProfileDynamoRepository(),
   );
 }
 

@@ -184,6 +184,43 @@ describe('StravaSyncService', () => {
       ageEligible: true,
       alreadyConnected: true,
       stravaClientId: '12345',
+      teamBranding: null,
+    });
+
+    const brandProfileRepo = {
+      getByTeam: vi.fn().mockResolvedValueOnce({
+        organizationId: 'org-1',
+        teamId: 't1',
+        teamDisplayName: 'Lehi MTB',
+        tagline: 'Ride Fast',
+        logoUrl: 'https://cdn/lehi.png',
+        primaryColor: '#1d4ed8',
+        accentColor: '#0f172a',
+        tertiaryColor: '#f8fafc',
+        publicSlug: 'lehi-mtb',
+        publicHubEnabled: true,
+        websiteUrl: null,
+        contactEmail: null,
+        raceScheduleNote: null,
+        createdAt: '',
+        updatedAt: '',
+      }),
+    };
+    const brandedService = new StravaSyncService(
+      orgSecrets,
+      stravaGateway,
+      activityRepo,
+      athleteRepo,
+      eventPublisher,
+      brandProfileRepo,
+    );
+    athleteRepo.getById.mockResolvedValueOnce(makeAthlete());
+    const brandedInfo = await brandedService.inspectConnectToken('org-1', validTok);
+    expect(brandedInfo.teamBranding).toEqual({
+      teamDisplayName: 'Lehi MTB',
+      logoUrl: 'https://cdn/lehi.png',
+      primaryColor: '#1d4ed8',
+      accentColor: '#0f172a',
     });
   });
 

@@ -14,6 +14,12 @@ const mockService = {
 vi.mock('../../../adapters/practice-event-dynamo-repository.js', () => ({
   PracticeEventDynamoRepository: vi.fn(),
 }));
+vi.mock('../../../adapters/team-brand-profile-dynamo-repository.js', () => ({
+  TeamBrandProfileDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/team-dynamo-repository.js', () => ({
+  TeamDynamoRepository: vi.fn(),
+}));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
   EventBridgePublisher: vi.fn(),
 }));

@@ -244,6 +244,45 @@ describe('AthleteGoalService', () => {
     goalRepo.getByAthleteAndSeason.mockResolvedValueOnce(null);
     const infoEmpty = await service.inspectIntakeToken('org-1', link.token);
     expect(infoEmpty.existingGoal).toBeNull();
+    expect(infoEmpty.teamBranding).toBeNull();
+
+    // Inspect valid token with optional teamBranding attached
+    const brandProfileRepo = {
+      getByTeam: vi.fn().mockResolvedValueOnce({
+        organizationId: 'org-1',
+        teamId: 't1',
+        teamDisplayName: 'Lehi Composite MTB',
+        tagline: null,
+        logoUrl: 'https://cdn/lehi.png',
+        primaryColor: '#1d4ed8',
+        accentColor: '#0f172a',
+        tertiaryColor: '#f8fafc',
+        publicSlug: 'lehi-mtb',
+        publicHubEnabled: true,
+        websiteUrl: null,
+        contactEmail: null,
+        raceScheduleNote: null,
+        createdAt: '',
+        updatedAt: '',
+      }),
+    };
+    const brandedGoalService = new AthleteGoalService(
+      goalRepo,
+      athleteRepo,
+      activityRepo,
+      timeTrialRepo,
+      skillRepo,
+      orgSecrets,
+      brandProfileRepo,
+    );
+    goalRepo.getByAthleteAndSeason.mockResolvedValueOnce(null);
+    const brandedInfo = await brandedGoalService.inspectIntakeToken('org-1', link.token);
+    expect(brandedInfo.teamBranding).toEqual({
+      teamDisplayName: 'Lehi Composite MTB',
+      logoUrl: 'https://cdn/lehi.png',
+      primaryColor: '#1d4ed8',
+      accentColor: '#0f172a',
+    });
 
     // Default baseUrl
     const defaultLink = await service.generateIntakeLink('org-1', 'ath-1', 't1', 2027);
