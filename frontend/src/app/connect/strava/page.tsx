@@ -14,7 +14,70 @@ interface ConnectInfo {
   alreadyConnected: boolean;
 }
 
+interface StoredConsentContext {
+  organizationId: string;
+  token: string;
+  guardianName: string;
+  athleteFirstName?: string;
+  savedAt: number;
+}
+
 const STORAGE_KEY = 'squadlogic_strava_connect_ctx';
+const CONSENT_STORAGE_TTL_MS = 30 * 60 * 1000;
+
+function readConsentContext(): StoredConsentContext | null {
+  if (typeof window === 'undefined') return null;
+  for (const store of [window.sessionStorage, window.localStorage]) {
+    try {
+      const raw = store.getItem(STORAGE_KEY);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as Partial<StoredConsentContext>;
+      if (
+        typeof parsed.organizationId === 'string' &&
+        typeof parsed.token === 'string' &&
+        typeof parsed.guardianName === 'string' &&
+        typeof parsed.savedAt === 'number' &&
+        Date.now() - parsed.savedAt <= CONSENT_STORAGE_TTL_MS
+      ) {
+        return parsed as StoredConsentContext;
+      }
+    } catch {
+      // Ignore malformed or restricted storage
+    }
+  }
+  return null;
+}
+
+function writeConsentContext(ctx: StoredConsentContext): void {
+  if (typeof window === 'undefined') return;
+  const serialized = JSON.stringify(ctx);
+  for (const store of [window.sessionStorage, window.localStorage]) {
+    try {
+      store.setItem(STORAGE_KEY, serialized);
+    } catch {
+      // Ignore quota / private browsing errors
+    }
+  }
+}
+
+function clearConsentContext(): void {
+  if (typeof window === 'undefined') return;
+  for (const store of [window.sessionStorage, window.localStorage]) {
+    try {
+      store.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore restricted storage errors
+    }
+  }
+}
+
+async function parseJsonSafe(res: Response): Promise<Record<string, unknown> | null> {
+  try {
+    return (await res.json()) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
 
 function StravaConnectContent() {
   const searchParams = useSearchParams();
@@ -25,8 +88,13 @@ function StravaConnectContent() {
   const [guardianConfirmed, setGuardianConfirmed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [completedCount, setCompletedCount] = useState<number | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [completed, setCompleted] = useState<{
+    activitiesSynced: number;
+    athleteFirstName?: string;
+  } | null>(null);
 
   useEffect(() => {
     const code = searchParams.get('code');
@@ -35,24 +103,25 @@ function StravaConnectContent() {
     const urlToken = searchParams.get('token');
 
     if (oauthError) {
-      setError('Strava authorization was cancelled or denied.');
+      clearConsentContext();
+      setError(
+        'Strava authorization was cancelled or denied. You can re-open your coach invite link anytime if you change your mind.',
+      );
       setLoading(false);
       return;
     }
 
     // Returning from Strava OAuth callback with ?code=...
     if (code) {
-      const savedRaw = typeof window !== 'undefined' ? sessionStorage.getItem(STORAGE_KEY) : null;
-      if (!savedRaw) {
-        setError('Missing consent session. Please re-open your coach invite link.');
+      const saved = readConsentContext();
+      if (!saved) {
+        clearConsentContext();
+        setError(
+          'Your consent session expired or opened in a different browser tab. Please re-open your coach invite link in the same browser and try again.',
+        );
         setLoading(false);
         return;
       }
-      const saved = JSON.parse(savedRaw) as {
-        organizationId: string;
-        token: string;
-        guardianName: string;
-      };
 
       setSubmitting(true);
       fetch(`${apiBase}/public/strava/connect-complete`, {
@@ -67,15 +136,27 @@ function StravaConnectContent() {
         }),
       })
         .then(async (res) => {
-          const body = await res.json();
+          const body = await parseJsonSafe(res);
           if (!res.ok) {
-            throw new Error(body?.message ?? 'Failed to complete Strava connection');
+            const msg =
+              typeof body?.message === 'string'
+                ? body.message
+                : 'Failed to complete Strava connection. Please re-open your coach invite link.';
+            throw new Error(msg);
           }
-          sessionStorage.removeItem(STORAGE_KEY);
-          setCompletedCount(body.activitiesSynced ?? 0);
+          clearConsentContext();
+          setCompleted({
+            activitiesSynced:
+              typeof body?.activitiesSynced === 'number' ? body.activitiesSynced : 0,
+            athleteFirstName: saved.athleteFirstName,
+          });
         })
         .catch((err) => {
-          setError(err instanceof Error ? err.message : 'Failed to connect Strava');
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Network error while connecting Strava. Please try again.',
+          );
         })
         .finally(() => {
           setSubmitting(false);
@@ -95,31 +176,59 @@ function StravaConnectContent() {
       `${apiBase}/public/strava/connect-info?orgId=${encodeURIComponent(urlOrgId)}&token=${encodeURIComponent(urlToken)}`,
     )
       .then(async (res) => {
-        const body = await res.json();
-        if (!res.ok) {
-          throw new Error(body?.message ?? 'Invalid or expired connect link');
+        const body = await parseJsonSafe(res);
+        if (!res.ok || !body) {
+          const msg =
+            typeof body?.message === 'string'
+              ? body.message
+              : 'This invite link is invalid or has expired (links expire after 7 days). Ask your coach for a fresh link.';
+          throw new Error(msg);
         }
-        setInfo(body as ConnectInfo);
+        setInfo(body as unknown as ConnectInfo);
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Could not load Strava invite');
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Could not load Strava invite. Check your connection and try again.',
+        );
       })
       .finally(() => setLoading(false));
   }, [searchParams, apiBase]);
 
   function handleContinueToStrava(e: React.FormEvent) {
     e.preventDefault();
-    if (!info || !guardianConfirmed || guardianName.trim().length < 2) return;
+    if (!info) return;
+
+    if (!info.stravaClientId) {
+      setFormError(
+        'Your team has not finished configuring Strava API credentials yet. Please let your coach know.',
+      );
+      return;
+    }
+
+    const trimmedName = guardianName.trim();
+    if (trimmedName.length < 2) {
+      setFormError('Please enter the parent or legal guardian full name (at least 2 characters).');
+      return;
+    }
+
+    if (!guardianConfirmed) {
+      setFormError('Please check the consent box to confirm parent or legal guardian approval.');
+      return;
+    }
+
+    setFormError(null);
+    setRedirecting(true);
 
     const token = searchParams.get('token') ?? '';
-    sessionStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        organizationId: info.organizationId,
-        token,
-        guardianName: guardianName.trim(),
-      }),
-    );
+    writeConsentContext({
+      organizationId: info.organizationId,
+      token,
+      guardianName: trimmedName,
+      athleteFirstName: info.athleteFirstName,
+      savedAt: Date.now(),
+    });
 
     const redirectUri = `${window.location.origin}/connect/strava`;
     const authUrl = new URL('https://www.strava.com/oauth/authorize');
@@ -132,35 +241,56 @@ function StravaConnectContent() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-sm border border-gray-200 p-8 space-y-6">
+    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-lg rounded-2xl bg-white shadow-sm border border-gray-200 p-5 sm:p-8 space-y-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">
             SquadLogic · Optional Strava Sync
           </p>
-          <h1 className="text-2xl font-bold text-gray-900 mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
             Connect Rider Strava Account
           </h1>
         </div>
 
         {loading || submitting ? (
-          <p className="text-sm text-gray-500">
-            {submitting ? 'Completing Strava authorization and syncing recent totals...' : 'Verifying invite link...'}
+          <p role="status" className="text-sm text-gray-600">
+            {submitting
+              ? 'Completing Strava authorization and syncing recent totals...'
+              : 'Verifying invite link...'}
           </p>
-        ) : completedCount !== null ? (
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-5 space-y-2">
+        ) : completed !== null ? (
+          <div
+            role="status"
+            className="rounded-xl bg-emerald-50 border border-emerald-200 p-5 space-y-2"
+          >
             <h2 className="text-lg font-semibold text-emerald-900">Strava Connected!</h2>
-            <p className="text-sm text-emerald-800">
-              Your rider&apos;s account is now linked and {completedCount} recent activity total(s)
-              were synced. No GPS maps or locations were stored. You can close this page.
+            <p className="text-sm text-emerald-800 leading-relaxed">
+              {completed.athleteFirstName ? (
+                <>
+                  <strong>{completed.athleteFirstName}&apos;s</strong> Strava account is now linked
+                </>
+              ) : (
+                <>Your rider&apos;s Strava account is now linked</>
+              )}{' '}
+              and <strong>{completed.activitiesSynced}</strong> recent activity total(s) were
+              synced.
+            </p>
+            <p className="text-xs text-emerald-800 leading-relaxed">
+              <strong>Zero GPS stored:</strong> Only aggregate ride totals (date, distance,
+              climbing, moving time) were saved. No maps, routes, or home locations are ever stored.
+              You can safely close this page.
             </p>
           </div>
         ) : error ? (
-          <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
-            {error}
+          <div
+            role="alert"
+            className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-800 space-y-2"
+          >
+            <div className="font-semibold">Unable to Connect Strava</div>
+            <p className="leading-relaxed">{error}</p>
           </div>
         ) : info ? (
-          <form onSubmit={handleContinueToStrava} className="space-y-5">
+          <form onSubmit={handleContinueToStrava} className="space-y-5" noValidate>
             <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-900 space-y-1">
               <div className="font-semibold">Privacy by Design</div>
               <p className="text-xs leading-relaxed">
@@ -171,37 +301,78 @@ function StravaConnectContent() {
               </p>
             </div>
 
+            {info.alreadyConnected && (
+              <div
+                role="status"
+                className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-900"
+              >
+                <strong>Already connected:</strong> {info.athleteFirstName}&apos;s Strava account is
+                already linked. Completing this form will refresh the authorization.
+              </div>
+            )}
+
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700"
+              >
+                {formError}
+              </div>
+            )}
+
             {!info.ageEligible ? (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900">
-                Strava requires riders to be at least {info.minimumAge} years old. This rider is
-                currently under the minimum age requirement.
+              <div
+                role="alert"
+                className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900"
+              >
+                Strava requires riders to be at least {info.minimumAge} years old.{' '}
+                {info.athleteFirstName} is currently under the minimum age requirement, so Strava
+                sync is disabled for this rider.
               </div>
             ) : (
               <>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Parent / Guardian Full Name
+                  <label
+                    htmlFor="guardian-name"
+                    className="block text-sm font-medium text-gray-800 mb-1.5"
+                  >
+                    Parent / Guardian Full Name <span aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="guardian-name"
+                    name="guardianName"
                     type="text"
                     required
                     minLength={2}
+                    autoComplete="name"
+                    enterKeyHint="done"
                     value={guardianName}
-                    onChange={(e) => setGuardianName(e.target.value)}
+                    onChange={(e) => {
+                      setGuardianName(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
                     placeholder="Jane Doe"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm text-gray-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-200"
                   />
                 </div>
 
-                <label className="flex items-start gap-2.5 text-sm text-gray-700">
+                <label
+                  htmlFor="guardian-confirmed"
+                  className="flex items-start gap-3 rounded-xl border border-gray-200 p-3.5 text-sm text-gray-800 cursor-pointer min-h-[48px]"
+                >
                   <input
+                    id="guardian-confirmed"
+                    name="guardianConfirmed"
                     type="checkbox"
                     required
                     checked={guardianConfirmed}
-                    onChange={(e) => setGuardianConfirmed(e.target.checked)}
-                    className="mt-1 rounded border-gray-300"
+                    onChange={(e) => {
+                      setGuardianConfirmed(e.target.checked);
+                      if (formError) setFormError(null);
+                    }}
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-400 accent-orange-600"
                   />
-                  <span>
+                  <span className="leading-relaxed">
                     I confirm I am the parent or legal guardian of{' '}
                     <strong>{info.athleteFirstName}</strong> (age {info.minimumAge}+), and I
                     consent to sharing aggregate Strava ride totals (no GPS maps) with their team
@@ -211,10 +382,10 @@ function StravaConnectContent() {
 
                 <button
                   type="submit"
-                  disabled={!guardianConfirmed || guardianName.trim().length < 2}
-                  className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                  disabled={redirecting}
+                  className="min-h-[48px] w-full rounded-lg bg-orange-600 px-4 py-3 text-base sm:text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60"
                 >
-                  Continue to Strava Authorization
+                  {redirecting ? 'Opening Strava...' : 'Continue to Strava Authorization'}
                 </button>
               </>
             )}

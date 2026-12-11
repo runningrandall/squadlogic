@@ -38,6 +38,14 @@ const FOCUS_OPTIONS: { value: GoalFocus; label: string; desc: string }[] = [
   { value: 'podium_state', label: 'Podium / Peak for State Champs', desc: 'Structured build & race-week taper' },
 ];
 
+async function parseJsonSafe(res: Response): Promise<Record<string, unknown> | null> {
+  try {
+    return (await res.json()) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 function GoalIntakeContent() {
   const searchParams = useSearchParams();
   const apiBase = process.env.NEXT_PUBLIC_API_URL ?? '';
@@ -52,8 +60,8 @@ function GoalIntakeContent() {
   const [categoryTier, setCategoryTier] = useState<GoalCategoryTier>('freshman_jvb');
   const [targetEventName, setTargetEventName] = useState('');
   const [targetEventDate, setTargetEventDate] = useState('');
-  const [committedDaysPerWeek, setCommittedDaysPerWeek] = useState(3);
-  const [committedHoursPerWeek, setCommittedHoursPerWeek] = useState(4);
+  const [daysInput, setDaysInput] = useState('3');
+  const [hoursInput, setHoursInput] = useState('4');
   const [riderStatement, setRiderStatement] = useState('');
   const [skillGoal, setSkillGoal] = useState('');
 
@@ -70,22 +78,34 @@ function GoalIntakeContent() {
       `${apiBase}/public/goals/intake-info?orgId=${encodeURIComponent(orgId)}&token=${encodeURIComponent(token)}`,
     )
       .then(async (res) => {
-        const body = await res.json();
-        if (!res.ok) throw new Error(body?.message ?? 'Invalid or expired link');
-        const data = body as IntakeInfo;
+        const body = await parseJsonSafe(res);
+        if (!res.ok || !body) {
+          const msg =
+            typeof body?.message === 'string'
+              ? body.message
+              : 'This goal check-in link is invalid or expired. Ask your coach for a fresh link.';
+          throw new Error(msg);
+        }
+        const data = body as unknown as IntakeInfo;
         setInfo(data);
         if (data.existingGoal) {
           setPrimaryFocus(data.existingGoal.primaryFocus);
           setCategoryTier(data.existingGoal.categoryTier);
           setTargetEventName(data.existingGoal.targetEventName ?? '');
           setTargetEventDate(data.existingGoal.targetEventDate ?? '');
-          setCommittedDaysPerWeek(data.existingGoal.committedDaysPerWeek);
-          setCommittedHoursPerWeek(data.existingGoal.committedHoursPerWeek);
+          setDaysInput(String(data.existingGoal.committedDaysPerWeek));
+          setHoursInput(String(data.existingGoal.committedHoursPerWeek));
           setRiderStatement(data.existingGoal.riderStatement);
           setSkillGoal(data.existingGoal.skillGoal ?? '');
         }
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load form'))
+      .catch((err) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Could not load your goal check-in. Check your connection and try again.',
+        ),
+      )
       .finally(() => setLoading(false));
   }, [searchParams, apiBase]);
 
@@ -93,7 +113,28 @@ function GoalIntakeContent() {
     e.preventDefault();
     const orgId = searchParams.get('orgId');
     const token = searchParams.get('token');
-    if (!orgId || !token || riderStatement.trim().length < 2) return;
+    if (!orgId || !token) {
+      setError('Missing check-in token. Please re-open the link from your coach.');
+      return;
+    }
+
+    const parsedDays = Number.parseInt(daysInput, 10);
+    if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > 7) {
+      setError('Please enter between 1 and 7 realistic riding days per week.');
+      return;
+    }
+
+    const parsedHours = Number.parseFloat(hoursInput);
+    if (!Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 20) {
+      setError('Please enter between 1 and 20 realistic riding hours per week.');
+      return;
+    }
+
+    const trimmedStatement = riderStatement.trim();
+    if (trimmedStatement.length < 2) {
+      setError('Please share a short note about what would make this season awesome.');
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -108,100 +149,162 @@ function GoalIntakeContent() {
           categoryTier,
           targetEventName: targetEventName.trim() || undefined,
           targetEventDate: targetEventDate || '',
-          committedDaysPerWeek,
-          committedHoursPerWeek,
-          riderStatement: riderStatement.trim(),
+          committedDaysPerWeek: parsedDays,
+          committedHoursPerWeek: parsedHours,
+          riderStatement: trimmedStatement,
           skillGoal: skillGoal.trim() || undefined,
         }),
       });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body?.message ?? 'Failed to save your season goals');
+      const body = await parseJsonSafe(res);
+      if (!res.ok) {
+        const msg =
+          typeof body?.message === 'string'
+            ? body.message
+            : 'Failed to save your season goals. Please try again.';
+        throw new Error(msg);
+      }
       setSubmitted(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not submit goals');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Network error while saving your goals. Please check your signal and try again.',
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
+  const selectedFocusLabel =
+    FOCUS_OPTIONS.find((opt) => opt.value === primaryFocus)?.label ?? primaryFocus;
+
   return (
     <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-xl rounded-2xl bg-white shadow-sm border border-gray-200 p-6 sm:p-8 space-y-6">
+      <div className="w-full max-w-xl rounded-2xl bg-white shadow-sm border border-gray-200 p-5 sm:p-8 space-y-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
             SquadLogic · Season Goal Check-In
           </p>
-          <h1 className="text-2xl font-bold text-gray-900 mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
             {info ? `Hey ${info.athleteFirstName}! Set Your ${info.seasonYear} Goals` : 'Season Goals'}
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-gray-600 mt-1">
             Tell your coaches what you want out of this season so we can help you train smart and
             have a blast.
           </p>
         </div>
 
         {loading ? (
-          <p className="text-sm text-gray-500">Loading your check-in...</p>
+          <p role="status" className="text-sm text-gray-600">
+            Loading your check-in...
+          </p>
         ) : submitted ? (
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-5 space-y-2">
+          <div
+            role="status"
+            className="rounded-xl bg-emerald-50 border border-emerald-200 p-5 space-y-3"
+          >
             <h2 className="text-lg font-semibold text-emerald-900">Goals Sent to Your Coaches!</h2>
-            <p className="text-sm text-emerald-800">
+            <p className="text-sm text-emerald-800 leading-relaxed">
               Your coach will review your goals and baseline with you so we can build the right
               weekly rhythm together. You can close this page.
             </p>
+            <div className="rounded-lg bg-white/80 border border-emerald-200 p-3 text-xs text-emerald-950 space-y-1">
+              <div>
+                <strong>#1 Focus:</strong> {selectedFocusLabel}
+              </div>
+              <div>
+                <strong>Weekly Target:</strong> {daysInput} day(s)/wk · {hoursInput} hr(s)/wk
+              </div>
+              {targetEventName.trim() && (
+                <div>
+                  <strong>Milestone:</strong> {targetEventName.trim()}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSubmitted(false)}
+              className="min-h-[44px] rounded-lg border border-emerald-300 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+            >
+              Edit My Goals
+            </button>
           </div>
         ) : error && !info ? (
-          <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
-            {error}
+          <div
+            role="alert"
+            className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-800 space-y-1"
+          >
+            <div className="font-semibold">Unable to Open Check-In</div>
+            <p className="leading-relaxed">{error}</p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+            {info?.existingGoal && (
+              <div
+                role="status"
+                className="rounded-xl bg-blue-50 border border-blue-200 p-3.5 text-xs text-blue-900"
+              >
+                You already submitted {info.seasonYear} goals — editing below will update your
+                goals for your coaches.
+              </div>
+            )}
+
             {error && (
-              <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">
+              <div
+                role="alert"
+                className="rounded-lg bg-red-50 border border-red-200 p-3.5 text-sm text-red-700"
+              >
                 {error}
               </div>
             )}
 
-            <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-2">
+            <fieldset className="space-y-2">
+              <legend className="block text-sm font-semibold text-gray-800 mb-2">
                 1. What&apos;s your #1 focus this season?
-              </label>
+              </legend>
               <div className="space-y-2">
                 {FOCUS_OPTIONS.map((opt) => (
                   <label
                     key={opt.value}
-                    className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer ${
+                    htmlFor={`focus-${opt.value}`}
+                    className={`flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer min-h-[48px] ${
                       primaryFocus === opt.value
                         ? 'border-blue-500 bg-blue-50'
                         : 'border-gray-200 hover:bg-gray-50'
                     }`}
                   >
                     <input
+                      id={`focus-${opt.value}`}
                       type="radio"
                       name="primaryFocus"
                       value={opt.value}
                       checked={primaryFocus === opt.value}
                       onChange={() => setPrimaryFocus(opt.value)}
-                      className="mt-1"
+                      className="mt-1 h-4 w-4 shrink-0 accent-blue-600"
                     />
                     <div>
                       <div className="text-sm font-medium text-gray-900">{opt.label}</div>
-                      <div className="text-xs text-gray-500">{opt.desc}</div>
+                      <div className="text-xs text-gray-600">{opt.desc}</div>
                     </div>
                   </label>
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-800 mb-1">
+                <label
+                  htmlFor="category-tier"
+                  className="block text-sm font-semibold text-gray-800 mb-1"
+                >
                   2. Rider Level / Category
                 </label>
                 <select
+                  id="category-tier"
+                  name="categoryTier"
                   value={categoryTier}
                   onChange={(e) => setCategoryTier(e.target.value as GoalCategoryTier)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  className="min-h-[48px] w-full rounded-lg border border-gray-400 bg-white px-3 py-2.5 text-base sm:text-sm"
                 >
                   <option value="devo">Devo / Beginner (6th–8th)</option>
                   <option value="freshman_jvb">Freshman / JV B</option>
@@ -210,92 +313,142 @@ function GoalIntakeContent() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-800 mb-1">
+                <label
+                  htmlFor="target-event-name"
+                  className="block text-sm font-semibold text-gray-800 mb-1"
+                >
                   Big Milestone / A-Race (optional)
                 </label>
                 <input
+                  id="target-event-name"
+                  name="targetEventName"
                   type="text"
+                  maxLength={150}
+                  enterKeyHint="next"
                   value={targetEventName}
                   onChange={(e) => setTargetEventName(e.target.value)}
                   placeholder="e.g. State Champs or First 15-mi Ride"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                <label
+                  htmlFor="target-event-date"
+                  className="block text-xs font-semibold text-gray-700 mb-1"
+                >
                   Target Date (optional)
                 </label>
                 <input
+                  id="target-event-date"
+                  name="targetEventDate"
                   type="date"
                   value={targetEventDate}
                   onChange={(e) => setTargetEventDate(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Realistic Days / Week
+                <label
+                  htmlFor="committed-days"
+                  className="block text-xs font-semibold text-gray-700 mb-1"
+                >
+                  Realistic Days / Week (1–7)
                 </label>
                 <input
+                  id="committed-days"
+                  name="committedDaysPerWeek"
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={7}
-                  value={committedDaysPerWeek}
-                  onChange={(e) => setCommittedDaysPerWeek(Number(e.target.value))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  step={1}
+                  required
+                  value={daysInput}
+                  onChange={(e) => {
+                    setDaysInput(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Realistic Hours / Week
+                <label
+                  htmlFor="committed-hours"
+                  className="block text-xs font-semibold text-gray-700 mb-1"
+                >
+                  Realistic Hours / Week (1–20)
                 </label>
                 <input
+                  id="committed-hours"
+                  name="committedHoursPerWeek"
                   type="number"
+                  inputMode="decimal"
                   min={1}
                   max={20}
                   step={0.5}
-                  value={committedHoursPerWeek}
-                  onChange={(e) => setCommittedHoursPerWeek(Number(e.target.value))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  required
+                  value={hoursInput}
+                  onChange={(e) => {
+                    setHoursInput(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1">
-                3. In your own words: What would make this season awesome? *
+              <label
+                htmlFor="rider-statement"
+                className="block text-sm font-semibold text-gray-800 mb-1"
+              >
+                3. In your own words: What would make this season awesome?{' '}
+                <span aria-hidden="true">*</span>
               </label>
               <textarea
+                id="rider-statement"
+                name="riderStatement"
                 required
                 rows={3}
                 minLength={2}
+                maxLength={1000}
                 value={riderStatement}
-                onChange={(e) => setRiderStatement(e.target.value)}
+                onChange={(e) => {
+                  setRiderStatement(e.target.value);
+                  if (error) setError(null);
+                }}
                 placeholder="I want to finish every region race without walking the climbs and move up to Ride Group 2."
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-800 mb-1">
+              <label
+                htmlFor="skill-goal"
+                className="block text-sm font-semibold text-gray-800 mb-1"
+              >
                 4. One skill or trail feature you want to conquer (optional)
               </label>
               <input
+                id="skill-goal"
+                name="skillGoal"
                 type="text"
+                maxLength={400}
+                enterKeyHint="done"
                 value={skillGoal}
                 onChange={(e) => setSkillGoal(e.target.value)}
                 placeholder="e.g. Smooth cornering on loose gravel or cleaning switchbacks"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              className="min-h-[48px] w-full rounded-lg bg-blue-600 px-4 py-3 text-base sm:text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
             >
               {submitting ? 'Sending...' : 'Share Goals With My Coaches'}
             </button>
