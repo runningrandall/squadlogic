@@ -28,6 +28,10 @@ declare module 'fastify' {
   }
 }
 
+interface RequestWithUserGroups extends FastifyRequest {
+  _userGroups?: string[];
+}
+
 function getHighestRole(groups: string[]): string {
   for (const role of ROLE_PRIORITY) {
     if (groups.includes(role)) return role;
@@ -58,8 +62,8 @@ async function authPlugin(fastify: FastifyInstance): Promise<void> {
   fastify.decorateRequest('userRole', '');
   fastify.decorateRequest('userGroups', {
     /* v8 ignore next */
-    getter() { return (this as any)._userGroups ?? []; },
-    setter(val: string[]) { (this as any)._userGroups = val; },
+    getter() { return (this as RequestWithUserGroups)._userGroups ?? []; },
+    setter(val: string[]) { (this as RequestWithUserGroups)._userGroups = val; },
   });
   fastify.decorateRequest('teamId', undefined);
 

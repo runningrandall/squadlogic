@@ -5,6 +5,16 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      target_stage:
+        description: 'Target deployment stage (dev or prod)'
+        type: choice
+        required: false
+        default: 'dev'
+        options:
+          - dev
+          - prod
 
 permissions:
   id-token: write
@@ -19,8 +29,9 @@ env:
 # ════════════════════════════════════════════════
 # Pipeline flow:
 #
-#   PR (dev -> main):    lint + test -> build -> deploy-dev
-#   Push to main:        lint + test -> build -> release -> deploy-prod
+#   PR (dev -> main):         lint + test -> build (dev + prod synth) -> deploy-dev + smoke test
+#   Push to main:             lint + test -> build (dev + prod synth) -> release -> deploy-prod + smoke test
+#   Manual workflow_dispatch: lint + test -> build (dev + prod synth) -> deploy-dev or deploy-prod + smoke test
 #
 # ════════════════════════════════════════════════
 
@@ -60,7 +71,7 @@ jobs:
       - name: Backend tests (95% coverage)
         run: pnpm --filter backend run test:coverage
       - name: Frontend tests
-        run: pnpm --filter frontend run test || true
+        run: pnpm --filter frontend run test
       - name: Infra tests
         run: pnpm --filter infra run test
 
@@ -85,11 +96,9 @@ jobs:
           pnpm --filter frontend run build
           cp frontend/lambda-handler.js frontend/.next/standalone/lambda-handler.js
       - name: CDK synth (dev)
-        if: github.event_name == 'pull_request'
         working-directory: infra
         run: npx cdk synth -c stageName=dev
       - name: CDK synth (prod)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: infra
         run: npx cdk synth -c stageName=prod
 
@@ -100,7 +109,9 @@ jobs:
     name: Deploy Dev
     runs-on: ubuntu-latest
     needs: [build]
-    if: github.event_name == 'pull_request' && github.head_ref == 'dev'
+    if: >-
+      (github.event_name == 'pull_request' && github.head_ref == 'dev') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target_stage == 'dev' || inputs.target_stage == ''))
     environment: dev
     concurrency:
       group: deploy-dev
@@ -198,6 +209,20 @@ jobs:
           [ -n "$DIST_ID" ] && aws cloudfront create-invalidation \
             --distribution-id "$DIST_ID" --paths "/*"
 
+      # ── Post-deploy API health smoke test ──
+      - name: API health smoke test
+        env:
+          API_URL: ${{ steps.outputs.outputs.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "ERROR: API_URL output is empty"
+            exit 1
+          fi
+          echo "Checking Dev API health at ${API_URL%/}/health ..."
+          curl -fsS --retry 3 --retry-delay 5 --retry-all-errors "${API_URL%/}/health"
+          echo ""
+          echo "Dev API health check passed."
+
   # ──────────────────────────────────────────────
   # Semantic Release (push to main)
   # ──────────────────────────────────────────────
@@ -230,8 +255,12 @@ jobs:
   deploy-prod:
     name: Deploy Prod
     runs-on: ubuntu-latest
-    needs: [release]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, release]
+    if: >-
+      always() && (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.release.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.target_stage == 'prod' && needs.build.result == 'success')
+      )
     environment: production
     concurrency:
       group: deploy-prod
@@ -328,3 +357,17 @@ jobs:
             --output text)
           [ -n "$DIST_ID" ] && aws cloudfront create-invalidation \
             --distribution-id "$DIST_ID" --paths "/*"
+
+      # ── Post-deploy API health smoke test ──
+      - name: API health smoke test
+        env:
+          API_URL: ${{ steps.outputs.outputs.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "ERROR: API_URL output is empty"
+            exit 1
+          fi
+          echo "Checking Prod API health at ${API_URL%/}/health ..."
+          curl -fsS --retry 3 --retry-delay 5 --retry-all-errors "${API_URL%/}/health"
+          echo ""
+          echo "Prod API health check passed."
