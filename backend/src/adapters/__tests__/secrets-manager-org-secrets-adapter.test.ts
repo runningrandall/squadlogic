@@ -98,4 +98,65 @@ describe('SecretsManagerOrgSecretsAdapter', () => {
     const created = await adapter.getOrCreateGoalSigningSecret('org-1');
     expect(created).toHaveLength(64);
   });
+
+  it('reads and writes per-team integrations config while preserving sibling keys and other teams', async () => {
+    const team1Cfg = {
+      slack: {
+        enabled: true,
+        botToken: 'xoxb-team-1',
+        webhooks: { announcements: 'https://hooks.slack.com/services/T1/B1/AAA' },
+      },
+      sesEmail: {
+        enabled: true,
+        senderEmail: 'alerts@team1.org',
+        audienceMode: 'guardians_and_riders' as const,
+      },
+    };
+    const team2Cfg = {
+      slack: { enabled: false },
+    };
+
+    const send = vi
+      .fn()
+      // 1. getTeamIntegrationsConfig when secret does not exist
+      .mockRejectedValueOnce({ name: 'ResourceNotFoundException' })
+      // 2. saveTeamIntegrationsConfig creating brand-new secret
+      .mockRejectedValueOnce({ name: 'ResourceNotFoundException' })
+      .mockResolvedValueOnce({})
+      // 3. saveTeamIntegrationsConfig preserving msTeams, strava, goalSigningSecret, and team-1
+      .mockResolvedValueOnce({
+        SecretString: JSON.stringify({
+          msTeams: sampleConfig,
+          strava: { enabled: true, clientId: 's1' },
+          goalSigningSecret: 'goal-secret-1234567890',
+          teamsById: { 'team-1': team1Cfg },
+        }),
+      })
+      .mockResolvedValueOnce({})
+      // 4. getTeamIntegrationsConfig returning stored team-1 config
+      .mockResolvedValueOnce({
+        SecretString: JSON.stringify({
+          teamsById: { 'team-1': team1Cfg, 'team-2': team2Cfg },
+        }),
+      });
+
+    const adapter = new SecretsManagerOrgSecretsAdapter({ send } as unknown as SecretsManagerClient);
+
+    expect(await adapter.getTeamIntegrationsConfig('org-1', 'team-1')).toBeNull();
+
+    await adapter.saveTeamIntegrationsConfig('org-1', 'team-1', team1Cfg);
+    expect(send.mock.calls[2][0].input.Name).toBe('squadlogic/org/org-1/secrets');
+    expect(JSON.parse(send.mock.calls[2][0].input.SecretString)).toEqual({
+      teamsById: { 'team-1': team1Cfg },
+    });
+
+    await adapter.saveTeamIntegrationsConfig('org-1', 'team-2', team2Cfg);
+    const updatedBlob = JSON.parse(send.mock.calls[4][0].input.SecretString);
+    expect(updatedBlob.msTeams).toEqual(sampleConfig);
+    expect(updatedBlob.strava).toEqual({ enabled: true, clientId: 's1' });
+    expect(updatedBlob.goalSigningSecret).toBe('goal-secret-1234567890');
+    expect(updatedBlob.teamsById).toEqual({ 'team-1': team1Cfg, 'team-2': team2Cfg });
+
+    expect(await adapter.getTeamIntegrationsConfig('org-1', 'team-1')).toEqual(team1Cfg);
+  });
 });

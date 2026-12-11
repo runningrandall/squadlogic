@@ -213,6 +213,7 @@ export class InfraStack extends cdk.Stack {
     );
 
     const orgSecretsArnPattern = `arn:aws:secretsmanager:${this.region}:${this.account}:secret:squadlogic/org/*`;
+    const sesIdentityArnPattern = `arn:aws:ses:${this.region}:${this.account}:identity/*`;
 
     backendFn.addToRolePolicy(
       new iam.PolicyStatement({
@@ -222,6 +223,13 @@ export class InfraStack extends cdk.Stack {
           'secretsmanager:CreateSecret',
         ],
         resources: [orgSecretsArnPattern],
+      }),
+    );
+
+    backendFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ses:SendEmail', 'ses:SendRawEmail'],
+        resources: [sesIdentityArnPattern],
       }),
     );
 
@@ -279,6 +287,12 @@ export class InfraStack extends cdk.Stack {
       new iam.PolicyStatement({
         actions: ['secretsmanager:GetSecretValue'],
         resources: [orgSecretsArnPattern],
+      }),
+    );
+    teamsSyncFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ses:SendEmail', 'ses:SendRawEmail'],
+        resources: [sesIdentityArnPattern],
       }),
     );
     teamsSyncFn.addEventSource(
