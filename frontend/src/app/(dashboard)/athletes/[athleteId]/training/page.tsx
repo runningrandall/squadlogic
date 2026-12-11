@@ -25,6 +25,7 @@ import {
   AthleteGoalCard,
   type AthleteGoalSummary,
 } from '@/components/training/AthleteGoalCard';
+import { formatRaceClock, type SeriesStage } from '@/lib/lap-tapper-offline-db';
 
 interface PeriodKpiSummary {
   miles: number;
@@ -103,6 +104,51 @@ interface AthleteTrainingDashboardData {
   goalSummary: AthleteGoalSummary | null;
 }
 
+interface CorrelatedRaceItem {
+  raceId: string;
+  raceName: string;
+  raceDate: string;
+  seasonYear: number;
+  seriesStage: SeriesStage;
+  category: string;
+  status: 'finished' | 'dns' | 'dnf';
+  finishPlace?: number;
+  categorySize?: number;
+  callUpPosition?: number;
+  callUpDelta: number | null;
+  teamPoints: number;
+  totalTimeSeconds?: number;
+  lapSplitsSeconds: number[];
+  trainingLoadAtRace: {
+    date: string;
+    ctl: number;
+    atl: number;
+    tsb: number;
+  } | null;
+}
+
+interface AthleteRaceHistoryData {
+  seasonYear: number | null;
+  summary: {
+    totalRaces: number;
+    finishedRaces: number;
+    bestFinishPlace: number | null;
+    totalTeamPoints: number;
+    latestCallUp: number | null;
+    seasonCallUpChange: number | null;
+  };
+  races: CorrelatedRaceItem[];
+}
+
+const RACE_STAGE_LABELS: Record<SeriesStage, string> = {
+  region_1: 'Region 1',
+  region_2: 'Region 2',
+  region_3: 'Region 3',
+  region_4: 'Region 4',
+  state: 'State',
+  other: 'Other',
+};
+
 const MANAGER_ROLES: ('SuperAdmin' | 'OrgAdmin' | 'OrgManager' | 'TeamAdmin' | 'TeamManager')[] = [
   'SuperAdmin',
   'OrgAdmin',
@@ -128,6 +174,7 @@ export default function AthleteTrainingDashboardPage() {
   const [seasonEnd, setSeasonEnd] = useState(`${currentYear}-12-31`);
 
   const [data, setData] = useState<AthleteTrainingDashboardData | null>(null);
+  const [raceHistory, setRaceHistory] = useState<AthleteRaceHistoryData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,16 +189,25 @@ export default function AthleteTrainingDashboardPage() {
     try {
       setIsLoading(true);
       setError(null);
-      const res = await api.get<AthleteTrainingDashboardData>(
-        `/athletes/${athleteId}/training-dashboard?seasonStart=${encodeURIComponent(seasonStart)}&seasonEnd=${encodeURIComponent(seasonEnd)}`,
-      );
+      const parsedSeasonYear = parseInt(seasonStart.slice(0, 4), 10) || currentYear;
+      const [res, raceRes] = await Promise.all([
+        api.get<AthleteTrainingDashboardData>(
+          `/athletes/${athleteId}/training-dashboard?seasonStart=${encodeURIComponent(seasonStart)}&seasonEnd=${encodeURIComponent(seasonEnd)}`,
+        ),
+        api
+          .get<AthleteRaceHistoryData>(
+            `/athletes/${athleteId}/race-results?seasonYear=${parsedSeasonYear}`,
+          )
+          .catch(() => null),
+      ]);
       setData(res);
+      setRaceHistory(raceRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load training dashboard');
     } finally {
       setIsLoading(false);
     }
-  }, [athleteId, seasonStart, seasonEnd]);
+  }, [athleteId, seasonStart, seasonEnd, currentYear]);
 
   useEffect(() => {
     if (user && athleteId) {
@@ -623,6 +679,194 @@ export default function AthleteTrainingDashboardPage() {
                 )}
               </div>
             </div>
+          </div>
+
+          {/* Season Race Performance & Load Correlation Card */}
+          <div className="rounded-xl bg-white border border-gray-200 p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">
+                  Season Race Performance &amp; Load Correlation
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Correlates race finishes, call-up progression, and lap splits against race-day
+                  Fitness (CTL), Fatigue (ATL), and Form (TSB).
+                </p>
+              </div>
+              <Link
+                href="/race-day/results"
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Team Race Results &rarr;
+              </Link>
+            </div>
+
+            {!raceHistory || raceHistory.races.length === 0 ? (
+              <p className="text-xs text-gray-500">
+                No season race results logged for this athlete yet. Add results on the Season Race
+                Results page or sync splits from the Feed-Zone Lap Tapper.
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-lg bg-gray-50 p-3">
+                    <div className="text-xs text-gray-500">Races Finished</div>
+                    <div className="text-xl font-bold text-gray-900">
+                      {raceHistory.summary.finishedRaces} / {raceHistory.summary.totalRaces}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-gray-50 p-3">
+                    <div className="text-xs text-gray-500">Best Finish</div>
+                    <div className="text-xl font-bold text-gray-900">
+                      {raceHistory.summary.bestFinishPlace !== null
+                        ? `P${raceHistory.summary.bestFinishPlace}`
+                        : '—'}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-gray-50 p-3">
+                    <div className="text-xs text-gray-500">Call-Up Trend</div>
+                    <div className="text-xl font-bold text-gray-900">
+                      {raceHistory.summary.latestCallUp !== null
+                        ? `#${raceHistory.summary.latestCallUp}`
+                        : '—'}
+                      {raceHistory.summary.seasonCallUpChange !== null && (
+                        <span
+                          className={`ml-2 text-xs font-semibold ${
+                            raceHistory.summary.seasonCallUpChange > 0
+                              ? 'text-emerald-700'
+                              : raceHistory.summary.seasonCallUpChange < 0
+                                ? 'text-amber-700'
+                                : 'text-gray-500'
+                          }`}
+                        >
+                          {raceHistory.summary.seasonCallUpChange > 0
+                            ? `▲ +${raceHistory.summary.seasonCallUpChange}`
+                            : raceHistory.summary.seasonCallUpChange < 0
+                              ? `▼ ${raceHistory.summary.seasonCallUpChange}`
+                              : '0'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-gray-50 p-3">
+                    <div className="text-xs text-gray-500">Team Points</div>
+                    <div className="text-xl font-bold text-blue-700">
+                      {raceHistory.summary.totalTeamPoints}
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Season race performance and PMC correlation"
+                  className="overflow-x-auto"
+                >
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead className="border-b border-gray-200 text-gray-500 uppercase">
+                      <tr>
+                        <th className="py-2 pr-3">Race</th>
+                        <th className="py-2 pr-3">Finish</th>
+                        <th className="py-2 pr-3">Call-Up</th>
+                        <th className="py-2 pr-3">Time &amp; Lap Splits</th>
+                        <th className="py-2">Race-Day PMC (CTL / TSB)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {raceHistory.races.map((race) => (
+                        <tr key={`${race.raceId}-${race.raceDate}`}>
+                          <td className="py-2.5 pr-3">
+                            <div className="font-semibold text-gray-900">{race.raceName}</div>
+                            <div className="text-[11px] text-gray-500">
+                              {race.raceDate} · {RACE_STAGE_LABELS[race.seriesStage]} ·{' '}
+                              {race.category}
+                            </div>
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            {race.status === 'finished' ? (
+                              <span className="font-bold text-gray-900">
+                                {race.finishPlace !== undefined
+                                  ? `P${race.finishPlace}${race.categorySize ? ` / ${race.categorySize}` : ''}`
+                                  : 'Finished'}
+                              </span>
+                            ) : (
+                              <span className="rounded bg-red-100 px-1.5 py-0.5 font-semibold uppercase text-red-800">
+                                {race.status}
+                              </span>
+                            )}
+                            <div className="text-[11px] text-blue-700 font-medium">
+                              {race.teamPoints} pts
+                            </div>
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <span className="font-semibold text-gray-900">
+                              {race.callUpPosition !== undefined ? `#${race.callUpPosition}` : '—'}
+                            </span>
+                            {race.callUpDelta !== null && (
+                              <div
+                                className={`text-[11px] font-semibold ${
+                                  race.callUpDelta > 0
+                                    ? 'text-emerald-700'
+                                    : race.callUpDelta < 0
+                                      ? 'text-amber-700'
+                                      : 'text-gray-500'
+                                }`}
+                              >
+                                {race.callUpDelta > 0
+                                  ? `▲ +${race.callUpDelta} spots`
+                                  : race.callUpDelta < 0
+                                    ? `▼ ${race.callUpDelta} spots`
+                                    : 'No change'}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <div className="font-mono font-semibold text-gray-900">
+                              {race.totalTimeSeconds !== undefined
+                                ? formatRaceClock(race.totalTimeSeconds)
+                                : '—'}
+                            </div>
+                            {race.lapSplitsSeconds.length > 0 && (
+                              <div className="text-[11px] font-mono text-gray-500">
+                                {race.lapSplitsSeconds
+                                  .map((s, idx) => `L${idx + 1} ${formatRaceClock(s)}`)
+                                  .join(' · ')}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5">
+                            {race.trainingLoadAtRace ? (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-800">
+                                  CTL {race.trainingLoadAtRace.ctl}
+                                </span>
+                                <span
+                                  className={`rounded px-2 py-0.5 font-semibold ${
+                                    race.trainingLoadAtRace.tsb >= 5
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : race.trainingLoadAtRace.tsb < -20
+                                        ? 'bg-red-100 text-red-800'
+                                        : 'bg-gray-100 text-gray-700'
+                                  }`}
+                                >
+                                  TSB {race.trainingLoadAtRace.tsb > 0 ? '+' : ''}
+                                  {race.trainingLoadAtRace.tsb}
+                                </span>
+                                <span className="text-[11px] text-gray-500">
+                                  (ATL {race.trainingLoadAtRace.atl})
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-gray-400">No Strava data</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </div>
         </>
       )}

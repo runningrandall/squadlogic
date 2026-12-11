@@ -93,7 +93,8 @@ describe('Trailhead PWA manifest, icons, and service worker', () => {
     expect(existsSync(swPath)).toBe(true);
     const sw = readFileSync(swPath, 'utf-8');
 
-    expect(sw).toContain("const CACHE_NAME = 'squadlogic-pwa-v2'");
+    expect(sw).toContain("const CACHE_NAME = 'squadlogic-pwa-v3'");
+    expect(sw).toContain("'/race-day/lap-tapper'");
     expect(sw).toContain("'/icons/icon-192.png'");
     expect(sw).toContain("'/icons/icon-512.png'");
     expect(sw).toContain("'/icons/icon-maskable-512.png'");
