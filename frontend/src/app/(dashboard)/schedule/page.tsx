@@ -24,7 +24,34 @@ interface PracticeEvent {
     skillFocus: string;
     mainSet: string;
     coachNotes: string;
+    templateId?: string;
+    templateTitle?: string;
   } | null;
+}
+
+interface PracticeTemplateSummary {
+  templateId: string;
+  title: string;
+  durationMinutes: number;
+  isBuiltIn: boolean;
+}
+
+interface ForecastEventSummary {
+  eventId: string;
+  status: 'ready' | 'warning' | 'critical';
+  expectedTotalRiders: number;
+  totalAdditionalLeadersNeeded: number;
+}
+
+interface TurnoutForecastSummary {
+  summary: {
+    upcomingEventCount: number;
+    criticalAlertCount: number;
+    warningAlertCount: number;
+    eventsNeedingStaffing: number;
+    eventsMissingSessionPlan: number;
+  };
+  upcomingEvents: ForecastEventSummary[];
 }
 
 const MANAGER_ROLES: ('SuperAdmin' | 'OrgAdmin' | 'OrgManager' | 'TeamAdmin' | 'TeamManager')[] = [
@@ -41,6 +68,11 @@ export default function SchedulePage() {
   const activeTeam = selectedTeam ?? teams[0] ?? null;
 
   const [events, setEvents] = useState<PracticeEvent[]>([]);
+  const [templates, setTemplates] = useState<PracticeTemplateSummary[]>([]);
+  const [forecast, setForecast] = useState<TurnoutForecastSummary | null>(null);
+  const [selectedTemplates, setSelectedTemplates] = useState<Record<string, string>>({});
+  const [applyingEventId, setApplyingEventId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -62,10 +94,18 @@ export default function SchedulePage() {
     try {
       setIsLoading(true);
       setError(null);
-      const res = await api.get<{ items: PracticeEvent[] }>(
-        `/teams/${activeTeam.teamId}/events?limit=100`,
-      );
-      setEvents(res.items);
+      const [eventsRes, templatesRes, forecastRes] = await Promise.all([
+        api.get<{ items: PracticeEvent[] }>(`/teams/${activeTeam.teamId}/events?limit=100`),
+        api
+          .get<{ items: PracticeTemplateSummary[] }>('/practice-templates')
+          .catch(() => ({ items: [] })),
+        api
+          .get<TurnoutForecastSummary>(`/teams/${activeTeam.teamId}/turnout-forecast?days=21`)
+          .catch(() => null),
+      ]);
+      setEvents(eventsRes.items);
+      setTemplates(templatesRes.items);
+      setForecast(forecastRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load schedule');
     } finally {
@@ -121,6 +161,31 @@ export default function SchedulePage() {
     }
   }
 
+  async function handleApplyTemplate(event: PracticeEvent) {
+    const templateId = selectedTemplates[event.eventId];
+    if (!templateId) return;
+    try {
+      setApplyingEventId(event.eventId);
+      setError(null);
+      await api.post(`/events/${event.eventId}/apply-template`, { templateId });
+      const tpl = templates.find((t) => t.templateId === templateId);
+      setStatusMessage(
+        `Applied "${tpl?.title ?? 'Practice Template'}" to ${event.title}.`,
+      );
+      await loadEvents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to apply practice template');
+    } finally {
+      setApplyingEventId(null);
+    }
+  }
+
+  const forecastByEvent = new Map(
+    (forecast?.upcomingEvents ?? []).map((f) => [f.eventId, f]),
+  );
+  const staffingAlertsTotal =
+    (forecast?.summary.criticalAlertCount ?? 0) + (forecast?.summary.warningAlertCount ?? 0);
+
   const apiBase = process.env.NEXT_PUBLIC_API_URL ?? '';
   const icsUrl =
     user?.organizationId && activeTeam
@@ -162,6 +227,75 @@ export default function SchedulePage() {
 
       {error && (
         <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-800">{error}</div>
+      )}
+
+      {statusMessage && (
+        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800 flex items-center justify-between">
+          <span>{statusMessage}</span>
+          <button
+            type="button"
+            onClick={() => setStatusMessage(null)}
+            className="text-xs font-semibold text-emerald-700 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {activeTeam && (
+        <div
+          className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-4 ${
+            (forecast?.summary.criticalAlertCount ?? 0) > 0
+              ? 'bg-red-50 border-red-200'
+              : (forecast?.summary.warningAlertCount ?? 0) > 0
+                ? 'bg-amber-50 border-amber-200'
+                : 'bg-blue-50/70 border-blue-200'
+          }`}
+        >
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-bold text-gray-900">
+                Practice Plans &amp; Turnout Forecast
+              </span>
+              {staffingAlertsTotal > 0 ? (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                    (forecast?.summary.criticalAlertCount ?? 0) > 0
+                      ? 'bg-red-600 text-white'
+                      : 'bg-amber-500 text-white'
+                  }`}
+                >
+                  {staffingAlertsTotal} Staffing Alert{staffingAlertsTotal === 1 ? '' : 's'} (
+                  {forecast?.summary.eventsNeedingStaffing ?? 0} practice
+                  {forecast?.summary.eventsNeedingStaffing === 1 ? '' : 's'})
+                </span>
+              ) : (
+                <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-semibold">
+                  6:1 &amp; Two-Adult Staffing OK
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-gray-700">
+              {staffingAlertsTotal > 0
+                ? 'Upcoming practices have active NICA Two-Adult Rule or 6:1 rider-to-leader ratio alerts. Review staffing coverage before trailhead.'
+                : 'Browse NICA practice templates, track rider attendance streaks, and check upcoming turnout ratios.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/teams/${activeTeam.teamId}/practice-plans`}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50"
+            >
+              Practice Plan Library
+            </Link>
+            <Link
+              href={`/teams/${activeTeam.teamId}/practice-plans?tab=forecast`}
+              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              View Turnout Forecast &amp; Alerts
+            </Link>
+          </div>
+        </div>
       )}
 
       {showForm && activeTeam && (
@@ -286,7 +420,9 @@ export default function SchedulePage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {events.map((ev) => (
+          {events.map((ev) => {
+            const evForecast = forecastByEvent.get(ev.eventId);
+            return (
             <div
               key={ev.eventId}
               className={`rounded-xl bg-white border p-5 shadow-sm flex flex-wrap items-start justify-between gap-4 ${
@@ -304,6 +440,23 @@ export default function SchedulePage() {
                       TrailSync ✓
                     </span>
                   )}
+                  {ev.sessionPlan?.templateTitle && (
+                    <span className="rounded bg-indigo-100 text-indigo-800 px-2 py-0.5 text-xs font-medium">
+                      Plan: {ev.sessionPlan.templateTitle}
+                    </span>
+                  )}
+                  {evForecast && evForecast.totalAdditionalLeadersNeeded > 0 && (
+                    <span
+                      className={`rounded px-2 py-0.5 text-xs font-bold ${
+                        evForecast.status === 'critical'
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      +{evForecast.totalAdditionalLeadersNeeded} leader
+                      {evForecast.totalAdditionalLeadersNeeded === 1 ? '' : 's'} needed
+                    </span>
+                  )}
                   {ev.weatherStatus !== 'scheduled' && (
                     <span className="rounded bg-red-100 text-red-800 px-2 py-0.5 text-xs font-bold uppercase">
                       {ev.weatherStatus}
@@ -312,6 +465,7 @@ export default function SchedulePage() {
                 </div>
                 <div className="text-sm text-gray-600">
                   {new Date(ev.startsAt).toLocaleString()} · <strong>{ev.locationName}</strong>
+                  {evForecast ? ` · ~${evForecast.expectedTotalRiders} expected riders` : ''}
                 </div>
                 {ev.sessionPlan?.skillFocus && (
                   <div className="text-xs text-gray-600">
@@ -321,6 +475,38 @@ export default function SchedulePage() {
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {ev.weatherStatus !== 'cancelled' && templates.length > 0 && (
+                  <RoleGuard allowedRoles={MANAGER_ROLES}>
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        aria-label={`Apply plan template to ${ev.title}`}
+                        value={selectedTemplates[ev.eventId] ?? ''}
+                        onChange={(e) =>
+                          setSelectedTemplates((prev) => ({
+                            ...prev,
+                            [ev.eventId]: e.target.value,
+                          }))
+                        }
+                        className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700 max-w-48"
+                      >
+                        <option value="">Apply Plan Template...</option>
+                        {templates.map((tpl) => (
+                          <option key={tpl.templateId} value={tpl.templateId}>
+                            {tpl.isBuiltIn ? `[NICA] ${tpl.title}` : tpl.title} ({tpl.durationMinutes}m)
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={!selectedTemplates[ev.eventId] || applyingEventId === ev.eventId}
+                        onClick={() => handleApplyTemplate(ev)}
+                        className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                      >
+                        {applyingEventId === ev.eventId ? 'Applying...' : 'Apply'}
+                      </button>
+                    </div>
+                  </RoleGuard>
+                )}
                 <Link
                   href={`/trailhead?eventId=${ev.eventId}`}
                   className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs text-white font-semibold hover:bg-emerald-700"
@@ -343,7 +529,8 @@ export default function SchedulePage() {
                 </RoleGuard>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

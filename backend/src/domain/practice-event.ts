@@ -18,6 +18,8 @@ export const SessionPlanSchema = z.object({
   skillFocus: z.string().max(1000).default(''),
   mainSet: z.string().max(2000).default(''),
   coachNotes: z.string().max(2000).default(''),
+  templateId: z.string().max(160).optional(),
+  templateTitle: z.string().max(200).optional(),
 });
 export type SessionPlan = z.output<typeof SessionPlanSchema>;
 
