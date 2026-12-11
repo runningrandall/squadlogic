@@ -220,4 +220,32 @@ describe('InfraStack', () => {
     template.hasOutput('TeamsSyncQueueUrl', {});
   });
 
+  test('grants BackendFn and TeamsSyncFn scoped SES SendEmail and SendRawEmail permissions', () => {
+    const policies = template.findResources('AWS::IAM::Policy', {
+      Properties: {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Effect: 'Allow',
+              Action: ['ses:SendEmail', 'ses:SendRawEmail'],
+              Resource: {
+                'Fn::Join': [
+                  '',
+                  [
+                    'arn:aws:ses:',
+                    { Ref: 'AWS::Region' },
+                    ':',
+                    { Ref: 'AWS::AccountId' },
+                    ':identity/*',
+                  ],
+                ],
+              },
+            }),
+          ]),
+        },
+      },
+    });
+    expect(Object.keys(policies).length).toBeGreaterThanOrEqual(2);
+  });
+
 });

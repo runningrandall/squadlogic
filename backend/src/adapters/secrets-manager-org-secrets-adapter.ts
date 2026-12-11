@@ -5,6 +5,7 @@ import {
   PutSecretValueCommand,
   SecretsManagerClient,
 } from '@aws-sdk/client-secrets-manager';
+import type { TeamIntegrationsConfig } from '../domain/integrations.js';
 import type { StravaOrgConfig } from '../domain/strava-sync.js';
 import type { TeamsSyncConfig } from '../domain/teams-sync.js';
 import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
@@ -13,6 +14,7 @@ interface OrgSecretBlob {
   msTeams?: TeamsSyncConfig;
   strava?: StravaOrgConfig;
   goalSigningSecret?: string;
+  teamsById?: Record<string, TeamIntegrationsConfig>;
   [key: string]: unknown;
 }
 
@@ -40,13 +42,11 @@ export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
     }
   }
 
-  private async writeBlobField(
+  private async persistBlob(
     organizationId: string,
-    key: 'msTeams' | 'strava' | 'goalSigningSecret',
-    value: TeamsSyncConfig | StravaOrgConfig | string,
+    existing: OrgSecretBlob | null,
+    updated: OrgSecretBlob,
   ): Promise<void> {
-    const existing = await this.readBlob(organizationId);
-    const updated: OrgSecretBlob = { ...(existing ?? {}), [key]: value };
     const secretString = JSON.stringify(updated);
 
     if (existing === null) {
@@ -66,6 +66,16 @@ export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
         SecretString: secretString,
       }),
     );
+  }
+
+  private async writeBlobField(
+    organizationId: string,
+    key: 'msTeams' | 'strava' | 'goalSigningSecret',
+    value: TeamsSyncConfig | StravaOrgConfig | string,
+  ): Promise<void> {
+    const existing = await this.readBlob(organizationId);
+    const updated: OrgSecretBlob = { ...(existing ?? {}), [key]: value };
+    await this.persistBlob(organizationId, existing, updated);
   }
 
   async getTeamsConfig(organizationId: string): Promise<TeamsSyncConfig | null> {
@@ -94,5 +104,27 @@ export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
     const generated = randomBytes(32).toString('hex');
     await this.writeBlobField(organizationId, 'goalSigningSecret', generated);
     return generated;
+  }
+
+  async getTeamIntegrationsConfig(
+    organizationId: string,
+    teamId: string,
+  ): Promise<TeamIntegrationsConfig | null> {
+    const blob = await this.readBlob(organizationId);
+    return blob?.teamsById?.[teamId] ?? null;
+  }
+
+  async saveTeamIntegrationsConfig(
+    organizationId: string,
+    teamId: string,
+    config: TeamIntegrationsConfig,
+  ): Promise<void> {
+    const existing = await this.readBlob(organizationId);
+    const updatedTeamsById: Record<string, TeamIntegrationsConfig> = {
+      ...(existing?.teamsById ?? {}),
+      [teamId]: config,
+    };
+    const updated: OrgSecretBlob = { ...(existing ?? {}), teamsById: updatedTeamsById };
+    await this.persistBlob(organizationId, existing, updated);
   }
 }
