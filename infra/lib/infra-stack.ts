@@ -16,6 +16,7 @@ import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as path from 'node:path';
 import type { Construct } from 'constructs';
+import { ObservabilityConstruct } from './observability-construct.js';
 
 export interface InfraStackProps extends cdk.StackProps {
   stageName: string;
@@ -38,6 +39,7 @@ export class InfraStack extends cdk.Stack {
   public readonly googleApiSecret: secretsmanager.Secret;
   public readonly teamsSyncQueue: sqs.Queue;
   public readonly teamsSyncDlq: sqs.Queue;
+  public readonly observability: ObservabilityConstruct;
 
   constructor(scope: Construct, id: string, props: InfraStackProps) {
     super(scope, id, props);
@@ -370,6 +372,16 @@ export class InfraStack extends cdk.Stack {
       });
     }
 
+    // ── Observability (SNS Alerts, CloudWatch Alarms, Ops Dashboard) ──
+    this.observability = new ObservabilityConstruct(this, 'Observability', {
+      stageName,
+      api: this.api,
+      backendFn,
+      teamsSyncFn,
+      teamsSyncQueue: this.teamsSyncQueue,
+      teamsSyncDlq: this.teamsSyncDlq,
+    });
+
     // ── Outputs ──
     new cdk.CfnOutput(this, 'TableName', {
       value: this.table.tableName,
@@ -404,6 +416,11 @@ export class InfraStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'TeamsSyncQueueUrl', {
       value: this.teamsSyncQueue.queueUrl,
       description: 'SQS Queue URL for Microsoft Teams sync worker',
+    });
+
+    new cdk.CfnOutput(this, 'AlertsTopicArn', {
+      value: this.observability.alertsTopic.topicArn,
+      description: 'SNS Topic ARN for CloudWatch operational alerts',
     });
   }
 }
