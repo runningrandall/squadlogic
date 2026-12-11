@@ -17,6 +17,7 @@ import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as path from 'node:path';
 import type { Construct } from 'constructs';
 import { ObservabilityConstruct } from './observability-construct.js';
+import { ScheduledJobsConstruct } from './scheduled-jobs-construct.js';
 
 export interface InfraStackProps extends cdk.StackProps {
   stageName: string;
@@ -302,6 +303,13 @@ export class InfraStack extends cdk.Stack {
         ],
       },
       targets: [new targets.SqsQueue(this.teamsSyncQueue)],
+    });
+
+    // ── Automated Scheduled Jobs (EventBridge Scheduler -> ScheduledJobsFn) ──
+    new ScheduledJobsConstruct(this, 'ScheduledJobs', {
+      stageName,
+      table: this.table,
+      eventBus: this.eventBus,
     });
 
     // ── HTTP API Gateway ──
