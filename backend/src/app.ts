@@ -14,6 +14,7 @@ import challengeRoutes from './handlers/challenges/routes.js';
 import raceEventRoutes from './handlers/race-events/routes.js';
 import waveConfigRoutes from './handlers/wave-config/routes.js';
 import brandingRoutes from './handlers/branding/routes.js';
+import teamBrandRoutes from './handlers/branding/team-brand-routes.js';
 import exportRoutes from './handlers/exports/routes.js';
 import obligationRoutes from './handlers/obligations/routes.js';
 import rosterSyncRoutes from './handlers/roster-sync/routes.js';
@@ -50,6 +51,7 @@ export async function buildApp() {
   await app.register(raceEventRoutes);
   await app.register(waveConfigRoutes);
   await app.register(brandingRoutes);
+  await app.register(teamBrandRoutes);
   await app.register(exportRoutes);
   await app.register(obligationRoutes);
   await app.register(rosterSyncRoutes);

@@ -30,4 +30,12 @@ describe('buildIcsCalendar', () => {
     expect(ics).toContain('STATUS:CANCELLED');
     expect(ics).toContain('END:VCALENDAR');
   });
+
+  it('includes X-WR-CALDESC when calendarDescription option is provided', () => {
+    const ics = buildIcsCalendar('Lehi MTB', [], {
+      calendarDescription: 'Ride Together, Race Strong',
+    });
+    expect(ics).toContain('X-WR-CALNAME:Lehi MTB');
+    expect(ics).toContain('X-WR-CALDESC:Ride Together\\, Race Strong');
+  });
 });

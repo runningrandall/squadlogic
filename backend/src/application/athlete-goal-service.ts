@@ -9,12 +9,17 @@ import {
   type SaveAthleteGoalDto,
 } from '../domain/athlete-goal.js';
 import { buildAthleteTrainingAnalytics } from '../domain/training-analytics.js';
+import {
+  toPublicTeamBrandSummary,
+  type PublicTeamBrandSummary,
+} from '../domain/team-brand-profile.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
 import type { AthleteGoalRepository } from '../ports/athlete-goal-repository.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
 import type { RiderActivityRepository } from '../ports/rider-activity-repository.js';
 import type { SkillAssessmentRepository } from '../ports/skill-assessment-repository.js';
+import type { TeamBrandProfileRepository } from '../ports/team-brand-profile-repository.js';
 import type { TimeTrialRepository } from '../ports/time-trial-repository.js';
 
 export interface AthleteGoalWithRequirements {
@@ -45,6 +50,7 @@ export interface PublicGoalIntakeInfo {
     skillGoal: string | null;
     status: AthleteGoal['status'];
   } | null;
+  teamBranding: PublicTeamBrandSummary | null;
 }
 
 const FOURTEEN_DAYS_SECONDS = 14 * 24 * 60 * 60;
@@ -57,6 +63,7 @@ export class AthleteGoalService {
     private readonly timeTrialRepo: TimeTrialRepository,
     private readonly skillRepo: SkillAssessmentRepository,
     private readonly orgSecrets: Pick<OrgSecretsPort, 'getOrCreateGoalSigningSecret'>,
+    private readonly brandProfileRepo?: Pick<TeamBrandProfileRepository, 'getByTeam'>,
   ) {}
 
   private async captureBaseline(
@@ -220,6 +227,10 @@ export class AthleteGoalService {
       payload.seasonYear,
       athlete.athleteId,
     );
+    const brandProfile =
+      this.brandProfileRepo && payload.teamId
+        ? await this.brandProfileRepo.getByTeam(organizationId, payload.teamId)
+        : null;
 
     return {
       organizationId: payload.organizationId,
@@ -240,6 +251,7 @@ export class AthleteGoalService {
             status: existing.status,
           }
         : null,
+      teamBranding: toPublicTeamBrandSummary(brandProfile),
     };
   }
 
