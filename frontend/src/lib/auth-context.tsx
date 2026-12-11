@@ -144,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ) {
         loadUser();
       } else if (payload.event === 'signedOut') {
+        void clearAllOfflineData();
         setUser(null);
       }
     });
@@ -207,8 +208,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const handleSignOut = useCallback(async () => {
     await clearAllOfflineData();
-    await amplifySignOut();
-    setUser(null);
+    try {
+      await amplifySignOut();
+    } finally {
+      setUser(null);
+    }
   }, []);
 
   const handleRefreshSession = useCallback(async () => {

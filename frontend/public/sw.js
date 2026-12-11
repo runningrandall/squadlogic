@@ -1,11 +1,21 @@
-const CACHE_NAME = 'squadlogic-pwa-v1';
-const APP_SHELL = ['/trailhead', '/schedule', '/manifest.json'];
+const CACHE_NAME = 'squadlogic-pwa-v2';
+const APP_SHELL = [
+  '/trailhead',
+  '/schedule',
+  '/manifest.json',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/apple-touch-icon.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL).catch(() => undefined))
+      .then((cache) =>
+        Promise.allSettled(APP_SHELL.map((url) => cache.add(url))),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -15,7 +25,9 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+        Promise.all(
+          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -28,8 +40,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-first for immutable Next.js static assets
-  if (url.pathname.startsWith('/_next/static/')) {
+  // Never cache API responses or medical payloads in CacheStorage
+  if (url.pathname.startsWith('/api/')) return;
+
+  // Cache-first for immutable Next.js static assets and PWA icons
+  if (
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/icons/')
+  ) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
@@ -46,6 +64,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first with cache fallback for manifest
+  if (url.pathname === '/manifest.json') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request)),
+    );
+    return;
+  }
+
   // Network-first with offline cache fallback for pages
   if (request.mode === 'navigate') {
     event.respondWith(
@@ -57,7 +91,12 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(request).then((m) => m || caches.match('/trailhead'))),
+        .catch(() =>
+          caches
+            .match(request)
+            .then((m) => m || caches.match(request, { ignoreSearch: true }))
+            .then((m) => m || caches.match('/trailhead')),
+        ),
     );
   }
 });

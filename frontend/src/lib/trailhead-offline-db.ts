@@ -8,7 +8,8 @@ const DB_NAME = 'squadlogic-trailhead-offline';
 const DB_VERSION = 1;
 const PACK_STORE = 'packs';
 const OUTBOX_STORE = 'outbox';
-const PACK_TTL_MS = 24 * 60 * 60 * 1000;
+export const PACK_TTL_MS = 24 * 60 * 60 * 1000;
+const ATTENDANCE_BATCH_CHUNK_SIZE = 100;
 
 export interface CachedTrailheadMedicalCard {
   athleteId: string;
@@ -59,6 +60,16 @@ export interface CachedTrailheadPack {
   attendance: CachedAttendance[];
 }
 
+export type OfflineIncidentPayload = {
+  eventId?: string;
+  athleteId: string;
+  occurredAt: string;
+  severity: 'minor' | 'moderate' | 'severe';
+  description: string;
+  actionTaken: string;
+  clientMutationId: string;
+};
+
 export type OfflineMutation =
   | {
       mutationId: string;
@@ -71,17 +82,26 @@ export type OfflineMutation =
       mutationId: string;
       kind: 'incident';
       teamId: string;
-      payload: {
-        eventId?: string;
-        athleteId: string;
-        occurredAt: string;
-        severity: 'minor' | 'moderate' | 'severe';
-        description: string;
-        actionTaken: string;
-        clientMutationId: string;
-      };
+      payload: OfflineIncidentPayload;
       queuedAt: number;
     };
+
+export interface FlushOutboxHandlers {
+  syncAttendanceBatch: (
+    eventId: string,
+    records: CachedAttendance[],
+  ) => Promise<void>;
+  submitIncident: (
+    teamId: string,
+    payload: OfflineIncidentPayload,
+  ) => Promise<void>;
+}
+
+export interface FlushOutboxResult {
+  syncedCount: number;
+  failedCount: number;
+  remainingCount: number;
+}
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -100,104 +120,272 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveTrailheadPack(pack: Omit<CachedTrailheadPack, 'eventId' | 'cachedAt'>): Promise<void> {
+async function withDb<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
   const db = await openDb();
+  try {
+    return await fn(db);
+  } finally {
+    if (typeof db.close === 'function') {
+      db.close();
+    }
+  }
+}
+
+export async function saveTrailheadPack(
+  pack: Omit<CachedTrailheadPack, 'eventId' | 'cachedAt'>,
+  options?: { cachedAt?: number },
+): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
   const record: CachedTrailheadPack = {
     ...pack,
     eventId: pack.event.eventId,
-    cachedAt: Date.now(),
+    cachedAt: options?.cachedAt ?? Date.now(),
   };
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(PACK_STORE, 'readwrite');
-    tx.objectStore(PACK_STORE).put(record);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  await withDb(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(PACK_STORE, 'readwrite');
+        tx.objectStore(PACK_STORE).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      }),
+  );
 }
 
-export async function loadTrailheadPack(eventId: string): Promise<CachedTrailheadPack | null> {
-  const db = await openDb();
-  const record = await new Promise<CachedTrailheadPack | undefined>((resolve, reject) => {
-    const tx = db.transaction(PACK_STORE, 'readonly');
-    const req = tx.objectStore(PACK_STORE).get(eventId);
-    req.onsuccess = () => resolve(req.result as CachedTrailheadPack | undefined);
-    req.onerror = () => reject(req.error);
-  });
+export async function loadTrailheadPack(
+  eventId: string,
+  now = Date.now(),
+): Promise<CachedTrailheadPack | null> {
+  if (typeof indexedDB === 'undefined') return null;
+  const record = await withDb(
+    (db) =>
+      new Promise<CachedTrailheadPack | undefined>((resolve, reject) => {
+        const tx = db.transaction(PACK_STORE, 'readonly');
+        const req = tx.objectStore(PACK_STORE).get(eventId);
+        req.onsuccess = () => resolve(req.result as CachedTrailheadPack | undefined);
+        req.onerror = () => reject(req.error);
+      }),
+  );
 
   if (!record) return null;
-  if (Date.now() - record.cachedAt > PACK_TTL_MS) {
+  if (now - record.cachedAt > PACK_TTL_MS) {
     await deleteTrailheadPack(eventId);
     return null;
   }
   return record;
 }
 
-export async function listCachedTrailheadPacks(): Promise<CachedTrailheadPack[]> {
-  const db = await openDb();
-  const all = await new Promise<CachedTrailheadPack[]>((resolve, reject) => {
-    const tx = db.transaction(PACK_STORE, 'readonly');
-    const req = tx.objectStore(PACK_STORE).getAll();
-    req.onsuccess = () => resolve((req.result as CachedTrailheadPack[]) ?? []);
-    req.onerror = () => reject(req.error);
-  });
+export async function listCachedTrailheadPacks(
+  now = Date.now(),
+): Promise<CachedTrailheadPack[]> {
+  if (typeof indexedDB === 'undefined') return [];
+  const all = await withDb(
+    (db) =>
+      new Promise<CachedTrailheadPack[]>((resolve, reject) => {
+        const tx = db.transaction(PACK_STORE, 'readonly');
+        const req = tx.objectStore(PACK_STORE).getAll();
+        req.onsuccess = () => resolve((req.result as CachedTrailheadPack[]) ?? []);
+        req.onerror = () => reject(req.error);
+      }),
+  );
 
-  const now = Date.now();
-  return all.filter((p) => now - p.cachedAt <= PACK_TTL_MS);
+  const fresh: CachedTrailheadPack[] = [];
+  const expiredIds: string[] = [];
+  for (const pack of all) {
+    if (now - pack.cachedAt > PACK_TTL_MS) {
+      expiredIds.push(pack.eventId);
+    } else {
+      fresh.push(pack);
+    }
+  }
+
+  if (expiredIds.length > 0) {
+    await withDb(
+      (db) =>
+        new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(PACK_STORE, 'readwrite');
+          const store = tx.objectStore(PACK_STORE);
+          for (const id of expiredIds) store.delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        }),
+    );
+  }
+
+  return fresh;
+}
+
+export async function purgeExpiredTrailheadPacks(
+  now = Date.now(),
+): Promise<number> {
+  if (typeof indexedDB === 'undefined') return 0;
+  const all = await withDb(
+    (db) =>
+      new Promise<CachedTrailheadPack[]>((resolve, reject) => {
+        const tx = db.transaction(PACK_STORE, 'readonly');
+        const req = tx.objectStore(PACK_STORE).getAll();
+        req.onsuccess = () => resolve((req.result as CachedTrailheadPack[]) ?? []);
+        req.onerror = () => reject(req.error);
+      }),
+  );
+
+  const expiredIds = all
+    .filter((pack) => now - pack.cachedAt > PACK_TTL_MS)
+    .map((pack) => pack.eventId);
+
+  if (expiredIds.length === 0) return 0;
+
+  await withDb(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(PACK_STORE, 'readwrite');
+        const store = tx.objectStore(PACK_STORE);
+        for (const id of expiredIds) store.delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      }),
+  );
+
+  return expiredIds.length;
 }
 
 export async function deleteTrailheadPack(eventId: string): Promise<void> {
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(PACK_STORE, 'readwrite');
-    tx.objectStore(PACK_STORE).delete(eventId);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  if (typeof indexedDB === 'undefined') return;
+  await withDb(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(PACK_STORE, 'readwrite');
+        tx.objectStore(PACK_STORE).delete(eventId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      }),
+  );
 }
 
 export async function enqueueMutation(mutation: OfflineMutation): Promise<void> {
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(OUTBOX_STORE, 'readwrite');
-    tx.objectStore(OUTBOX_STORE).put(mutation);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  if (typeof indexedDB === 'undefined') return;
+  await withDb(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(OUTBOX_STORE, 'readwrite');
+        tx.objectStore(OUTBOX_STORE).put(mutation);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      }),
+  );
 }
 
 export async function listPendingMutations(): Promise<OfflineMutation[]> {
-  const db = await openDb();
-  return new Promise<OfflineMutation[]>((resolve, reject) => {
-    const tx = db.transaction(OUTBOX_STORE, 'readonly');
-    const req = tx.objectStore(OUTBOX_STORE).getAll();
-    req.onsuccess = () => resolve((req.result as OfflineMutation[]) ?? []);
-    req.onerror = () => reject(req.error);
-  });
+  if (typeof indexedDB === 'undefined') return [];
+  const all = await withDb(
+    (db) =>
+      new Promise<OfflineMutation[]>((resolve, reject) => {
+        const tx = db.transaction(OUTBOX_STORE, 'readonly');
+        const req = tx.objectStore(OUTBOX_STORE).getAll();
+        req.onsuccess = () => resolve((req.result as OfflineMutation[]) ?? []);
+        req.onerror = () => reject(req.error);
+      }),
+  );
+  return all.sort((a, b) => a.queuedAt - b.queuedAt);
 }
 
 export async function removeMutations(mutationIds: string[]): Promise<void> {
-  if (mutationIds.length === 0) return;
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(OUTBOX_STORE, 'readwrite');
-    const store = tx.objectStore(OUTBOX_STORE);
-    for (const id of mutationIds) store.delete(id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  if (mutationIds.length === 0 || typeof indexedDB === 'undefined') return;
+  await withDb(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(OUTBOX_STORE, 'readwrite');
+        const store = tx.objectStore(OUTBOX_STORE);
+        for (const id of mutationIds) store.delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      }),
+  );
+}
+
+export async function flushPendingMutations(
+  handlers: FlushOutboxHandlers,
+): Promise<FlushOutboxResult> {
+  const pending = await listPendingMutations().catch(() => []);
+  if (pending.length === 0) {
+    return { syncedCount: 0, failedCount: 0, remainingCount: 0 };
+  }
+
+  const syncedIds: string[] = [];
+  let failedCount = 0;
+
+  const attendanceByEvent = new Map<
+    string,
+    { mutationIds: string[]; records: CachedAttendance[] }
+  >();
+
+  for (const mut of pending) {
+    if (mut.kind === 'attendance') {
+      const bucket = attendanceByEvent.get(mut.eventId) ?? {
+        mutationIds: [],
+        records: [],
+      };
+      bucket.mutationIds.push(mut.mutationId);
+      bucket.records.push(mut.payload);
+      attendanceByEvent.set(mut.eventId, bucket);
+    } else {
+      try {
+        await handlers.submitIncident(mut.teamId, mut.payload);
+        syncedIds.push(mut.mutationId);
+      } catch {
+        failedCount += 1;
+      }
+    }
+  }
+
+  for (const [eventId, bucket] of attendanceByEvent.entries()) {
+    for (
+      let offset = 0;
+      offset < bucket.records.length;
+      offset += ATTENDANCE_BATCH_CHUNK_SIZE
+    ) {
+      const recordChunk = bucket.records.slice(
+        offset,
+        offset + ATTENDANCE_BATCH_CHUNK_SIZE,
+      );
+      const idChunk = bucket.mutationIds.slice(
+        offset,
+        offset + ATTENDANCE_BATCH_CHUNK_SIZE,
+      );
+      try {
+        await handlers.syncAttendanceBatch(eventId, recordChunk);
+        syncedIds.push(...idChunk);
+      } catch {
+        failedCount += idChunk.length;
+      }
+    }
+  }
+
+  if (syncedIds.length > 0) {
+    await removeMutations(syncedIds);
+  }
+
+  const remaining = await listPendingMutations().catch(() => []);
+  return {
+    syncedCount: syncedIds.length,
+    failedCount,
+    remainingCount: remaining.length,
+  };
 }
 
 export async function clearAllOfflineData(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([PACK_STORE, OUTBOX_STORE], 'readwrite');
-      tx.objectStore(PACK_STORE).clear();
-      tx.objectStore(OUTBOX_STORE).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+    await withDb(
+      (db) =>
+        new Promise<void>((resolve, reject) => {
+          const tx = db.transaction([PACK_STORE, OUTBOX_STORE], 'readwrite');
+          tx.objectStore(PACK_STORE).clear();
+          tx.objectStore(OUTBOX_STORE).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        }),
+    );
   } catch {
     // Ignore IndexedDB cleanup errors in unsupported/private environments
   }
