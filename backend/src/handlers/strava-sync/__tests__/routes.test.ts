@@ -32,6 +32,9 @@ vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
   EventBridgePublisher: vi.fn(),
 }));
+vi.mock('../../../adapters/team-brand-profile-dynamo-repository.js', () => ({
+  TeamBrandProfileDynamoRepository: vi.fn(),
+}));
 vi.mock('../../../application/strava-sync-service.js', () => ({
   StravaSyncService: vi.fn(() => mockService),
 }));

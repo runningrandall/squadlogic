@@ -4,6 +4,7 @@ import { AthleteGoalDynamoRepository } from '../../adapters/athlete-goal-dynamo-
 import { RiderActivityDynamoRepository } from '../../adapters/rider-activity-dynamo-repository.js';
 import { SecretsManagerOrgSecretsAdapter } from '../../adapters/secrets-manager-org-secrets-adapter.js';
 import { SkillAssessmentDynamoRepository } from '../../adapters/skill-assessment-dynamo-repository.js';
+import { TeamBrandProfileDynamoRepository } from '../../adapters/team-brand-profile-dynamo-repository.js';
 import { TimeTrialDynamoRepository } from '../../adapters/time-trial-dynamo-repository.js';
 import { AthleteGoalService } from '../../application/athlete-goal-service.js';
 import {
@@ -23,6 +24,7 @@ function createAthleteGoalService(): AthleteGoalService {
     new TimeTrialDynamoRepository(),
     new SkillAssessmentDynamoRepository(),
     new SecretsManagerOrgSecretsAdapter(),
+    new TeamBrandProfileDynamoRepository(),
   );
 }
 

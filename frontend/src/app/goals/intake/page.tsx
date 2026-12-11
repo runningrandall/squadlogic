@@ -2,6 +2,12 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import {
+  getContrastTextColor,
+  sanitizeHexColor,
+  sanitizeHttpUrl,
+  type PublicTeamBrandSummary,
+} from '@/lib/brand-theme';
 
 type GoalFocus =
   | 'fun_and_friends'
@@ -28,6 +34,7 @@ interface IntakeInfo {
     skillGoal: string | null;
     status: string;
   } | null;
+  teamBranding?: PublicTeamBrandSummary | null;
 }
 
 const FOCUS_OPTIONS: { value: GoalFocus; label: string; desc: string }[] = [
@@ -177,22 +184,48 @@ function GoalIntakeContent() {
 
   const selectedFocusLabel =
     FOCUS_OPTIONS.find((opt) => opt.value === primaryFocus)?.label ?? primaryFocus;
+  const teamBrand = info?.teamBranding ?? null;
+  const brandPrimary = teamBrand
+    ? sanitizeHexColor(teamBrand.primaryColor, '#2563eb')
+    : null;
+  const brandLogoUrl = sanitizeHttpUrl(teamBrand?.logoUrl);
 
   return (
     <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-xl rounded-2xl bg-white shadow-sm border border-gray-200 p-5 sm:p-8 space-y-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
-            SquadLogic · Season Goal Check-In
-          </p>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
-            {info ? `Hey ${info.athleteFirstName}! Set Your ${info.seasonYear} Goals` : 'Season Goals'}
-          </h1>
-          <p className="text-sm text-gray-600 mt-1">
-            Tell your coaches what you want out of this season so we can help you train smart and
-            have a blast.
-          </p>
-        </div>
+      <div
+        className="w-full max-w-xl rounded-2xl bg-white shadow-sm border border-gray-200 overflow-hidden"
+        style={brandPrimary ? { accentColor: brandPrimary } : undefined}
+      >
+        {brandPrimary && (
+          <div className="h-2 w-full" style={{ backgroundColor: brandPrimary }} />
+        )}
+        <div className="p-5 sm:p-8 space-y-6">
+          <div className="flex items-start gap-3.5">
+            {brandLogoUrl && (
+              <img
+                src={brandLogoUrl}
+                alt={`${teamBrand?.teamDisplayName ?? 'Team'} logo`}
+                className="h-12 w-12 rounded-xl object-contain border border-gray-200 bg-gray-50 p-1 shrink-0"
+              />
+            )}
+            <div className="min-w-0">
+              <p
+                className="text-xs font-semibold uppercase tracking-wide text-blue-600"
+                style={brandPrimary ? { color: brandPrimary } : undefined}
+              >
+                {teamBrand
+                  ? `${teamBrand.teamDisplayName} · Season Goal Check-In`
+                  : 'SquadLogic · Season Goal Check-In'}
+              </p>
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
+                {info ? `Hey ${info.athleteFirstName}! Set Your ${info.seasonYear} Goals` : 'Season Goals'}
+              </h1>
+              <p className="text-sm text-gray-600 mt-1">
+                Tell your coaches what you want out of this season so we can help you train smart and
+                have a blast.
+              </p>
+            </div>
+          </div>
 
         {loading ? (
           <p role="status" className="text-sm text-gray-600">
@@ -448,12 +481,21 @@ function GoalIntakeContent() {
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[48px] w-full rounded-lg bg-blue-600 px-4 py-3 text-base sm:text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              className="min-h-[48px] w-full rounded-lg bg-blue-600 px-4 py-3 text-base sm:text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+              style={
+                brandPrimary
+                  ? {
+                      backgroundColor: brandPrimary,
+                      color: getContrastTextColor(brandPrimary),
+                    }
+                  : undefined
+              }
             >
               {submitting ? 'Sending...' : 'Share Goals With My Coaches'}
             </button>
           </form>
         )}
+        </div>
       </div>
     </main>
   );

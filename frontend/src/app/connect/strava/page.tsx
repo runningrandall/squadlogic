@@ -2,6 +2,12 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import {
+  getContrastTextColor,
+  sanitizeHexColor,
+  sanitizeHttpUrl,
+  type PublicTeamBrandSummary,
+} from '@/lib/brand-theme';
 
 interface ConnectInfo {
   organizationId: string;
@@ -12,6 +18,7 @@ interface ConnectInfo {
   minimumAge: number;
   stravaClientId: string;
   alreadyConnected: boolean;
+  teamBranding?: PublicTeamBrandSummary | null;
 }
 
 interface StoredConsentContext {
@@ -240,17 +247,42 @@ function StravaConnectContent() {
     window.location.href = authUrl.toString();
   }
 
+  const teamBrand = info?.teamBranding ?? null;
+  const brandPrimary = teamBrand
+    ? sanitizeHexColor(teamBrand.primaryColor, '#ea580c')
+    : null;
+  const brandLogoUrl = sanitizeHttpUrl(teamBrand?.logoUrl);
+
   return (
     <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-sm border border-gray-200 p-5 sm:p-8 space-y-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">
-            SquadLogic · Optional Strava Sync
-          </p>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
-            Connect Rider Strava Account
-          </h1>
-        </div>
+      <div
+        className="w-full max-w-lg rounded-2xl bg-white shadow-sm border border-gray-200 overflow-hidden"
+        style={brandPrimary ? { accentColor: brandPrimary } : undefined}
+      >
+        {brandPrimary && (
+          <div className="h-2 w-full" style={{ backgroundColor: brandPrimary }} />
+        )}
+        <div className="p-5 sm:p-8 space-y-6">
+          <div className="flex items-center gap-3.5">
+            {brandLogoUrl && (
+              <img
+                src={brandLogoUrl}
+                alt={`${teamBrand?.teamDisplayName ?? 'Team'} logo`}
+                className="h-12 w-12 rounded-xl object-contain border border-gray-200 bg-gray-50 p-1 shrink-0"
+              />
+            )}
+            <div className="min-w-0">
+              <p
+                className="text-xs font-semibold uppercase tracking-wide text-orange-600"
+                style={brandPrimary ? { color: brandPrimary } : undefined}
+              >
+                {teamBrand ? `${teamBrand.teamDisplayName} · Optional Strava Sync` : 'SquadLogic · Optional Strava Sync'}
+              </p>
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
+                Connect Rider Strava Account
+              </h1>
+            </div>
+          </div>
 
         {loading || submitting ? (
           <p role="status" className="text-sm text-gray-600">
@@ -383,7 +415,15 @@ function StravaConnectContent() {
                 <button
                   type="submit"
                   disabled={redirecting}
-                  className="min-h-[48px] w-full rounded-lg bg-orange-600 px-4 py-3 text-base sm:text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60"
+                  className="min-h-[48px] w-full rounded-lg bg-orange-600 px-4 py-3 text-base sm:text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                  style={
+                    brandPrimary
+                      ? {
+                          backgroundColor: brandPrimary,
+                          color: getContrastTextColor(brandPrimary),
+                        }
+                      : undefined
+                  }
                 >
                   {redirecting ? 'Opening Strava...' : 'Continue to Strava Authorization'}
                 </button>
@@ -391,6 +431,7 @@ function StravaConnectContent() {
             )}
           </form>
         ) : null}
+        </div>
       </div>
     </main>
   );

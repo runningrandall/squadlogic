@@ -116,12 +116,12 @@ function OnboardingContent() {
     };
   }, [isAuthenticated, isLoading, refreshSession, router, searchParams, user]);
 
-  async function completeAndRedirect() {
+  async function completeAndRedirect(destination = '/dashboard') {
     if (typeof window !== 'undefined') {
       window.sessionStorage.removeItem(PENDING_INVITE_STORAGE_KEY);
     }
     await refreshSession();
-    router.replace('/dashboard');
+    router.replace(destination);
   }
 
   async function handleAcceptEmailInvite(invitationId: string) {
@@ -161,7 +161,7 @@ function OnboardingContent() {
         season: season.trim(),
         timezone,
       });
-      await completeAndRedirect();
+      await completeAndRedirect('/dashboard?welcome=1');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create organization');
       setIsSubmitting(false);

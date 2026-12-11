@@ -29,6 +29,9 @@ vi.mock('../../../adapters/skill-assessment-dynamo-repository.js', () => ({
 vi.mock('../../../adapters/secrets-manager-org-secrets-adapter.js', () => ({
   SecretsManagerOrgSecretsAdapter: vi.fn(),
 }));
+vi.mock('../../../adapters/team-brand-profile-dynamo-repository.js', () => ({
+  TeamBrandProfileDynamoRepository: vi.fn(),
+}));
 vi.mock('../../../application/athlete-goal-service.js', () => ({
   AthleteGoalService: vi.fn(() => mockService),
 }));

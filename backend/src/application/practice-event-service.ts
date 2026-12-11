@@ -9,11 +9,15 @@ import { NotFoundError } from '../lib/errors.js';
 import { buildIcsCalendar } from '../lib/ics.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
 import type { PracticeEventRepository } from '../ports/practice-event-repository.js';
+import type { TeamBrandProfileRepository } from '../ports/team-brand-profile-repository.js';
+import type { TeamRepository } from '../ports/team-repository.js';
 
 export class PracticeEventService {
   constructor(
     private readonly repository: PracticeEventRepository,
     private readonly eventPublisher: EventPublisher,
+    private readonly brandProfileRepo?: Pick<TeamBrandProfileRepository, 'getByTeam'>,
+    private readonly teamRepo?: Pick<TeamRepository, 'getById'>,
   ) {}
 
   async createEvent(
@@ -113,7 +117,7 @@ export class PracticeEventService {
   async buildTeamIcsFeed(
     organizationId: string,
     teamId: string,
-    calendarName = 'SquadLogic Team Schedule',
+    calendarName?: string,
   ): Promise<string> {
     const events: PracticeEvent[] = [];
     let cursor: string | undefined;
@@ -126,8 +130,18 @@ export class PracticeEventService {
       cursor = page.cursor;
     } while (cursor);
 
+    const brandProfile = this.brandProfileRepo
+      ? await this.brandProfileRepo.getByTeam(organizationId, teamId)
+      : null;
+
+    let resolvedName = brandProfile?.teamDisplayName || calendarName;
+    if (!resolvedName && this.teamRepo) {
+      const team = await this.teamRepo.getById(organizationId, teamId);
+      resolvedName = team?.name;
+    }
+
     return buildIcsCalendar(
-      calendarName,
+      resolvedName || 'SquadLogic Team Schedule',
       events.map((ev) => {
         const descParts: string[] = [];
         if (ev.weatherNote) descParts.push(`Weather: ${ev.weatherNote}`);
@@ -145,6 +159,7 @@ export class PracticeEventService {
           cancelled: ev.weatherStatus === 'cancelled',
         };
       }),
+      { calendarDescription: brandProfile?.tagline ?? null },
     );
   }
 }

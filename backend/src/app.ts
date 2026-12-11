@@ -14,6 +14,7 @@ import challengeRoutes from './handlers/challenges/routes.js';
 import raceEventRoutes from './handlers/race-events/routes.js';
 import waveConfigRoutes from './handlers/wave-config/routes.js';
 import brandingRoutes from './handlers/branding/routes.js';
+import teamBrandRoutes from './handlers/branding/team-brand-routes.js';
 import exportRoutes from './handlers/exports/routes.js';
 import obligationRoutes from './handlers/obligations/routes.js';
 import rosterSyncRoutes from './handlers/roster-sync/routes.js';
@@ -24,11 +25,13 @@ import practiceEventRoutes from './handlers/practice-events/routes.js';
 import attendanceRoutes from './handlers/attendance/routes.js';
 import incidentRoutes from './handlers/incidents/routes.js';
 import teamsSyncRoutes from './handlers/teams-sync/routes.js';
+import integrationsRoutes from './handlers/integrations/routes.js';
 import stravaSyncRoutes from './handlers/strava-sync/routes.js';
 import raceEligibilityRoutes from './handlers/race-eligibility/routes.js';
 import athleteTrainingRoutes from './handlers/athlete-training/routes.js';
 import athleteGoalRoutes from './handlers/athlete-goals/routes.js';
 import onboardingRoutes from './handlers/onboarding/routes.js';
+import setupChecklistRoutes from './handlers/setup-checklist/routes.js';
 
 export async function buildApp() {
   const app = fastify({ logger: false });
@@ -49,6 +52,7 @@ export async function buildApp() {
   await app.register(raceEventRoutes);
   await app.register(waveConfigRoutes);
   await app.register(brandingRoutes);
+  await app.register(teamBrandRoutes);
   await app.register(exportRoutes);
   await app.register(obligationRoutes);
   await app.register(rosterSyncRoutes);
@@ -59,11 +63,13 @@ export async function buildApp() {
   await app.register(attendanceRoutes);
   await app.register(incidentRoutes);
   await app.register(teamsSyncRoutes);
+  await app.register(integrationsRoutes);
   await app.register(stravaSyncRoutes);
   await app.register(raceEligibilityRoutes);
   await app.register(athleteTrainingRoutes);
   await app.register(athleteGoalRoutes);
   await app.register(onboardingRoutes);
+  await app.register(setupChecklistRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 

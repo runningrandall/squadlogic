@@ -108,4 +108,44 @@ describe('PracticeEventService', () => {
     expect(ics).toContain('STATUS:CANCELLED');
     expect(ics).toContain('Trailhead Map: https://maps.google.com');
   });
+
+  it('uses TeamBrandProfile display name and tagline in .ics feed with team name fallback', async () => {
+    const brandProfileRepo = { getByTeam: vi.fn() };
+    const teamRepo = { getById: vi.fn() };
+    const brandedService = new PracticeEventService(repo, publisher, brandProfileRepo, teamRepo);
+
+    repo.listByTeam.mockResolvedValue({ items: [baseEvent], cursor: undefined });
+
+    brandProfileRepo.getByTeam.mockResolvedValueOnce({
+      organizationId: 'org-1',
+      teamId: 'team-1',
+      teamDisplayName: 'Lehi Composite MTB',
+      tagline: 'Trail Strong, Race Ready',
+      logoUrl: null,
+      primaryColor: '#2563eb',
+      accentColor: '#0f172a',
+      tertiaryColor: '#f8fafc',
+      publicSlug: 'lehi-mtb',
+      publicHubEnabled: true,
+      websiteUrl: null,
+      contactEmail: null,
+      raceScheduleNote: null,
+      createdAt: '',
+      updatedAt: '',
+    });
+    const brandedIcs = await brandedService.buildTeamIcsFeed('org-1', 'team-1');
+    expect(brandedIcs).toContain('X-WR-CALNAME:Lehi Composite MTB');
+    expect(brandedIcs).toContain('X-WR-CALDESC:Trail Strong\\, Race Ready');
+
+    brandProfileRepo.getByTeam.mockResolvedValueOnce(null);
+    teamRepo.getById.mockResolvedValueOnce({ name: 'Lehi Varsity' });
+    const teamFallbackIcs = await brandedService.buildTeamIcsFeed('org-1', 'team-1');
+    expect(teamFallbackIcs).toContain('X-WR-CALNAME:Lehi Varsity');
+    expect(teamFallbackIcs).not.toContain('X-WR-CALDESC:');
+
+    brandProfileRepo.getByTeam.mockResolvedValueOnce(null);
+    teamRepo.getById.mockResolvedValueOnce(null);
+    const defaultFallbackIcs = await brandedService.buildTeamIcsFeed('org-1', 'team-1');
+    expect(defaultFallbackIcs).toContain('X-WR-CALNAME:SquadLogic Team Schedule');
+  });
 });

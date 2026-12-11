@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { PracticeEventDynamoRepository } from '../../adapters/practice-event-dynamo-repository.js';
+import { TeamBrandProfileDynamoRepository } from '../../adapters/team-brand-profile-dynamo-repository.js';
+import { TeamDynamoRepository } from '../../adapters/team-dynamo-repository.js';
 import { PracticeEventService } from '../../application/practice-event-service.js';
 import {
   CreatePracticeEventSchema,
@@ -14,6 +16,8 @@ function createPracticeEventService(): PracticeEventService {
   return new PracticeEventService(
     new PracticeEventDynamoRepository(),
     new EventBridgePublisher(),
+    new TeamBrandProfileDynamoRepository(),
+    new TeamDynamoRepository(),
   );
 }
 

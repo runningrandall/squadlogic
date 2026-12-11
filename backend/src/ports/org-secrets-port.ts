@@ -1,3 +1,4 @@
+import type { TeamIntegrationsConfig } from '../domain/integrations.js';
 import type { StravaOrgConfig } from '../domain/strava-sync.js';
 import type { TeamsSyncConfig } from '../domain/teams-sync.js';
 
@@ -7,4 +8,13 @@ export interface OrgSecretsPort {
   getStravaConfig(organizationId: string): Promise<StravaOrgConfig | null>;
   saveStravaConfig(organizationId: string, config: StravaOrgConfig): Promise<void>;
   getOrCreateGoalSigningSecret(organizationId: string): Promise<string>;
+  getTeamIntegrationsConfig(
+    organizationId: string,
+    teamId: string,
+  ): Promise<TeamIntegrationsConfig | null>;
+  saveTeamIntegrationsConfig(
+    organizationId: string,
+    teamId: string,
+    config: TeamIntegrationsConfig,
+  ): Promise<void>;
 }
