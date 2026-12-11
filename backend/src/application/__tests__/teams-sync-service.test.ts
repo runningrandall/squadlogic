@@ -433,6 +433,23 @@ describe('TeamsSyncService', () => {
       }),
     ).toEqual({ handled: true, action: 'webhook_post' });
 
+    // Enriched WeeklySummaryGenerated with teamName, watchlist, and upcoming practices
+    expect(
+      await service.handleDomainEvent('WeeklySummaryGenerated', {
+        organizationId: 'org-1',
+        teamId: 'team-1',
+        teamName: 'Varsity MTB',
+        connectedRiders: 5,
+        totalMiles7d: 42.5,
+        totalElevationFeet7d: 3100,
+        totalMiles30d: 180.2,
+        topRiders: 'Alex Rider (14.2 mi)',
+        flaggedWatchlistCount: 1,
+        flaggedWatchlistSummary: 'Alex Rider (overtraining risk)',
+        upcomingPracticesSummary: '2 event(s) — Next: Tuesday Ride (2026-12-15)',
+      }),
+    ).toEqual({ handled: true, action: 'webhook_post' });
+
     // RideGroupPlacementChanged missing ids / no channel / two-adult skip / success
     expect(
       await service.handleDomainEvent('RideGroupPlacementChanged', {

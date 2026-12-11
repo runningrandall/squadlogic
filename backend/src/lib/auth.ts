@@ -19,11 +19,17 @@ export type UserRole = typeof ROLE_PRIORITY[number];
 declare module 'fastify' {
   interface FastifyRequest {
     userId: string;
+    userEmail: string;
+    cognitoUsername: string;
     organizationId: string;
     userRole: string;
     userGroups: string[];
     teamId?: string;
   }
+}
+
+interface RequestWithUserGroups extends FastifyRequest {
+  _userGroups?: string[];
 }
 
 function getHighestRole(groups: string[]): string {
@@ -50,12 +56,14 @@ async function authPlugin(fastify: FastifyInstance): Promise<void> {
   /* v8 ignore stop */
 
   fastify.decorateRequest('userId', '');
+  fastify.decorateRequest('userEmail', '');
+  fastify.decorateRequest('cognitoUsername', '');
   fastify.decorateRequest('organizationId', '');
   fastify.decorateRequest('userRole', '');
   fastify.decorateRequest('userGroups', {
     /* v8 ignore next */
-    getter() { return (this as any)._userGroups ?? []; },
-    setter(val: string[]) { (this as any)._userGroups = val; },
+    getter() { return (this as RequestWithUserGroups)._userGroups ?? []; },
+    setter(val: string[]) { (this as RequestWithUserGroups)._userGroups = val; },
   });
   fastify.decorateRequest('teamId', undefined);
 
@@ -72,6 +80,11 @@ async function authPlugin(fastify: FastifyInstance): Promise<void> {
       try {
         const payload = await verifier.verify(token);
         request.userId = payload.sub;
+        request.cognitoUsername = (payload['username'] as string) || payload.sub;
+        request.userEmail =
+          (payload['email'] as string) ||
+          (request.headers['x-user-email'] as string) ||
+          '';
         request.userGroups = (payload['cognito:groups'] as string[]) ?? [];
         request.userRole = getHighestRole(request.userGroups);
         // Try JWT claim first, fall back to header (for cases where token hasn't refreshed yet)
@@ -93,9 +106,13 @@ async function authPlugin(fastify: FastifyInstance): Promise<void> {
       const orgId = (request.headers['x-organization-id'] as string) ?? '';
       const role = (request.headers['x-user-role'] as string) ?? 'OrgAdmin';
       const userId = (request.headers['x-user-id'] as string) ?? 'dev-user';
+      const userEmail = (request.headers['x-user-email'] as string) ?? 'dev@squadlogic.io';
+      const cognitoUsername = (request.headers['x-cognito-username'] as string) ?? userId;
       const teamId = request.headers['x-team-id'] as string | undefined;
 
       request.userId = userId;
+      request.userEmail = userEmail;
+      request.cognitoUsername = cognitoUsername;
       request.organizationId = orgId;
       request.userRole = role;
       request.userGroups = [role];

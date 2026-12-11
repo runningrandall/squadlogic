@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { RoleGuard } from '@/components/role-guard';
+import { TeamInvitationsPanel } from '@/components/team-invitations-panel';
 
 interface Coach {
   coachId: string;
@@ -181,6 +182,10 @@ export default function CoachesPage() {
           </tbody>
         </table>
       </div>
+
+      <RoleGuard allowedRoles={['SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin']}>
+        <TeamInvitationsPanel />
+      </RoleGuard>
     </div>
   );
 }

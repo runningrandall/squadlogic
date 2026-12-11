@@ -417,16 +417,35 @@ export class TeamsSyncService {
 
     if (detailType === 'WeeklySummaryGenerated') {
       if (!config.webhooks.coaches) return { handled: false };
+      const teamName =
+        typeof detail.teamName === 'string' && detail.teamName.trim().length > 0
+          ? detail.teamName.trim()
+          : null;
+      const facts: { title: string; value: string }[] = [
+        { title: 'Connected Riders', value: String(detail.connectedRiders ?? 0) },
+        { title: '7-Day Team Miles', value: `${String(detail.totalMiles7d ?? 0)} mi` },
+        { title: '7-Day Climbing', value: `${String(detail.totalElevationFeet7d ?? 0)} ft` },
+        { title: '30-Day Team Miles', value: `${String(detail.totalMiles30d ?? 0)} mi` },
+      ];
+      if (typeof detail.flaggedWatchlistSummary === 'string' && detail.flaggedWatchlistSummary) {
+        facts.push({
+          title: `Training Watchlist (${String(detail.flaggedWatchlistCount ?? 0)})`,
+          value: detail.flaggedWatchlistSummary,
+        });
+      }
+      if (typeof detail.upcomingPracticesSummary === 'string' && detail.upcomingPracticesSummary) {
+        facts.push({
+          title: 'Next 7 Days Readiness',
+          value: detail.upcomingPracticesSummary,
+        });
+      }
       await this.postAnnouncement(organizationId, teamId, {
         channel: 'coaches',
-        title: 'Weekly Coaches Briefing — Strava Volume',
+        title: teamName
+          ? `Weekly Coaches Briefing — ${teamName}`
+          : 'Weekly Coaches Briefing — Strava Volume',
         body: `Top 7-day riders: ${String(detail.topRiders ?? 'None logged')}`,
-        facts: [
-          { title: 'Connected Riders', value: String(detail.connectedRiders ?? 0) },
-          { title: '7-Day Team Miles', value: `${String(detail.totalMiles7d ?? 0)} mi` },
-          { title: '7-Day Climbing', value: `${String(detail.totalElevationFeet7d ?? 0)} ft` },
-          { title: '30-Day Team Miles', value: `${String(detail.totalMiles30d ?? 0)} mi` },
-        ],
+        facts,
       });
       return { handled: true, action: 'webhook_post' };
     }

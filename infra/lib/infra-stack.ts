@@ -16,6 +16,8 @@ import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as path from 'node:path';
 import type { Construct } from 'constructs';
+import { ObservabilityConstruct } from './observability-construct.js';
+import { ScheduledJobsConstruct } from './scheduled-jobs-construct.js';
 
 export interface InfraStackProps extends cdk.StackProps {
   stageName: string;
@@ -38,6 +40,7 @@ export class InfraStack extends cdk.Stack {
   public readonly googleApiSecret: secretsmanager.Secret;
   public readonly teamsSyncQueue: sqs.Queue;
   public readonly teamsSyncDlq: sqs.Queue;
+  public readonly observability: ObservabilityConstruct;
 
   constructor(scope: Construct, id: string, props: InfraStackProps) {
     super(scope, id, props);
@@ -144,11 +147,15 @@ export class InfraStack extends cdk.Stack {
     );
 
     // Secrets Manager placeholder for Google API credentials
+    // Keep dev secret name unchanged for backward compatibility; namespace other stages to prevent prod collision
     this.googleApiSecret = new secretsmanager.Secret(
       this,
       'GoogleApiCredentials',
       {
-        secretName: 'squadlogic/google-api/credentials',
+        secretName:
+          stageName === 'dev'
+            ? 'squadlogic/google-api/credentials'
+            : `squadlogic/${stageName}/google-api/credentials`,
         description:
           'Google API service account credentials for Sheets export',
         removalPolicy:
@@ -215,6 +222,18 @@ export class InfraStack extends cdk.Stack {
           'secretsmanager:CreateSecret',
         ],
         resources: [orgSecretsArnPattern],
+      }),
+    );
+
+    backendFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          'cognito-idp:AdminUpdateUserAttributes',
+          'cognito-idp:AdminAddUserToGroup',
+          'cognito-idp:AdminGetUser',
+          'cognito-idp:ListUsers',
+        ],
+        resources: [props.userPoolArn],
       }),
     );
 
@@ -286,6 +305,13 @@ export class InfraStack extends cdk.Stack {
       targets: [new targets.SqsQueue(this.teamsSyncQueue)],
     });
 
+    // ── Automated Scheduled Jobs (EventBridge Scheduler -> ScheduledJobsFn) ──
+    new ScheduledJobsConstruct(this, 'ScheduledJobs', {
+      stageName,
+      table: this.table,
+      eventBus: this.eventBus,
+    });
+
     // ── HTTP API Gateway ──
     const integration = new HttpLambdaIntegration('BackendIntegration', backendFn);
 
@@ -300,6 +326,7 @@ export class InfraStack extends cdk.Stack {
           'X-Organization-Id',
           'X-User-Role',
           'X-User-Id',
+          'X-User-Email',
           'X-Team-Id',
         ],
         maxAge: cdk.Duration.hours(1),
@@ -353,6 +380,16 @@ export class InfraStack extends cdk.Stack {
       });
     }
 
+    // ── Observability (SNS Alerts, CloudWatch Alarms, Ops Dashboard) ──
+    this.observability = new ObservabilityConstruct(this, 'Observability', {
+      stageName,
+      api: this.api,
+      backendFn,
+      teamsSyncFn,
+      teamsSyncQueue: this.teamsSyncQueue,
+      teamsSyncDlq: this.teamsSyncDlq,
+    });
+
     // ── Outputs ──
     new cdk.CfnOutput(this, 'TableName', {
       value: this.table.tableName,
@@ -387,6 +424,11 @@ export class InfraStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'TeamsSyncQueueUrl', {
       value: this.teamsSyncQueue.queueUrl,
       description: 'SQS Queue URL for Microsoft Teams sync worker',
+    });
+
+    new cdk.CfnOutput(this, 'AlertsTopicArn', {
+      value: this.observability.alertsTopic.topicArn,
+      description: 'SNS Topic ARN for CloudWatch operational alerts',
     });
   }
 }

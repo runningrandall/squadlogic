@@ -61,7 +61,7 @@ SquadLogic deploys as **3 AWS CDK stacks** in `infra/lib/`:
 | Stack | Key Resources |
 |---|---|
 | **`AuthStack`** | Cognito User Pool (`OrgAdmin`, `TeamManager`, `RideLeader`, etc.), Pre Token Generation trigger, Amazon Verified Permissions Policy Store (Cedar policies) |
-| **`InfraStack`** | DynamoDB Single Table (`TeamManager-Table-{stage}` with PITR on non-dev & `ttl`), EventBridge bus (`TeamManager-Events-{stage}`), `BackendFn` Fastify Lambda + HTTP API Gateway, `TeamsSyncQueue` + `TeamsSyncDLQ` + `TeamsSyncFn` worker Lambda, EventBridge `TeamsSyncRule`, S3 uploads/logo buckets, per-org Secrets Manager IAM policy (`squadlogic/org/*`) |
+| **`InfraStack`** | DynamoDB Single Table (`TeamManager-Table-{stage}` with PITR on non-dev & `ttl`), EventBridge bus (`TeamManager-Events-{stage}`), `BackendFn` Fastify Lambda + HTTP API Gateway, `TeamsSyncQueue` + `TeamsSyncDLQ` + `TeamsSyncFn` worker Lambda, EventBridge `TeamsSyncRule`, CloudWatch Alarms + Ops Dashboard (`TeamManager-Ops-{stage}`) + SNS Alerts Topic (`TeamManager-Alerts-{stage}`), S3 uploads/logo buckets, per-org Secrets Manager IAM policy (`squadlogic/org/*`) |
 | **`FrontendStack`** | S3 static site bucket + CloudFront distribution hosting the Next.js 16 PWA |
 
 ### Deploying via GitHub Actions (Preferred)
@@ -79,7 +79,10 @@ pnpm --filter infra run synth
 
 # Deploy all stacks for a stage (e.g., dev or prod)
 cd infra
-npx cdk deploy --all -c stage=prod
+npx cdk deploy --all -c stageName=prod
+
+# Optional: subscribe primary/backup TX alert emails during deploy
+npx cdk deploy --all -c stageName=prod -c alertEmail=tx@squadlogic.io,backup-tx@squadlogic.io
 ```
 
 ---
@@ -134,13 +137,83 @@ Every organization connects its own M365 tenant via **`/communications`** (store
 
 ## 7. Operational Troubleshooting & Season Close-Out
 
-### Monitoring & Dead-Letter Queue (`TeamsSyncDLQ`)
+### CloudWatch Alarms, Ops Dashboard & SNS Alert Subscriptions
+`InfraStack` provisions an operational observability stack (`ObservabilityConstruct`) per stage (`dev` and `prod` are isolated):
+
+- **Ops Dashboard:** CloudWatch → Dashboards → **`TeamManager-Ops-{stage}`**
+  - **HTTP API Gateway:** Request count, 4xx/5xx error counts, and p50/p95 latency.
+  - **`BackendFn` Lambda:** Invocations, errors, throttles, and p95 duration.
+  - **`TeamsSyncFn` & Queues:** Worker invocations/errors plus `TeamsSyncQueue` (visible & in-flight) and `TeamsSyncDLQ` visible message depth.
+- **CloudWatch Alarms** (all notify SNS topic **`TeamManager-Alerts-{stage}`**; missing data treated as `notBreaching`):
+
+  | Alarm Name | Metric | Threshold / Window | Meaning & First Action |
+  |---|---|---|---|
+  | `TeamManager-TeamsSyncDLQ-Messages-{stage}` | `AWS/SQS` `ApproximateNumberOfMessagesVisible` (`Maximum`) | `>= 1` in 5 min | At least one Teams sync event failed 3 retries. Inspect DLQ payload & `/aws/lambda/TeamManager-TeamsSync-{stage}`, fix root cause, then redrive. |
+  | `TeamManager-Api-5xx-{stage}` | `AWS/ApiGateway` `5xx` (`Sum`) | `>= 3` in 5 min | HTTP API server errors (threshold `3` balances fast detection with low noise). Check `/aws/lambda/TeamManager-API-{stage}` for stack traces or timeouts. |
+  | `TeamManager-BackendFn-Errors-{stage}` | `AWS/Lambda` `Errors` (`Sum`) | `>= 3` in 5 min | Unhandled Lambda exceptions or OOM/timeouts in `BackendFn`. Inspect CloudWatch Logs and recent deploys. |
+  | `TeamManager-TeamsSyncFn-Errors-{stage}` | `AWS/Lambda` `Errors` (`Sum`) | `>= 1` in 5 min | Async Teams sync worker failure. Check Entra secret validity, Teams webhook URLs, or Graph API rate limits. |
+
+#### Subscribing & Unsubscribing Backup TX Emails
+Always keep at least **two** people (Primary TX + Backup TX) subscribed to `TeamManager-Alerts-prod`:
+
+```bash
+# Option A: Subscribe via CDK context on deploy (supports single or comma-separated emails)
+cd infra
+npx cdk deploy TeamManager-Infra-prod -c stageName=prod -c alertEmail=tx@squadlogic.io,backup-tx@squadlogic.io
+
+# Option B: Subscribe directly via AWS CLI (without redeploying CDK)
+TOPIC_ARN=$(aws cloudformation describe-stacks \
+  --stack-name TeamManager-Infra-prod \
+  --query "Stacks[0].Outputs[?OutputKey=='AlertsTopicArn'].OutputValue" \
+  --output text)
+
+aws sns subscribe \
+  --topic-arn "$TOPIC_ARN" \
+  --protocol email \
+  --notification-endpoint backup-tx@squadlogic.io
+# Note: The recipient MUST click "Confirm subscription" in the AWS SNS confirmation email.
+
+# List active subscriptions and unsubscribe a departing volunteer
+aws sns list-subscriptions-by-topic --topic-arn "$TOPIC_ARN"
+aws sns unsubscribe --subscription-arn "<SUBSCRIPTION_ARN>"
+```
+
+### Monitoring, Scheduled Jobs & Dead-Letter Queue (`TeamsSyncDLQ`)
 - **API Errors:** CloudWatch Log Group `/aws/lambda/TeamManager-API-{stage}`.
 - **Async Teams Sync Errors:** CloudWatch Log Group `/aws/lambda/TeamManager-TeamsSync-{stage}` and `/communications` → **Recent Sync Activity**.
-- **Failed SQS Messages:** Messages that fail 3 retries move to `TeamManager-TeamsSync-DLQ-{stage}` (14-day retention). After fixing the root cause (e.g., rotated Entra client secret), use the SQS console **Start DLQ redrive** to replay failed events.
+- **Scheduled Jobs & EventBridge Rules:**
+  - Check **EventBridge → Rules** on bus `TeamManager-Events-{stage}` (e.g., `TeamManager-TeamsSync-{stage}`) and the default bus for any cron/scheduled EventBridge rules (such as weekly coaches brief / summary jobs).
+  - Verify `Invocations` and `FailedInvocations` metrics on each rule in CloudWatch, and confirm GitHub Actions scheduled workflows (if any) under the repository **Actions** tab.
+- **Failed SQS Messages:** Messages that fail 3 retries move to `TeamManager-TeamsSync-DLQ-{stage}` (14-day retention). After fixing the root cause (e.g., rotated Entra client secret), use the SQS console **Start DLQ redrive** (or `aws sqs start-message-move-task`) to replay failed events back to `TeamManager-TeamsSync-{stage}`.
+
+### Recovering a Stack Stuck in `ROLLBACK_COMPLETE`
+If an initial CloudFormation stack creation fails (for example, due to an IAM permission error, naming collision, or invalid context parameter), the stack enters **`ROLLBACK_COMPLETE`** and cannot be updated directly by `cdk deploy`:
+
+1. Inspect the root cause in CloudFormation before deleting:
+   ```bash
+   aws cloudformation describe-stack-events \
+     --stack-name TeamManager-Infra-dev \
+     --query "StackEvents[?ResourceStatus=='CREATE_FAILED'].[Timestamp,LogicalResourceId,ResourceStatusReason]" \
+     --output table
+   ```
+2. Fix the underlying configuration or code issue (verify locally with `npx cdk synth -c stageName=<stage>`).
+3. Delete the failed stack (only safe for stacks stuck in `ROLLBACK_COMPLETE` on initial creation; retained production resources with `RemovalPolicy.RETAIN` will not be deleted):
+   ```bash
+   aws cloudformation delete-stack --stack-name TeamManager-Infra-dev
+   aws cloudformation wait stack-delete-complete --stack-name TeamManager-Infra-dev
+   ```
+4. Re-deploy cleanly:
+   ```bash
+   cd infra
+   npx cdk deploy TeamManager-Infra-dev -c stageName=dev
+   ```
+   > **Warning:** Never delete a live `prod` stack that was previously `CREATE_COMPLETE` or `UPDATE_COMPLETE`. For failed updates to an existing `prod` stack (`UPDATE_ROLLBACK_COMPLETE`), fix the issue and re-run `cdk deploy` (or `aws cloudformation continue-update-rollback` if stuck in `UPDATE_ROLLBACK_FAILED`).
 
 ### Data Recovery (DynamoDB PITR)
 - Non-`dev` environments have **DynamoDB Point-in-Time Recovery (PITR)** enabled. In the event of accidental deletion, restore to a new table from any second within the last 35 days via the DynamoDB console.
+
+### Quarterly Bus-Factor Failover Drill
+- Run the **[60-Minute Backup TX Onboarding & Failover Drill](./tx-bus-factor-drill.md)** at least once per season (and immediately whenever a new backup TX joins) so a second volunteer can deploy, triage alarms, and redrive DLQ messages independently.
 
 ### November End-of-Season Close-Out Checklist
 1. Export final season roster & obligation CSVs from `/athletes`.
