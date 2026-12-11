@@ -1,3 +1,18 @@
+# [1.1.0](https://github.com/runningrandall/squadlogic/compare/v1.0.0...v1.1.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* **infra:** allow X-User-Email header in API Gateway CORS preflight ([#21](https://github.com/runningrandall/squadlogic/issues/21)) ([4fb979e](https://github.com/runningrandall/squadlogic/commit/4fb979e1a706f28b2a3e671f0a6acb5b4ad6fab4))
+
+
+### Features
+
+* **auth:** seamless Google OAuth login, account linking, and team onboarding ([#19](https://github.com/runningrandall/squadlogic/issues/19)) ([843ebbd](https://github.com/runningrandall/squadlogic/commit/843ebbdf4ff79bb3b98451f4d07cad22ac8a19ec))
+* **infra:** add CloudWatch alarms, ops dashboard, and TX bus-factor drill runbook ([#22](https://github.com/runningrandall/squadlogic/issues/22)) ([287bb04](https://github.com/runningrandall/squadlogic/commit/287bb044da705a1ebe0519cbf0d35810e0620114))
+* **pwa:** harden offline trailhead PWA, add icons, tests, and Lehi MTB pilot runbook ([#25](https://github.com/runningrandall/squadlogic/issues/25)) ([b97b8d0](https://github.com/runningrandall/squadlogic/commit/b97b8d051560c4e609a12e0257a5af9533cc8b52))
+* **scheduler:** add EventBridge Scheduler for daily Strava sync and Friday coaches brief ([#24](https://github.com/runningrandall/squadlogic/issues/24)) ([8aed785](https://github.com/runningrandall/squadlogic/commit/8aed78511b21ecd92c51b2dd3de3c5e87074ac7b))
+
 # 1.0.0 (2026-12-03)
 
 
