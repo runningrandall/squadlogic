@@ -1,3 +1,12 @@
+# [1.2.0](https://github.com/runningrandall/squadlogic/compare/v1.1.0...v1.2.0) (2026-12-11)
+
+
+### Features
+
+* **branding:** add white-label team branding, themed outputs, and public /t/[slug] hub ([#27](https://github.com/runningrandall/squadlogic/issues/27)) ([41cb861](https://github.com/runningrandall/squadlogic/commit/41cb861a4a11405e204427a1a47470003e879df3))
+* **integrations:** add unified Teams, Slack, and SES urgent email hub (Plan-011) ([#28](https://github.com/runningrandall/squadlogic/issues/28)) ([b5dde85](https://github.com/runningrandall/squadlogic/commit/b5dde850ebcf92ab44c1f2393bfc5a18046608cb))
+* **onboarding:** add guided 5-minute new team setup checklist (Plan-013) ([#26](https://github.com/runningrandall/squadlogic/issues/26)) ([06eb105](https://github.com/runningrandall/squadlogic/commit/06eb1054434220d35a472c248898e3c346e096fb))
+
 # [1.1.0](https://github.com/runningrandall/squadlogic/compare/v1.0.0...v1.1.0) (2026-12-11)
 
 
