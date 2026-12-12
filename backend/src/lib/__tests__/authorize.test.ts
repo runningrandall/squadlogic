@@ -1,29 +1,53 @@
 import Fastify from 'fastify';
+import { LocalCedarPolicyAdapter } from '../../adapters/local-cedar-policy-adapter.js';
+import { VerifiedPermissionsAdapter } from '../../adapters/verified-permissions-adapter.js';
+import type { AuthorizationPort } from '../../ports/authorization.js';
 import authPlugin from '../auth.js';
+import {
+  createAuthorizationAdapter,
+  requirePermission,
+  resetAuthorizationAdapterCache,
+} from '../authorize.js';
 import errorHandlerPlugin from '../errors.js';
 
-vi.mock('../../adapters/verified-permissions-adapter.js', () => {
-  const mockIsAuthorized = vi.fn().mockResolvedValue(true);
-  return {
-    VerifiedPermissionsAdapter: vi.fn(() => ({
-      isAuthorized: mockIsAuthorized,
-    })),
-    __mockIsAuthorized: mockIsAuthorized,
-  };
+describe('createAuthorizationAdapter', () => {
+  beforeEach(() => {
+    resetAuthorizationAdapterCache();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetAuthorizationAdapterCache();
+  });
+
+  it('returns LocalCedarPolicyAdapter when POLICY_STORE_ID is unset and caches it', () => {
+    vi.stubEnv('POLICY_STORE_ID', '');
+    const first = createAuthorizationAdapter();
+    const second = createAuthorizationAdapter();
+    expect(first).toBeInstanceOf(LocalCedarPolicyAdapter);
+    expect(second).toBe(first);
+  });
+
+  it('returns VerifiedPermissionsAdapter when POLICY_STORE_ID is configured', () => {
+    vi.stubEnv('POLICY_STORE_ID', 'ps-prod-123');
+    const adapter = createAuthorizationAdapter();
+    expect(adapter).toBeInstanceOf(VerifiedPermissionsAdapter);
+  });
 });
 
-const { requirePermission } = await import('../authorize.js');
-const { __mockIsAuthorized: mockIsAuthorized } = await import(
-  '../../adapters/verified-permissions-adapter.js'
-) as any;
-
 describe('requirePermission', () => {
+  const mockIsAuthorized = vi.fn();
+  const mockAdapter: AuthorizationPort = {
+    isAuthorized: mockIsAuthorized,
+  };
+
   async function buildApp(
     action: string,
     resourceType: string,
     opts?: {
       getResourceOrgId?: (req: any) => string;
       getResourceTeamId?: (req: any) => string | undefined;
+      adapter?: AuthorizationPort;
     },
   ) {
     const app = Fastify();
@@ -36,6 +60,7 @@ describe('requirePermission', () => {
       (req: any) => req.params?.id ?? 'resource-1',
       opts?.getResourceOrgId,
       opts?.getResourceTeamId,
+      opts?.adapter,
     );
 
     app.get('/resource/:id', { preHandler: handler }, async () => ({ ok: true }));
@@ -44,11 +69,12 @@ describe('requirePermission', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    resetAuthorizationAdapterCache();
   });
 
-  it('allows request when adapter returns true', async () => {
+  it('allows request when injected adapter returns true', async () => {
     mockIsAuthorized.mockResolvedValue(true);
-    const app = await buildApp('View', 'Resource');
+    const app = await buildApp('View', 'Resource', { adapter: mockAdapter });
     const res = await app.inject({
       method: 'GET',
       url: '/resource/res-123',
@@ -68,9 +94,9 @@ describe('requirePermission', () => {
     );
   });
 
-  it('rejects with 403 when adapter returns false', async () => {
+  it('rejects with 403 when injected adapter returns false', async () => {
     mockIsAuthorized.mockResolvedValue(false);
-    const app = await buildApp('Delete', 'Resource');
+    const app = await buildApp('Delete', 'Resource', { adapter: mockAdapter });
     const res = await app.inject({
       method: 'GET',
       url: '/resource/res-123',
@@ -83,9 +109,9 @@ describe('requirePermission', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('includes user entity with role parents in entities', async () => {
+  it('includes user entity with role parents and email in entities', async () => {
     mockIsAuthorized.mockResolvedValue(true);
-    const app = await buildApp('View', 'Resource');
+    const app = await buildApp('View', 'Resource', { adapter: mockAdapter });
     await app.inject({
       method: 'GET',
       url: '/resource/res-123',
@@ -93,6 +119,7 @@ describe('requirePermission', () => {
         'x-user-id': 'user-1',
         'x-user-role': 'OrgAdmin',
         'x-organization-id': 'org-1',
+        'x-user-email': 'coach@squadlogic.io',
       },
     });
 
@@ -100,32 +127,15 @@ describe('requirePermission', () => {
     const userEntity = call.entities.find((e: any) => e.entityType === 'SquadLogic::User');
     expect(userEntity).toBeDefined();
     expect(userEntity.entityId).toBe('user-1');
+    expect(userEntity.attributes.email).toEqual({ string: 'coach@squadlogic.io' });
     expect(userEntity.parents).toEqual([{ entityType: 'SquadLogic::Role', entityId: 'OrgAdmin' }]);
-  });
-
-  it('includes resource entity with organizationId attribute', async () => {
-    mockIsAuthorized.mockResolvedValue(true);
-    const app = await buildApp('View', 'Organization');
-    await app.inject({
-      method: 'GET',
-      url: '/resource/org-1',
-      headers: {
-        'x-user-id': 'user-1',
-        'x-user-role': 'OrgAdmin',
-        'x-organization-id': 'org-1',
-      },
-    });
-
-    const call = mockIsAuthorized.mock.calls[0][0];
-    const resourceEntity = call.entities.find((e: any) => e.entityType === 'SquadLogic::Organization');
-    expect(resourceEntity).toBeDefined();
-    expect(resourceEntity.attributes.organizationId).toEqual({ string: 'org-1' });
   });
 
   it('includes teamId in user and resource entities when provided', async () => {
     mockIsAuthorized.mockResolvedValue(true);
     const app = await buildApp('View', 'Team', {
       getResourceTeamId: () => 'team-1',
+      adapter: mockAdapter,
     });
     await app.inject({
       method: 'GET',
@@ -146,23 +156,75 @@ describe('requirePermission', () => {
     expect(resourceEntity.attributes.teamId).toEqual({ string: 'team-1' });
   });
 
-  it('uses custom getResourceOrgId when provided', async () => {
-    mockIsAuthorized.mockResolvedValue(true);
+  it('uses custom getResourceOrgId and denies cross-org access with default LocalCedarPolicyAdapter', async () => {
     const app = await buildApp('View', 'Resource', {
-      getResourceOrgId: () => 'custom-org',
+      getResourceOrgId: () => 'org-victim',
     });
-    await app.inject({
+
+    const denied = await app.inject({
       method: 'GET',
       url: '/resource/res-1',
       headers: {
         'x-user-id': 'user-1',
         'x-user-role': 'OrgAdmin',
-        'x-organization-id': 'org-1',
+        'x-organization-id': 'org-attacker',
       },
     });
+    expect(denied.statusCode).toBe(403);
 
-    const call = mockIsAuthorized.mock.calls[0][0];
-    const resourceEntity = call.entities.find((e: any) => e.entityType === 'SquadLogic::Resource');
-    expect(resourceEntity.attributes.organizationId).toEqual({ string: 'custom-org' });
+    const allowedSuperAdmin = await app.inject({
+      method: 'GET',
+      url: '/resource/res-1',
+      headers: {
+        'x-user-id': 'sa-1',
+        'x-user-role': 'SuperAdmin',
+        'x-organization-id': 'org-root',
+      },
+    });
+    expect(allowedSuperAdmin.statusCode).toBe(200);
+  });
+
+  it('enforces RideLeader field-ops allow on Create and deny on Delete via default LocalCedarPolicyAdapter', async () => {
+    const createApp = await buildApp('Create', 'Resource', {
+      getResourceTeamId: () => 'team-1',
+    });
+    const createRes = await createApp.inject({
+      method: 'GET',
+      url: '/resource/inc-1',
+      headers: {
+        'x-user-id': 'rl-1',
+        'x-user-role': 'RideLeader',
+        'x-organization-id': 'org-1',
+        'x-team-id': 'team-1',
+      },
+    });
+    expect(createRes.statusCode).toBe(200);
+
+    const crossTeamRes = await createApp.inject({
+      method: 'GET',
+      url: '/resource/inc-1',
+      headers: {
+        'x-user-id': 'rl-1',
+        'x-user-role': 'RideLeader',
+        'x-organization-id': 'org-1',
+        'x-team-id': 'team-2',
+      },
+    });
+    expect(crossTeamRes.statusCode).toBe(403);
+
+    const deleteApp = await buildApp('Delete', 'Resource', {
+      getResourceTeamId: () => 'team-1',
+    });
+    const deleteRes = await deleteApp.inject({
+      method: 'GET',
+      url: '/resource/inc-1',
+      headers: {
+        'x-user-id': 'rl-1',
+        'x-user-role': 'RideLeader',
+        'x-organization-id': 'org-1',
+        'x-team-id': 'team-1',
+      },
+    });
+    expect(deleteRes.statusCode).toBe(403);
   });
 });

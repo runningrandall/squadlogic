@@ -1,21 +1,37 @@
 import type { FastifyRequest } from 'fastify';
+import { LocalCedarPolicyAdapter } from '../adapters/local-cedar-policy-adapter.js';
 import { VerifiedPermissionsAdapter } from '../adapters/verified-permissions-adapter.js';
 import { ForbiddenError } from './errors.js';
-import type { AuthorizationEntity } from '../ports/authorization.js';
+import type { AuthorizationEntity, AuthorizationPort } from '../ports/authorization.js';
 
-const authzAdapter = new VerifiedPermissionsAdapter();
+let cachedPolicyStoreId: string | undefined;
+let cachedAdapter: AuthorizationPort | undefined;
 
-function buildEntities(request: FastifyRequest, _resourceOrgId: string, _resourceTeamId?: string): AuthorizationEntity[] {
+export function createAuthorizationAdapter(): AuthorizationPort {
+  const policyStoreId = process.env.POLICY_STORE_ID?.trim() ?? '';
+  if (cachedAdapter && cachedPolicyStoreId === policyStoreId) {
+    return cachedAdapter;
+  }
+  cachedPolicyStoreId = policyStoreId;
+  cachedAdapter = policyStoreId
+    ? new VerifiedPermissionsAdapter(policyStoreId)
+    : new LocalCedarPolicyAdapter();
+  return cachedAdapter;
+}
+
+export function resetAuthorizationAdapterCache(): void {
+  cachedPolicyStoreId = undefined;
+  cachedAdapter = undefined;
+}
+
+function buildEntities(request: FastifyRequest): AuthorizationEntity[] {
   const entities: AuthorizationEntity[] = [];
 
-  // User entity with parent role
   const userAttrs: Record<string, { string?: string }> = {
     organizationId: { string: request.organizationId },
-    email: { string: '' },
+    teamId: { string: request.teamId ?? '' },
+    email: { string: request.userEmail || '' },
   };
-  if (request.teamId) {
-    userAttrs.teamId = { string: request.teamId };
-  }
 
   entities.push({
     entityType: 'SquadLogic::User',
@@ -27,11 +43,14 @@ function buildEntities(request: FastifyRequest, _resourceOrgId: string, _resourc
     })),
   });
 
-  // Role entities
   for (const group of request.userGroups) {
     entities.push({
       entityType: 'SquadLogic::Role',
       entityId: group,
+      attributes: {
+        organizationId: { string: request.organizationId },
+        teamId: { string: request.teamId ?? '' },
+      },
     });
   }
 
@@ -44,24 +63,23 @@ export function requirePermission(
   getResourceId: (request: FastifyRequest) => string,
   getResourceOrgId?: (request: FastifyRequest) => string,
   getResourceTeamId?: (request: FastifyRequest) => string | undefined,
+  adapter?: AuthorizationPort,
 ) {
   return async (request: FastifyRequest) => {
+    const authzAdapter = adapter ?? createAuthorizationAdapter();
     const resourceOrgId = getResourceOrgId ? getResourceOrgId(request) : request.organizationId;
     const resourceTeamId = getResourceTeamId ? getResourceTeamId(request) : undefined;
+    const resourceId = getResourceId(request);
 
     const resourceAttrs: Record<string, { string?: string }> = {
       organizationId: { string: resourceOrgId },
+      teamId: { string: resourceTeamId ?? '' },
     };
-    if (resourceTeamId) {
-      resourceAttrs.teamId = { string: resourceTeamId };
-    }
 
-    const entities = buildEntities(request, resourceOrgId, resourceTeamId);
-
-    // Add resource entity
+    const entities = buildEntities(request);
     entities.push({
       entityType: `SquadLogic::${resourceType}`,
-      entityId: getResourceId(request),
+      entityId: resourceId,
       attributes: resourceAttrs,
     });
 
@@ -76,7 +94,7 @@ export function requirePermission(
       },
       resource: {
         entityType: `SquadLogic::${resourceType}`,
-        entityId: getResourceId(request),
+        entityId: resourceId,
       },
       entities,
     });
@@ -86,5 +104,3 @@ export function requirePermission(
     }
   };
 }
-
-export { authzAdapter };

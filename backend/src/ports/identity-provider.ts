@@ -1,4 +1,4 @@
-import type { UserRole } from '../lib/auth.js';
+import type { UserRole } from '../domain/auth.js';
 
 export interface AssignUserOrganizationParams {
   username: string;

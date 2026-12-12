@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { LeagueRulesetDynamoRepository } from '../../adapters/league-ruleset-dynamo-repository.js';
 import { WaveConfigDynamoRepository } from '../../adapters/wave-config-dynamo-repository.js';
 import { LeagueRulesetService } from '../../application/league-ruleset-service.js';
@@ -8,6 +8,7 @@ import {
   UpsertLeagueRulesetSchema,
 } from '../../domain/league-ruleset.js';
 import { ValidationError } from '../../lib/errors.js';
+import { requirePermission } from '../../lib/authorize.js';
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { noContent, success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
@@ -36,17 +37,27 @@ export default async function leagueRulesetRoutes(
   fastify.addHook('preHandler', requireOrgContext());
 
   // GET /league-rulesets/presets
-  fastify.get('/league-rulesets/presets', async (_request, reply) => {
-    return success(reply, { presets: service.listPresets() });
-  });
+  fastify.get(
+    '/league-rulesets/presets',
+    { preHandler: requirePermission('View', 'Resource', () => 'league-rulesets-presets') },
+    async (_request, reply) => {
+      return success(reply, { presets: service.listPresets() });
+    },
+  );
 
   // GET /league-rulesets/effective?teamId=...
-  fastify.get(
+  fastify.get<{ Querystring: { teamId?: string } }>(
     '/league-rulesets/effective',
-    async (
-      request: FastifyRequest<{ Querystring: { teamId?: string } }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'View',
+        'Resource',
+        (req) => (req.query as { teamId?: string }).teamId ?? 'league-rulesets-effective',
+        undefined,
+        (req) => (req.query as { teamId?: string }).teamId,
+      ),
+    },
+    async (request, reply) => {
       const result = await service.getEffectiveRuleset(
         request.organizationId,
         request.query.teamId,
@@ -56,15 +67,20 @@ export default async function leagueRulesetRoutes(
   );
 
   // GET /league-rulesets
-  fastify.get('/league-rulesets', async (request, reply) => {
-    const items = await service.listByOrganization(request.organizationId);
-    return success(reply, { items });
-  });
+  fastify.get(
+    '/league-rulesets',
+    { preHandler: requirePermission('View', 'Resource', () => 'league-rulesets') },
+    async (request, reply) => {
+      const items = await service.listByOrganization(request.organizationId);
+      return success(reply, { items });
+    },
+  );
 
   // PUT /league-rulesets (org default)
-  fastify.put(
+  fastify.put<{ Body: unknown }>(
     '/league-rulesets',
-    async (request: FastifyRequest<{ Body: unknown }>, reply) => {
+    { preHandler: requirePermission('Update', 'Resource', () => 'league-rulesets') },
+    async (request, reply) => {
       await requireRole(...ORG_EDITOR_ROLES)(request);
       const dto = validate(UpsertLeagueRulesetSchema, request.body);
       const ruleset = await service.upsertRuleset(
@@ -77,12 +93,18 @@ export default async function leagueRulesetRoutes(
   );
 
   // PUT /teams/:teamId/league-ruleset (team override)
-  fastify.put(
+  fastify.put<{ Params: { teamId: string }; Body: unknown }>(
     '/teams/:teamId/league-ruleset',
-    async (
-      request: FastifyRequest<{ Params: { teamId: string }; Body: unknown }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'Update',
+        'Resource',
+        (req) => (req.params as { teamId: string }).teamId,
+        undefined,
+        (req) => (req.params as { teamId: string }).teamId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole(...TEAM_EDITOR_ROLES)(request);
       if (request.params.teamId === ORG_DEFAULT_TEAM_ID) {
         throw new ValidationError(
@@ -100,9 +122,10 @@ export default async function leagueRulesetRoutes(
   );
 
   // POST /league-rulesets/apply-preset (org default)
-  fastify.post(
+  fastify.post<{ Body: unknown }>(
     '/league-rulesets/apply-preset',
-    async (request: FastifyRequest<{ Body: unknown }>, reply) => {
+    { preHandler: requirePermission('Create', 'Resource', () => 'league-rulesets') },
+    async (request, reply) => {
       await requireRole(...ORG_EDITOR_ROLES)(request);
       const dto = validate(ApplyLeaguePresetSchema, request.body);
       const result = await service.applyPreset(
@@ -116,12 +139,18 @@ export default async function leagueRulesetRoutes(
   );
 
   // POST /teams/:teamId/league-ruleset/apply-preset (team override)
-  fastify.post(
+  fastify.post<{ Params: { teamId: string }; Body: unknown }>(
     '/teams/:teamId/league-ruleset/apply-preset',
-    async (
-      request: FastifyRequest<{ Params: { teamId: string }; Body: unknown }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'Create',
+        'Resource',
+        (req) => (req.params as { teamId: string }).teamId,
+        undefined,
+        (req) => (req.params as { teamId: string }).teamId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole(...TEAM_EDITOR_ROLES)(request);
       if (request.params.teamId === ORG_DEFAULT_TEAM_ID) {
         throw new ValidationError(
@@ -140,9 +169,18 @@ export default async function leagueRulesetRoutes(
   );
 
   // DELETE /teams/:teamId/league-ruleset (remove team override)
-  fastify.delete(
+  fastify.delete<{ Params: { teamId: string } }>(
     '/teams/:teamId/league-ruleset',
-    async (request: FastifyRequest<{ Params: { teamId: string } }>, reply) => {
+    {
+      preHandler: requirePermission(
+        'Delete',
+        'Resource',
+        (req) => (req.params as { teamId: string }).teamId,
+        undefined,
+        (req) => (req.params as { teamId: string }).teamId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole(...TEAM_EDITOR_ROLES)(request);
       await service.deleteTeamOverride(
         request.organizationId,

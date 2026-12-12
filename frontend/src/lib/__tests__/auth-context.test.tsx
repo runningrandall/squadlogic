@@ -6,6 +6,7 @@ const mockGetCurrentUser = vi.fn();
 const mockFetchAuthSession = vi.fn();
 const mockAmplifySignOut = vi.fn();
 const mockClearAllOfflineData = vi.fn();
+const mockClearLapTapperOfflineData = vi.fn();
 let hubCallback: ((data: { payload: { event: string } }) => void) | null = null;
 
 vi.mock('aws-amplify/auth', () => ({
@@ -37,6 +38,10 @@ vi.mock('@/lib/trailhead-offline-db', () => ({
   clearAllOfflineData: (...args: unknown[]) => mockClearAllOfflineData(...args),
 }));
 
+vi.mock('@/lib/lap-tapper-offline-db', () => ({
+  clearLapTapperOfflineData: (...args: unknown[]) => mockClearLapTapperOfflineData(...args),
+}));
+
 import { AuthProvider, useAuth } from '../auth-context';
 
 function TestConsumer() {
@@ -56,6 +61,7 @@ describe('AuthProvider sign-out offline medical card wipe', () => {
   beforeEach(() => {
     hubCallback = null;
     mockClearAllOfflineData.mockReset().mockResolvedValue(undefined);
+    mockClearLapTapperOfflineData.mockReset().mockResolvedValue(undefined);
     mockAmplifySignOut.mockReset().mockResolvedValue(undefined);
     mockGetCurrentUser.mockReset().mockResolvedValue({
       userId: 'coach-1',
@@ -83,10 +89,13 @@ describe('AuthProvider sign-out offline medical card wipe', () => {
     vi.clearAllMocks();
   });
 
-  it('wipes IndexedDB offline medical data before calling amplifySignOut on signOut()', async () => {
+  it('wipes IndexedDB offline medical and lap-tapper data before calling amplifySignOut on signOut()', async () => {
     const callOrder: string[] = [];
     mockClearAllOfflineData.mockImplementation(async () => {
       callOrder.push('clearAllOfflineData');
+    });
+    mockClearLapTapperOfflineData.mockImplementation(async () => {
+      callOrder.push('clearLapTapperOfflineData');
     });
     mockAmplifySignOut.mockImplementation(async () => {
       callOrder.push('amplifySignOut');
@@ -110,7 +119,11 @@ describe('AuthProvider sign-out offline medical card wipe', () => {
       expect(screen.getByTestId('user-email')).toHaveTextContent('signed-out');
     });
 
-    expect(callOrder).toEqual(['clearAllOfflineData', 'amplifySignOut']);
+    expect(callOrder).toEqual([
+      'clearAllOfflineData',
+      'clearLapTapperOfflineData',
+      'amplifySignOut',
+    ]);
   });
 
   it('still wipes IndexedDB and clears local user when amplifySignOut fails offline', async () => {
@@ -156,6 +169,7 @@ describe('AuthProvider sign-out offline medical card wipe', () => {
     });
 
     expect(mockClearAllOfflineData).toHaveBeenCalledTimes(1);
+    expect(mockClearLapTapperOfflineData).toHaveBeenCalledTimes(1);
     expect(caughtError).toBeInstanceOf(Error);
   });
 
@@ -179,5 +193,6 @@ describe('AuthProvider sign-out offline medical card wipe', () => {
       expect(screen.getByTestId('user-email')).toHaveTextContent('signed-out');
     });
     expect(mockClearAllOfflineData).toHaveBeenCalledTimes(1);
+    expect(mockClearLapTapperOfflineData).toHaveBeenCalledTimes(1);
   });
 });

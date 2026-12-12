@@ -8,7 +8,7 @@ import type {
 } from '../domain/invitation.js';
 import type { Organization } from '../domain/organization.js';
 import type { Team } from '../domain/team.js';
-import { ROLE_PRIORITY, type UserRole } from '../lib/auth.js';
+import { ROLE_PRIORITY, type UserRole } from '../domain/auth.js';
 import {
   ConflictError,
   ForbiddenError,

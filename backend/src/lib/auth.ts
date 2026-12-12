@@ -1,20 +1,9 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import fp from 'fastify-plugin';
 import { CognitoJwtVerifier } from 'aws-jwt-verify';
+import { getHighestRole, ROLE_PRIORITY, type UserRole } from '../domain/auth.js';
 
-const ROLE_PRIORITY = [
-  'SuperAdmin',
-  'OrgAdmin',
-  'OrgManager',
-  'OrgUser',
-  'TeamAdmin',
-  'TeamManager',
-  'RideLeader',
-  'TeamUser',
-  'Athlete',
-] as const;
-
-export type UserRole = typeof ROLE_PRIORITY[number];
+export type { UserRole };
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -30,13 +19,6 @@ declare module 'fastify' {
 
 interface RequestWithUserGroups extends FastifyRequest {
   _userGroups?: string[];
-}
-
-function getHighestRole(groups: string[]): string {
-  for (const role of ROLE_PRIORITY) {
-    if (groups.includes(role)) return role;
-  }
-  return 'Athlete';
 }
 
 async function authPlugin(fastify: FastifyInstance): Promise<void> {
@@ -87,15 +69,9 @@ async function authPlugin(fastify: FastifyInstance): Promise<void> {
           '';
         request.userGroups = (payload['cognito:groups'] as string[]) ?? [];
         request.userRole = getHighestRole(request.userGroups);
-        // Try JWT claim first, fall back to header (for cases where token hasn't refreshed yet)
-        request.organizationId =
-          (payload['custom:organizationId'] as string) ||
-          (request.headers['x-organization-id'] as string) ||
-          '';
-        request.teamId =
-          (payload['custom:teamId'] as string) ||
-          (request.headers['x-team-id'] as string) ||
-          undefined;
+        // Resolve tenant claims strictly from verified Cognito JWT payload (never trust client headers in production)
+        request.organizationId = (payload['custom:organizationId'] as string) || '';
+        request.teamId = (payload['custom:teamId'] as string) || undefined;
       } catch {
         return reply.status(401).send({ error: 'Unauthorized', message: 'Invalid or expired token', statusCode: 401 });
       }
