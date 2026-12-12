@@ -1,14 +1,15 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { PdfExportService } from '../pdf-export-service.js';
+import { PdfKitExportRenderer } from '../../adapters/pdfkit-export-renderer.js';
 import { getPdfPageCount, getPdfText, getPdfPageText, getFillColorSequence } from './pdf-test-utils.js';
 import type { TeamWaveSchedule } from '../../domain/race-event.js';
 
-// Mirrors the module-private ROW_COLORS palette in pdf-export-service.ts.
+// Mirrors the module-private ROW_COLORS palette in pdfkit-export-renderer.ts.
 const WAVE_PALETTE = [
   '#b3e5fc', '#c8e6c9', '#fff9c4', '#ffe0b2', '#f8bbd0', '#e1bee7', '#b2ebf2', '#ffccbc',
 ];
 
-const service = new PdfExportService();
+const service = new PdfExportService(new PdfKitExportRenderer());
 
 const schedule: TeamWaveSchedule = {
   teamName: 'Brighton Blazers',

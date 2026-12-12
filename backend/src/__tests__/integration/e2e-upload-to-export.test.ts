@@ -7,6 +7,8 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import ExcelJS from 'exceljs';
+import { CallUpListParserAdapter } from '../../adapters/callup-list-parser-adapter.js';
+import { PdfKitExportRenderer } from '../../adapters/pdfkit-export-renderer.js';
 import { CallUpListService } from '../../application/callup-list-service.js';
 import { WaveScheduleService } from '../../application/wave-schedule-service.js';
 import { LogisticsService } from '../../application/logistics-service.js';
@@ -72,7 +74,7 @@ describe('IT-007: E2E Call-Up List Upload to Export', () => {
     beforeAll(async () => {
       const buffer = await buildCallUpListWorkbook();
       const mockPublisher = { publish: async () => {} };
-      const service = new CallUpListService(mockPublisher);
+      const service = new CallUpListService(mockPublisher, new CallUpListParserAdapter());
 
       const result = await service.importCallUpList(buffer, {
         eventName: 'UTAH HS MTB 2025 - REGION 5',
@@ -118,7 +120,7 @@ describe('IT-007: E2E Call-Up List Upload to Export', () => {
 
     it('IT-007-SC-05: teams list is available with counts', () => {
       const mockPublisher = { publish: async () => {} };
-      const service = new CallUpListService(mockPublisher);
+      const service = new CallUpListService(mockPublisher, new CallUpListParserAdapter());
       const teams = service.getTeamList(metadata.teams, participants);
 
       expect(teams.length).toBeGreaterThan(0);
@@ -205,7 +207,7 @@ describe('IT-007: E2E Call-Up List Upload to Export', () => {
     it('IT-007-SC-15 to SC-18: PDF generation includes the Staging # column', async () => {
       const scheduleService = new WaveScheduleService();
       const logisticsService = new LogisticsService();
-      const pdfService = new PdfExportService();
+      const pdfService = new PdfExportService(new PdfKitExportRenderer());
 
       const schedule = scheduleService.generateSchedule(
         selectedTeam, participants, testWaveConfig, categorySchedule,

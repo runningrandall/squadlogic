@@ -9,18 +9,18 @@ export class TeamBrandingService {
     private readonly repository: TeamBrandingRepository,
   ) {}
 
-  async getBranding(userId: string): Promise<TeamBranding | null> {
-    return this.repository.getByUser(userId);
+  async getBranding(organizationId: string): Promise<TeamBranding | null> {
+    return this.repository.getByOrganization(organizationId);
   }
 
   async createOrUpdateBranding(
-    userId: string,
+    organizationId: string,
     dto: CreateBrandingDto,
   ): Promise<TeamBranding> {
-    const existing = await this.repository.getByUser(userId);
+    const existing = await this.repository.getByOrganization(organizationId);
 
     if (existing) {
-      return this.repository.update(userId, existing.brandingId, {
+      return this.repository.update(organizationId, existing.brandingId, {
         teamDisplayName: dto.teamDisplayName,
         primaryColor: dto.primaryColor,
         tertiaryColor: dto.tertiaryColor,
@@ -30,20 +30,20 @@ export class TeamBrandingService {
     return this.repository.create({
       ...dto,
       brandingId: randomUUID(),
-      userId,
+      organizationId,
     });
   }
 
   async updateLogo(
-    userId: string,
+    organizationId: string,
     logoUrl: string | null,
   ): Promise<TeamBranding> {
-    const existing = await this.repository.getByUser(userId);
+    const existing = await this.repository.getByOrganization(organizationId);
     if (!existing) {
       throw new ValidationError('Configure branding before uploading a logo.');
     }
 
-    return this.repository.update(userId, existing.brandingId, { logoUrl });
+    return this.repository.update(organizationId, existing.brandingId, { logoUrl });
   }
 
   validateLogoFile(mimeType: string, sizeBytes: number): void {

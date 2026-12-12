@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { PdfExportService } from '../pdf-export-service.js';
+import { PdfKitExportRenderer } from '../../adapters/pdfkit-export-renderer.js';
 import { getPdfPageCount, getPdfText, getPdfTextPositions } from './pdf-test-utils.js';
 import type { TeamWaveSchedule, ScheduleAthlete } from '../../domain/race-event.js';
 
-const service = new PdfExportService();
+const service = new PdfExportService(new PdfKitExportRenderer());
 
 function mkAthlete(firstName: string, lastName: string, bibNumber: string, calledUp = false): ScheduleAthlete {
   return {

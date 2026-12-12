@@ -1,16 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { PdfExportService } from '../pdf-export-service.js';
+import { PdfKitExportRenderer } from '../../adapters/pdfkit-export-renderer.js';
 import { getPdfPageCount, getPdfText, getPdfPageText, getFillColorSequence } from './pdf-test-utils.js';
 import type { TeamWaveSchedule, ScheduleAthlete } from '../../domain/race-event.js';
 
-// Mirrors the module-private ROW_COLORS palette in pdf-export-service.ts — category header
+// Mirrors the module-private ROW_COLORS palette in pdfkit-export-renderer.ts — category header
 // bands cycle through these, so seeing 2+ of them confirms two different panels' single
 // category each got a distinct color instead of both defaulting to the first palette entry.
 const CATEGORY_PALETTE = [
   '#b3e5fc', '#c8e6c9', '#fff9c4', '#ffe0b2', '#f8bbd0', '#e1bee7', '#b2ebf2', '#ffccbc',
 ];
 
-const service = new PdfExportService();
+const service = new PdfExportService(new PdfKitExportRenderer());
 
 function mkAthlete(firstName: string, lastName: string, bibNumber: string, callUpNumber = '1'): ScheduleAthlete {
   return { firstName, lastName, bibNumber, callUpNumber, calledUp: false };

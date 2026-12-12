@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export interface TeamBranding {
   brandingId: string;
-  userId: string;
+  organizationId: string;
   teamDisplayName: string;
   logoUrl: string | null;
   primaryColor: string;

@@ -61,6 +61,18 @@ export interface ScheduleAthlete {
   logistics?: AthleteLogistics;
 }
 
+export interface CategorySchedule {
+  date: string; // ISO yyyy-mm-dd race day (multi-day races like State span more than one)
+  stageTime: string;
+  startTime: string;
+}
+
+export interface RaceSessionData {
+  metadata: RaceEventMetadata;
+  participants: RaceParticipant[];
+  categorySchedule: Record<string, CategorySchedule>;
+}
+
 export interface AthleteLogistics {
   waveMeetingTime: string;
   warmupStart: string;

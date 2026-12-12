@@ -11,7 +11,18 @@ const mockService = {
   getPublicTeamHub: vi.fn(),
 };
 
-const mockS3Send = vi.fn().mockResolvedValue({});
+const mockLogoStorage = {
+  createPresignedUploadUrl: vi.fn(async ({ key }: { key: string }) => ({
+    uploadUrl: 'https://s3.presigned.url/team-logo',
+    logoUrl: `https://switchback-team-logos-dev.s3.amazonaws.com/${key}`,
+    key,
+  })),
+  uploadLogoDirect: vi.fn(async ({ key }: { key: string }) => ({
+    logoUrl: `https://switchback-team-logos-dev.s3.amazonaws.com/${key}`,
+    key,
+  })),
+  deleteLogoByUrl: vi.fn().mockResolvedValue(undefined),
+};
 
 vi.mock('../../../adapters/team-brand-profile-dynamo-repository.js', () => ({
   TeamBrandProfileDynamoRepository: vi.fn(),
@@ -22,19 +33,14 @@ vi.mock('../../../adapters/practice-event-dynamo-repository.js', () => ({
 vi.mock('../../../adapters/team-dynamo-repository.js', () => ({
   TeamDynamoRepository: vi.fn(),
 }));
+vi.mock('../../../adapters/s3-logo-storage-adapter.js', () => ({
+  S3LogoStorageAdapter: vi.fn(() => mockLogoStorage),
+}));
 vi.mock('../../../application/team-brand-profile-service.js', () => ({
   TeamBrandProfileService: vi.fn(() => mockService),
 }));
 vi.mock('../../../lib/dynamodb.js', () => ({
   tableConfig: { table: 'TestTable', client: {} },
-}));
-vi.mock('@aws-sdk/client-s3', () => ({
-  S3Client: vi.fn(() => ({ send: mockS3Send })),
-  PutObjectCommand: vi.fn(),
-  DeleteObjectCommand: vi.fn(),
-}));
-vi.mock('@aws-sdk/s3-request-presigner', () => ({
-  getSignedUrl: vi.fn().mockResolvedValue('https://s3.presigned.url/team-logo'),
 }));
 
 const { default: teamBrandRoutes } = await import('../team-brand-routes.js');
@@ -175,7 +181,6 @@ describe('Team brand profile routes', () => {
   });
 
   it('handles presigned logo upload URL, direct base64 logo upload, logoUrl confirmation, and logo deletion', async () => {
-    // Presigned URL with various extensions / mime fallbacks
     const presignedPng = await app.inject({
       method: 'POST',
       url: '/teams/team-1/brand-profile/logo/upload-url',
@@ -225,7 +230,7 @@ describe('Team brand profile routes', () => {
       },
     });
     expect(directRes.statusCode).toBe(200);
-    expect(mockS3Send).toHaveBeenCalledTimes(1);
+    expect(mockLogoStorage.uploadLogoDirect).toHaveBeenCalledTimes(1);
 
     // Confirm logoUrl via POST /teams/:teamId/brand-profile/logo
     mockService.updateLogo.mockResolvedValueOnce(sampleProfile);
@@ -258,9 +263,8 @@ describe('Team brand profile routes', () => {
     });
     expect(invalidMime.statusCode).toBe(400);
 
-    // Delete logo when existing logo is present (and S3 delete succeeds / fails gracefully)
+    // Delete logo when existing logo is present
     mockService.getBrandProfile.mockResolvedValueOnce(sampleProfile);
-    mockS3Send.mockRejectedValueOnce(new Error('S3 delete error'));
     mockService.updateLogo.mockResolvedValueOnce({ ...sampleProfile, logoUrl: null });
     const delWithLogo = await app.inject({
       method: 'DELETE',
@@ -268,6 +272,7 @@ describe('Team brand profile routes', () => {
       headers: adminHeaders,
     });
     expect(delWithLogo.statusCode).toBe(200);
+    expect(mockLogoStorage.deleteLogoByUrl).toHaveBeenCalledWith(sampleProfile.logoUrl);
 
     // Delete logo when no existing logo
     mockService.getBrandProfile.mockResolvedValueOnce({ ...sampleProfile, logoUrl: null });

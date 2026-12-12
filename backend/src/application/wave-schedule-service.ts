@@ -1,4 +1,5 @@
 import type {
+  CategorySchedule,
   RaceParticipant,
   TeamWaveSchedule,
   WaveGroup,
@@ -9,11 +10,7 @@ import type { WaveConfig } from '../domain/wave-config.js';
 import { stripCategorySplitSuffix } from '../lib/category-split.js';
 import { assignWaves, type WaveAssignment } from '../lib/wave-grouping.js';
 
-export interface CategorySchedule {
-  date: string; // ISO yyyy-mm-dd race day (multi-day races like State span more than one)
-  stageTime: string;
-  startTime: string;
-}
+export type { CategorySchedule } from '../domain/race-event.js';
 
 // How many riders are called up by name at the start line scales with field size — a bigger
 // field gets a deeper call-up to keep the front row meaningful.
