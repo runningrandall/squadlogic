@@ -24,7 +24,7 @@ The Backup TX signs in to each platform on their own machine (no screen-sharing 
 
 ## Phase 2 — Local Clone, Build, Test & CDK Synth (0:10 – 0:25)
 
-Verify the Backup TX has a working local toolchain (**Node.js 22.x**, **pnpm 9+**, **Docker**, **AWS CLI v2**) and can pass every quality gate locally:
+Verify the Backup TX has a working local toolchain (**Node.js 26.x**, **pnpm 9+**, **Docker**, **AWS CLI v2**) and can pass every quality gate locally:
 
 ```bash
 # 1. Clone repository and switch to dev
@@ -44,7 +44,7 @@ npx cdk synth -c stageName=dev
 npx cdk synth -c stageName=prod
 ```
 
-- [ ] `pnpm install` completed cleanly with Node.js 22.x and pnpm 9+.
+- [ ] `pnpm install` completed cleanly with Node.js 26.x and pnpm 9+.
 - [ ] `pnpm lint && pnpm test && pnpm build` exited `0` with no skipped checks.
 - [ ] `npx cdk synth -c stageName=dev` and `npx cdk synth -c stageName=prod` both synthesized all 3 stacks (`Auth`, `Infra`, `Frontend`) cleanly.
 

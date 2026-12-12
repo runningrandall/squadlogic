@@ -12,7 +12,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ```
 ├── frontend/    # Next.js 16 (App Router, Tailwind v4, Offline Trailhead PWA)
-├── backend/     # Fastify (Node.js 22, TypeScript, Hexagonal Architecture, ElectroDB)
+├── backend/     # Fastify (Node.js 26, TypeScript, Hexagonal Architecture, ElectroDB)
 ├── infra/       # AWS CDK stacks (AuthStack, InfraStack, FrontendStack)
 ├── docs/        # Architecture docs & TX onboarding / deploy runbooks
 ├── scripts/     # Local dev scripts (seed, init DB)
@@ -53,7 +53,7 @@ node scripts/seed-local-db.js            # Seed local data
 | Layer | Technology |
 |---|---|
 | Frontend | Next.js 16 (App Router static export), Tailwind CSS v4, AWS Amplify (Cognito Auth), CloudFront + S3, PWA Service Worker (`public/sw.js`) + IndexedDB (`trailhead-offline-db.ts`) |
-| Backend API | Fastify on AWS Lambda (`backend/src/lambda.ts`), Node.js 22, TypeScript, Hexagonal (`domain/`, `entities/`, `ports/`, `adapters/`, `application/`, `handlers/`) |
+| Backend API | Fastify on AWS Lambda (`backend/src/lambda.ts`), Node.js 26, TypeScript, Hexagonal (`domain/`, `entities/`, `ports/`, `adapters/`, `application/`, `handlers/`) |
 | Async Workers | EventBridge (`TeamManager-Events-{stage}`) → SQS (`TeamManager-TeamsSync-{stage}` + DLQ) → `TeamsSyncFn` (`backend/src/teams-sync-worker.ts`) |
 | Database | DynamoDB Single Table (`TeamManager-Table-{stage}`) with `gsi1pk-gsi1sk-index`, `gsi2pk-gsi2sk-index`, and `ttl` attribute, modeled with ElectroDB |
 | Auth & RBAC | Amazon Cognito + Amazon Verified Permissions (Cedar policies) |

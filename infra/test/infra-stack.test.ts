@@ -135,7 +135,7 @@ describe('InfraStack', () => {
   test('creates Lambda function for backend API', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: 'TeamManager-API-test',
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs26.x',
       MemorySize: 512,
       Timeout: 29,
     });
@@ -190,7 +190,7 @@ describe('InfraStack', () => {
   test('creates Teams sync worker Lambda with SQS event source mapping', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: 'TeamManager-TeamsSync-test',
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs26.x',
       MemorySize: 256,
       Timeout: 30,
     });

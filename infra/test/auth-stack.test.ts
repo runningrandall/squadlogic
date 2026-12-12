@@ -86,12 +86,12 @@ describe('AuthStack', () => {
   test('creates Pre Token Generation and Pre Sign-Up Lambda functions', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: 'TeamManager-PreTokenGen-test',
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs26.x',
       Handler: 'index.handler',
     });
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: 'TeamManager-PreSignUp-test',
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs26.x',
       Handler: 'index.handler',
     });
   });

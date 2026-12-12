@@ -18,7 +18,7 @@ Ensure the following are installed on your machine:
 ### Verify Installations
 
 ```bash
-node --version    # Should output v22.x.x or higher
+node --version    # Should output v26.x.x (Active LTS; >=22 supported locally)
 pnpm --version    # Should output 9.x.x or higher
 docker --version  # Should output Docker version 2x.x.x or higher
 aws --version     # Should output aws-cli/2.x.x or higher

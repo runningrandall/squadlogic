@@ -31,7 +31,7 @@ describe('FrontendStack', () => {
   test('creates Lambda function for Next.js SSR', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: 'TeamManager-Frontend-test',
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs26.x',
       Handler: 'lambda-handler.handler',
       MemorySize: 1024,
       Timeout: 30,

@@ -7,7 +7,7 @@ A **multi-tenant** team management platform for sports teams of all kinds. Multi
 | Layer | Technology |
 |---|---|
 | Frontend | Next.js 16 (App Router), Tailwind CSS v4, AWS Amplify (auth) |
-| Backend | Fastify (Node.js 22, TypeScript), Middleware, ElectroDB |
+| Backend | Fastify (Node.js 26, TypeScript), Middleware, ElectroDB |
 | Database | DynamoDB (Single Table Design), ElectroDB |
 | Events | Amazon EventBridge (async messaging) |
 | Auth | Amazon Cognito + Verified Permissions (Cedar) |

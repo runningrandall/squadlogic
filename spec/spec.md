@@ -97,7 +97,7 @@ flowchart TB
         end
         subgraph InfraStack["TeamManager-Infra-{stage}"]
             ApiGw["HTTP / REST API Gateway + WAF"]
-            BackendFn["BackendFn Lambda (Node.js 22)"]
+            BackendFn["BackendFn Lambda (Node.js 26)"]
             Table[("TeamManager-Table-{stage}")]
             Secrets["Secrets Manager (squadlogic/org/*)"]
             LogoBucket["S3 Logos Bucket"]
@@ -126,7 +126,7 @@ flowchart TB
 | Component | Workspace | Responsibility |
 |---|---|---|
 | `frontend` | `frontend/` | Next.js 16 App Router dashboard, public zero-login pages, and offline Trailhead / Lap Tapper PWA |
-| `backend` | `backend/` | Fastify hexagonal API on Node.js 22 Lambda, ElectroDB repositories, domain services, and async workers |
+| `backend` | `backend/` | Fastify hexagonal API on Node.js 26 Lambda, ElectroDB repositories, domain services, and async workers |
 | `infra` | `infra/` | AWS CDK v2 stacks (`AuthStack`, `InfraStack`, `FrontendStack`), Cedar policies, EventBridge schedules, and CloudWatch alarms |
 
 ---

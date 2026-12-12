@@ -29,14 +29,14 @@ export class ScheduledJobsConstruct extends Construct {
 
     this.scheduledJobsFn = new NodejsFunction(this, 'ScheduledJobsFn', {
       functionName: `TeamManager-ScheduledJobs-${stageName}`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       entry: path.resolve('..', 'backend', 'src', 'scheduled-jobs-worker.ts'),
       handler: 'handler',
       timeout: cdk.Duration.minutes(5),
       memorySize: 512,
       bundling: {
         format: cdk.aws_lambda_nodejs.OutputFormat.ESM,
-        target: 'node22',
+        target: 'node26',
         mainFields: ['module', 'main'],
         banner:
           "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",

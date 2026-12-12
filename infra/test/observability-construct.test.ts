@@ -40,12 +40,12 @@ function createStandaloneObservabilityTemplate(options?: {
   const stack = new cdk.Stack(app, `StandaloneObsStack-${stageName}`);
   const api = new apigwv2.HttpApi(stack, 'Api');
   const backendFn = new lambda.Function(stack, 'BackendFn', {
-    runtime: lambda.Runtime.NODEJS_22_X,
+    runtime: lambda.Runtime.NODEJS_26_X,
     handler: 'index.handler',
     code: lambda.Code.fromInline('exports.handler = async () => {};'),
   });
   const teamsSyncFn = new lambda.Function(stack, 'TeamsSyncFn', {
-    runtime: lambda.Runtime.NODEJS_22_X,
+    runtime: lambda.Runtime.NODEJS_26_X,
     handler: 'index.handler',
     code: lambda.Code.fromInline('exports.handler = async () => {};'),
   });

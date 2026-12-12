@@ -70,7 +70,7 @@ export class FrontendStack extends cdk.Stack {
 
     const nextjsFn = new lambda.Function(this, 'NextjsFn', {
       functionName: `TeamManager-Frontend-${stageName}`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       handler: 'lambda-handler.handler',
       code: lambda.Code.fromAsset(standalonePath),
       memorySize: 1024,

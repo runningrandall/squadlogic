@@ -32,10 +32,10 @@ describe('ScheduledJobsConstruct', () => {
     template = Template.fromStack(stack);
   });
 
-  test('creates ScheduledJobsFn Lambda with Node.js 22, 5-minute timeout, 512MB memory, and stage-scoped name', () => {
+  test('creates ScheduledJobsFn Lambda with Node.js 26, 5-minute timeout, 512MB memory, and stage-scoped name', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: 'TeamManager-ScheduledJobs-dev',
-      Runtime: 'nodejs22.x',
+      Runtime: 'nodejs26.x',
       MemorySize: 512,
       Timeout: 300,
       Environment: {
