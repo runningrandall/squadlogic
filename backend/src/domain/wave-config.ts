@@ -40,7 +40,7 @@ export const CreateWaveConfigSchema = z.object({
       for (let i = 0; i < names.length; i++) {
         if (seen.has(names[i])) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             message: `Duplicate categoryName: ${names[i]}`,
             path: [i, 'categoryName'],
           });
@@ -63,7 +63,7 @@ export const UpdateWaveConfigSchema = z.object({
       for (let i = 0; i < names.length; i++) {
         if (seen.has(names[i])) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             message: `Duplicate categoryName: ${names[i]}`,
             path: [i, 'categoryName'],
           });
