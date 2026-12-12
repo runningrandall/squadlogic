@@ -1,3 +1,10 @@
+# [1.4.0](https://github.com/runningrandall/squadlogic/compare/v1.3.0...v1.4.0) (2026-12-12)
+
+
+### Features
+
+* **league-rulesets:** add configurable league rulesets, presets, and eligibility (Plan-017) ([559f123](https://github.com/runningrandall/squadlogic/commit/559f12330df4b74d6c7044f5568417ec32bdb760))
+
 # [1.3.0](https://github.com/runningrandall/squadlogic/compare/v1.2.0...v1.3.0) (2026-12-12)
 
 
