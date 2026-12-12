@@ -1,3 +1,12 @@
+# [1.3.0](https://github.com/runningrandall/squadlogic/compare/v1.2.0...v1.3.0) (2026-12-12)
+
+
+### Features
+
+* **petitions:** add group & category petitions workflow with evidence (Plan-014) ([#30](https://github.com/runningrandall/squadlogic/issues/30)) ([4e328e9](https://github.com/runningrandall/squadlogic/commit/4e328e906f3f2e70047908f848c26bbf7aa84604))
+* **practice-plans:** add NICA practice library, streaks, and turnout forecasting ([#31](https://github.com/runningrandall/squadlogic/issues/31)) ([e4b300a](https://github.com/runningrandall/squadlogic/commit/e4b300ab3509cb06d967d07b9d919cc283bbc332))
+* **race-results:** add season race tracking, offline lap tapper, and PMC correlation ([#32](https://github.com/runningrandall/squadlogic/issues/32)) ([4d4aee4](https://github.com/runningrandall/squadlogic/commit/4d4aee4479b3aa8d08292c8042ce6ddd612ce0ab))
+
 # [1.2.0](https://github.com/runningrandall/squadlogic/compare/v1.1.0...v1.2.0) (2026-12-11)
 
 
