@@ -47,7 +47,7 @@ TeamManager-Frontend-{stage}  (independent)
 
 ### 2. `TeamManager-Infra-{stage}`
 - **DynamoDB Single Table** (`TeamManager-Table-{stage}`) with `pk`/`sk`, `gsi1pk-gsi1sk-index`, `gsi2pk-gsi2sk-index`, and `ttl` attribute (ElectroDB).
-- **Fastify API Lambda** (`BackendFn`, Node.js 22) behind API Gateway + WAF rate limiting.
+- **Fastify API Lambda** (`BackendFn`, Node.js 26) behind API Gateway + WAF rate limiting.
 - **Async Eventing:** EventBridge (`TeamManager-Events-{stage}`) → SQS (`TeamManager-TeamsSync-{stage}` + `TeamsSyncDLQ`) → `TeamsSyncFn` Lambda.
 - **Scheduled Jobs:** EventBridge Scheduler → `ScheduledJobsFn` Lambda (daily Strava sync + Friday `#Coaches` briefing).
 - **Storage & Secrets:** S3 Logos Bucket, per-org Secrets Manager blobs (`squadlogic/org/{organizationId}/secrets`), and CloudWatch alarms + ops dashboard (`TeamsSyncDLQ > 0`, API 5xx).

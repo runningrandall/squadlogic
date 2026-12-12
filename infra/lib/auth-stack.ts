@@ -164,14 +164,14 @@ export class AuthStack extends cdk.Stack {
       'PreTokenGenerationFn',
       {
         functionName: `TeamManager-PreTokenGen-${stageName}`,
-        runtime: lambda.Runtime.NODEJS_22_X,
+        runtime: lambda.Runtime.NODEJS_26_X,
         entry: path.resolve('lib', 'lambdas', 'pre-token-generation.ts'),
         handler: 'handler',
         timeout: cdk.Duration.seconds(5),
         memorySize: 128,
         bundling: {
           format: cdk.aws_lambda_nodejs.OutputFormat.CJS,
-          target: 'node22',
+          target: 'node26',
           externalModules: ['@aws-sdk/*'],
         },
         environment: {
@@ -197,14 +197,14 @@ export class AuthStack extends cdk.Stack {
     // existing native Cognito users with the same verified email address
     const preSignUpFn = new NodejsFunction(this, 'PreSignUpFn', {
       functionName: `TeamManager-PreSignUp-${stageName}`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       entry: path.resolve('lib', 'lambdas', 'pre-sign-up.ts'),
       handler: 'handler',
       timeout: cdk.Duration.seconds(10),
       memorySize: 128,
       bundling: {
         format: cdk.aws_lambda_nodejs.OutputFormat.CJS,
-        target: 'node22',
+        target: 'node26',
         externalModules: ['@aws-sdk/*'],
       },
       environment: {

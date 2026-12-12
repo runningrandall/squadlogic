@@ -168,14 +168,14 @@ export class InfraStack extends cdk.Stack {
     // ── Lambda Function (Fastify backend) ──
     const backendFn = new NodejsFunction(this, 'BackendFn', {
       functionName: `TeamManager-API-${stageName}`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       entry: path.resolve('..', 'backend', 'src', 'lambda.ts'),
       handler: 'handler',
       timeout: cdk.Duration.seconds(29),
       memorySize: 512,
       bundling: {
         format: cdk.aws_lambda_nodejs.OutputFormat.ESM,
-        target: 'node22',
+        target: 'node26',
         mainFields: ['module', 'main'],
         banner:
           "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
@@ -262,14 +262,14 @@ export class InfraStack extends cdk.Stack {
 
     const teamsSyncFn = new NodejsFunction(this, 'TeamsSyncFn', {
       functionName: `TeamManager-TeamsSync-${stageName}`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       entry: path.resolve('..', 'backend', 'src', 'teams-sync-worker.ts'),
       handler: 'handler',
       timeout: cdk.Duration.seconds(30),
       memorySize: 256,
       bundling: {
         format: cdk.aws_lambda_nodejs.OutputFormat.ESM,
-        target: 'node22',
+        target: 'node26',
         mainFields: ['module', 'main'],
         banner:
           "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",

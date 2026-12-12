@@ -19,7 +19,7 @@ This document describes the system architecture of SquadLogic, a multi-tenant te
               ▼                                   ▼
 ┌─────────────────────────┐         ┌─────────────────────────┐
 │     S3 (Frontend)       │         │    Fastify Backend       │
-│  Next.js 16 App Router  │         │  (Node.js 22 + TS)      │
+│  Next.js 16 App Router  │         │  (Node.js 26 + TS)      │
 │  Tailwind CSS v4        │         │  Hexagonal Architecture  │
 │  AWS Amplify (auth)     │         │                          │
 └─────────────────────────┘         └──┬──────────┬───────────┘

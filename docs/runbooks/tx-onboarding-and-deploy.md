@@ -16,7 +16,7 @@ Before an incoming TX backup can deploy or administer production, verify they ha
 - [ ] **Zeffy & PitZone:** Export-only admin access for registration/dues and NICA readiness CSVs.
 
 ### Local Dev Toolchain
-- **Node.js 22.x** (matches Lambda runtime `NODEJS_22_X`)
+- **Node.js 26.x** (matches Lambda runtime `NODEJS_26_X`)
 - **pnpm 9+** (`corepack enable`)
 - **Docker** (for local DynamoDB Local container)
 - **AWS CLI v2** configured with a named profile (e.g. `aws sso login --profile squadlogic`)

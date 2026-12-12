@@ -40,7 +40,7 @@ Clean stage isolation allows every merged PR on `main` to deploy and smoke-test 
 |---|---|---|
 | NFR-005-AC-1 | `cdk synth -c stageName=dev` and `cdk synth -c stageName=prod` both succeed with stage-qualified resource names and zero secret/table collisions. | Test |
 | NFR-005-AC-2 | PRs targeting `main` run validation only; merging to `main` auto-deploys `dev`, and promoting to `prod` requires `production` environment approval before deploying and running `semantic-release`. | Inspection |
-| NFR-005-AC-3 | All Lambda handlers bundle cleanly with Node.js 22 runtime and pass CDK unit assertions. | Test |
+| NFR-005-AC-3 | All Lambda handlers bundle cleanly with Node.js 26 runtime and pass CDK unit assertions. | Test |
 
 ## Dependencies
 
