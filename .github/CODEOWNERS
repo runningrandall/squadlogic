@@ -1,0 +1,7 @@
+# Default repository owner (update as teammates join)
+* @runningrandall
+
+# Infrastructure, CI/CD, and security-sensitive paths
+/infra/ @runningrandall
+/.github/ @runningrandall
+/spec/ @runningrandall

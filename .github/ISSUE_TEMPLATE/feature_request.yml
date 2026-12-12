@@ -1,0 +1,27 @@
+name: Feature Request
+description: Propose a new capability or improvement (Quoin spec-ready)
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / User Need
+      description: Who needs this (coach, ride leader, team admin, family) and why?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Outcome & Acceptance Criteria
+      description: Observable behavior and any youth-safety or multi-tenant considerations.
+    validations:
+      required: true
+  - type: dropdown
+    id: spec_needed
+    attributes:
+      label: Needs Quoin Spec (/specify)?
+      options:
+        - Yes (new feature or domain change)
+        - No (small UI tweak / chore)
+    validations:
+      required: true
