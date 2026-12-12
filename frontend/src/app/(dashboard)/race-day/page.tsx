@@ -248,7 +248,19 @@ export default function RaceDayPage() {
     <div className="max-w-4xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Race Day Schedule</h1>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <Link
+            href="/race-day/results"
+            className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-100"
+          >
+            Season Race Results
+          </Link>
+          <Link
+            href="/race-day/lap-tapper"
+            className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+          >
+            Feed-Zone Lap Tapper
+          </Link>
           <Link
             href="/race-day/branding"
             className="text-sm text-blue-600 hover:text-blue-800"

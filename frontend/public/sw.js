@@ -1,7 +1,8 @@
-const CACHE_NAME = 'squadlogic-pwa-v2';
+const CACHE_NAME = 'squadlogic-pwa-v3';
 const APP_SHELL = [
   '/trailhead',
   '/schedule',
+  '/race-day/lap-tapper',
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -95,7 +96,13 @@ self.addEventListener('fetch', (event) => {
           caches
             .match(request)
             .then((m) => m || caches.match(request, { ignoreSearch: true }))
-            .then((m) => m || caches.match('/trailhead')),
+            .then(
+              (m) =>
+                m ||
+                (url.pathname.startsWith('/race-day/lap-tapper')
+                  ? caches.match('/race-day/lap-tapper')
+                  : caches.match('/trailhead')),
+            ),
         ),
     );
   }
