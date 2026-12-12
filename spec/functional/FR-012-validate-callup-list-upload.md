@@ -2,6 +2,9 @@
 id: FR-012
 title: "Accept and validate call-up list XLSX upload"
 type: FR
+object: integration
+tags:
+  - integration
 relationships:
   - target: "ix://switchback/squadlogic/US-001"
     type: "implements"

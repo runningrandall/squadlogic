@@ -2,6 +2,7 @@
 id: FR-005
 title: "Generate team wave schedule grouped by wave and category"
 type: FR
+object: process
 relationships:
   - target: "ix://switchback/squadlogic/US-002"
     type: "implements"

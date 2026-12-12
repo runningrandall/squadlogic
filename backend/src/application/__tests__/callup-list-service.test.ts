@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { trace } from '../../test-utils/trace.js';
 import ExcelJS from 'exceljs';
 import { CallUpListService } from '../callup-list-service.js';
 import type { EventPublisher } from '../../ports/event-publisher.js';
@@ -54,6 +55,7 @@ function fakePublisher(): EventPublisher {
 describe('CallUpListService', () => {
   describe('importCallUpList', () => {
     it('flattens participants and builds a category schedule map', async () => {
+      trace("FR-012-AC-1", "NFR-002-AC-1", "NFR-002-AC-2", "NFR-002-AC-3");
       const service = new CallUpListService(fakePublisher());
       const result = await service.importCallUpList(await makeFixture());
 
@@ -69,6 +71,7 @@ describe('CallUpListService', () => {
     });
 
     it('applies eventName/eventLocation overrides', async () => {
+      trace("FR-012-AC-6");
       const service = new CallUpListService(fakePublisher());
       const result = await service.importCallUpList(await makeFixture(), {
         eventName: 'UTAH HS MTB 2025 - REGION 5',
@@ -132,6 +135,7 @@ describe('CallUpListService', () => {
 
   describe('getTeamList', () => {
     it('counts participants per team and includes zero-count teams', () => {
+      trace("FR-004-AC-1");
       const service = new CallUpListService(fakePublisher());
       const list = service.getTeamList(
         ['Lehi HS', 'Skyridge HS', 'Springville HS'],
