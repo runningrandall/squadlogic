@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
+import { LeagueRulesetDynamoRepository } from '../../adapters/league-ruleset-dynamo-repository.js';
 import { ObligationDynamoRepository } from '../../adapters/obligation-dynamo-repository.js';
 import { ObligationService } from '../../application/obligation-service.js';
 import {
@@ -14,7 +15,8 @@ import { validate } from '../../lib/validation.js';
 function createObligationService(): ObligationService {
   const repository = new ObligationDynamoRepository();
   const eventPublisher = new EventBridgePublisher();
-  return new ObligationService(repository, eventPublisher);
+  const rulesetRepository = new LeagueRulesetDynamoRepository();
+  return new ObligationService(repository, eventPublisher, rulesetRepository);
 }
 
 function parseSeasonYear(raw: string | undefined): number {
