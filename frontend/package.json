@@ -13,20 +13,20 @@
     "lint": "eslint src/"
   },
   "dependencies": {
-    "@aws-amplify/ui-react": "^6.7.0",
-    "@next/env": "^16.2.2",
-    "@swc/helpers": "^0.5.21",
-    "aws-amplify": "^6.12.0",
-    "next": "^16.0.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "@aws-amplify/ui-react": "^6.15.8",
+    "@next/env": "^16.5.1",
+    "@swc/helpers": "^0.5.24",
+    "aws-amplify": "^6.22.2",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "styled-jsx": "^5.1.7"
   },
   "devDependencies": {
-    "@next/eslint-plugin-next": "^16.1.6",
-    "@tailwindcss/postcss": "^4.2.2",
+    "@next/eslint-plugin-next": "^16.5.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^6.6.0",
-    "@testing-library/react": "^16.1.0",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -35,9 +35,9 @@
     "eslint": "^9",
     "eslint-config-next": "^16",
     "jsdom": "^25.0.0",
-    "tailwindcss": "^4.2.2",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.7",
-    "typescript-eslint": "^8.57.0",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^2.1.0"
   }
 }
