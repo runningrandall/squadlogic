@@ -32,6 +32,7 @@ import athleteTrainingRoutes from './handlers/athlete-training/routes.js';
 import athleteGoalRoutes from './handlers/athlete-goals/routes.js';
 import onboardingRoutes from './handlers/onboarding/routes.js';
 import setupChecklistRoutes from './handlers/setup-checklist/routes.js';
+import petitionRoutes from './handlers/petitions/routes.js';
 
 export async function buildApp() {
   const app = fastify({ logger: false });
@@ -70,6 +71,7 @@ export async function buildApp() {
   await app.register(athleteGoalRoutes);
   await app.register(onboardingRoutes);
   await app.register(setupChecklistRoutes);
+  await app.register(petitionRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 
