@@ -29,7 +29,7 @@
     "@fastify/cors": "^11.0.0",
     "@fastify/sensible": "^6.0.3",
     "aws-jwt-verify": "^4.0.1",
-    "electrodb": "^2.14.3",
+    "electrodb": "^3.9.3",
     "exceljs": "^4.4.0",
     "fastify": "^5.2.1",
     "fastify-plugin": "^5.0.3",
