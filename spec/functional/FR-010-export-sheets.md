@@ -2,6 +2,9 @@
 id: FR-010
 title: "Export schedule to Google Sheets"
 type: FR
+object: integration
+tags:
+  - integration
 relationships:
   - target: "ix://switchback/squadlogic/US-004"
     type: "implements"
