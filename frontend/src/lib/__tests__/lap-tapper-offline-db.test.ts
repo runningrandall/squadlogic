@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LAP_TAPPER_DB_NAME,
   clearAllLapTapperData,
+  clearLapTapperOfflineData,
   computeLapSplitFromClock,
   deleteLapTapperSession,
   enqueueLapTapperMutation,
@@ -316,6 +317,12 @@ describe('lap-tapper-offline-db', () => {
     expect(await listPendingLapTapperMutations()).toHaveLength(1);
 
     await clearAllLapTapperData();
+    expect(mockIdb._dumpStore(LAP_TAPPER_DB_NAME, 'sessions')).toHaveLength(0);
+    expect(mockIdb._dumpStore(LAP_TAPPER_DB_NAME, 'outbox')).toHaveLength(0);
+
+    await saveLapTapperSession(makeSession('race-clear-2'));
+    await enqueueLapTapperMutation(makeOutboxItem('m-clear-2', 2000));
+    await clearLapTapperOfflineData();
     expect(mockIdb._dumpStore(LAP_TAPPER_DB_NAME, 'sessions')).toHaveLength(0);
     expect(mockIdb._dumpStore(LAP_TAPPER_DB_NAME, 'outbox')).toHaveLength(0);
 

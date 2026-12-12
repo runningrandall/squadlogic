@@ -430,7 +430,7 @@ export class AuthStack extends cdk.Stack {
           description: 'TeamAdmin: all actions within own team',
           statement: [
             'permit (principal in SquadLogic::Role::"TeamAdmin", action, resource)',
-            'when { principal.organizationId == resource.organizationId && principal.teamId == resource.teamId };',
+            'when { principal.organizationId == resource.organizationId && (principal.teamId == "" || resource.teamId == "" || principal.teamId == resource.teamId) };',
           ].join('\n'),
         },
       },
@@ -444,7 +444,7 @@ export class AuthStack extends cdk.Stack {
           description: 'TeamManager: View, Create, Update within own team',
           statement: [
             'permit (principal in SquadLogic::Role::"TeamManager", action in [SquadLogic::Action::"View", SquadLogic::Action::"Create", SquadLogic::Action::"Update"], resource)',
-            'when { principal.organizationId == resource.organizationId && principal.teamId == resource.teamId };',
+            'when { principal.organizationId == resource.organizationId && (principal.teamId == "" || resource.teamId == "" || principal.teamId == resource.teamId) };',
           ].join('\n'),
         },
       },
@@ -458,7 +458,7 @@ export class AuthStack extends cdk.Stack {
           description: 'TeamUser: View within own team',
           statement: [
             'permit (principal in SquadLogic::Role::"TeamUser", action in [SquadLogic::Action::"View"], resource)',
-            'when { principal.organizationId == resource.organizationId && principal.teamId == resource.teamId };',
+            'when { principal.organizationId == resource.organizationId && (principal.teamId == "" || resource.teamId == "" || principal.teamId == resource.teamId) };',
           ].join('\n'),
         },
       },
@@ -472,7 +472,7 @@ export class AuthStack extends cdk.Stack {
           description: 'Athlete: View within own team',
           statement: [
             'permit (principal in SquadLogic::Role::"Athlete", action in [SquadLogic::Action::"View"], resource)',
-            'when { principal.organizationId == resource.organizationId && principal.teamId == resource.teamId };',
+            'when { principal.organizationId == resource.organizationId && (principal.teamId == "" || resource.teamId == "" || principal.teamId == resource.teamId) };',
           ].join('\n'),
         },
       },
@@ -486,7 +486,7 @@ export class AuthStack extends cdk.Stack {
           description: 'RideLeader: View roster, groups, and medical cards within own team',
           statement: [
             'permit (principal in SquadLogic::Role::"RideLeader", action in [SquadLogic::Action::"View"], resource)',
-            'when { principal.organizationId == resource.organizationId && principal.teamId == resource.teamId };',
+            'when { principal.organizationId == resource.organizationId && (principal.teamId == "" || resource.teamId == "" || principal.teamId == resource.teamId) };',
           ].join('\n'),
         },
       },
@@ -500,7 +500,7 @@ export class AuthStack extends cdk.Stack {
           description: 'RideLeader: Create and Update field-ops resources within own team',
           statement: [
             'permit (principal in SquadLogic::Role::"RideLeader", action in [SquadLogic::Action::"Create", SquadLogic::Action::"Update"], resource is SquadLogic::Resource)',
-            'when { principal.organizationId == resource.organizationId && principal.teamId == resource.teamId };',
+            'when { principal.organizationId == resource.organizationId && (principal.teamId == "" || resource.teamId == "" || principal.teamId == resource.teamId) };',
           ].join('\n'),
         },
       },

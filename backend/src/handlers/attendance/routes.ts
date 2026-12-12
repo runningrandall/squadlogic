@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { AthleteDynamoRepository } from '../../adapters/athlete-dynamo-repository.js';
 import { AttendanceDynamoRepository } from '../../adapters/attendance-dynamo-repository.js';
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
@@ -7,6 +7,7 @@ import { GroupMemberDynamoRepository } from '../../adapters/group-member-dynamo-
 import { PracticeEventDynamoRepository } from '../../adapters/practice-event-dynamo-repository.js';
 import { AttendanceService } from '../../application/attendance-service.js';
 import { AttendanceBatchSchema } from '../../domain/attendance.js';
+import { requirePermission } from '../../lib/authorize.js';
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
@@ -38,12 +39,16 @@ export default async function attendanceRoutes(
 
   fastify.addHook('preHandler', requireOrgContext());
 
-  fastify.post(
+  fastify.post<{ Params: { eventId: string }; Body: unknown }>(
     '/events/:eventId/attendance/batch',
-    async (
-      request: FastifyRequest<{ Params: { eventId: string }; Body: unknown }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'Create',
+        'Resource',
+        (req) => (req.params as { eventId: string }).eventId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole(...TRAILHEAD_ROLES)(request);
       const dto = validate(AttendanceBatchSchema, request.body);
       const result = await service.syncBatch(
@@ -56,12 +61,16 @@ export default async function attendanceRoutes(
     },
   );
 
-  fastify.get(
+  fastify.get<{ Params: { eventId: string } }>(
     '/events/:eventId/attendance',
-    async (
-      request: FastifyRequest<{ Params: { eventId: string } }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'View',
+        'Resource',
+        (req) => (req.params as { eventId: string }).eventId,
+      ),
+    },
+    async (request, reply) => {
       const items = await service.listByEvent(
         request.organizationId,
         request.params.eventId,
@@ -70,12 +79,16 @@ export default async function attendanceRoutes(
     },
   );
 
-  fastify.get(
+  fastify.get<{ Params: { eventId: string } }>(
     '/events/:eventId/trailhead-pack',
-    async (
-      request: FastifyRequest<{ Params: { eventId: string } }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'View',
+        'Resource',
+        (req) => (req.params as { eventId: string }).eventId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole(...TRAILHEAD_ROLES)(request);
       const pack = await service.getTrailheadPack(
         request.organizationId,
@@ -85,12 +98,16 @@ export default async function attendanceRoutes(
     },
   );
 
-  fastify.get(
+  fastify.get<{ Params: { athleteId: string } }>(
     '/athletes/:athleteId/attendance',
-    async (
-      request: FastifyRequest<{ Params: { athleteId: string } }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'View',
+        'Resource',
+        (req) => (req.params as { athleteId: string }).athleteId,
+      ),
+    },
+    async (request, reply) => {
       const items = await service.listByAthlete(
         request.organizationId,
         request.params.athleteId,
