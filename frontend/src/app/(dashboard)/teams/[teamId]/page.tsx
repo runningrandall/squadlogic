@@ -134,6 +134,13 @@ export default function TeamDetailPage() {
           <p className="text-sm text-gray-500 mt-1">Create and track team challenges</p>
         </Link>
         <Link
+          href={`/teams/${teamId}/rulesets`}
+          className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:border-blue-300 hover:shadow-md transition-all"
+        >
+          <h3 className="text-lg font-semibold text-gray-900">League Rulesets</h3>
+          <p className="text-sm text-gray-500 mt-1">Configure league presets, eligibility thresholds, and categories</p>
+        </Link>
+        <Link
           href={`/teams/${teamId}`}
           className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:border-blue-300 hover:shadow-md transition-all"
         >

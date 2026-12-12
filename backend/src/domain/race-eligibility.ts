@@ -8,6 +8,7 @@ export const RaceEligibilityAthleteInputSchema = z.object({
 
 export const CheckRaceEligibilitySchema = z.object({
   seasonYear: z.number().int().min(2020).max(2100).optional(),
+  teamId: z.string().min(1).max(120).optional(),
   athletes: z.array(RaceEligibilityAthleteInputSchema).max(500),
 });
 export type CheckRaceEligibilityDto = z.output<typeof CheckRaceEligibilitySchema>;

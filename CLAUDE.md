@@ -99,6 +99,12 @@ All entities share DynamoDB table `TeamManager-Table-{stage}` (`pk`, `sk`, `gsi1
 | **RiderActivity** | `entities/rider-activity.ts` | `[organizationId, athleteId]` / `[activityDate, externalId]` | `byTeam`: `[organizationId, teamId]` / `[activityDate, athleteId]` | Optional Strava aggregate totals ONLY (`distanceMeters`, `elevationGainMeters`, `movingTimeSeconds`, `sportType`) — **zero GPS polylines or coordinates stored** |
 | **WaveConfig** | `entities/wave-config.ts` | `GLOBAL` / wave key | — | League wave grouping & lap defaults for Race Day |
 | **TeamBranding** | `entities/team-branding.ts` | user/team scoped | — | Logo URL & brand colors for Race Day PDFs |
+| **TeamBrandProfile** | `entities/team-brand-profile.ts` | `[organizationId, teamId]` / `[]` | `byPublicSlug`: `[publicSlug]` / `[]` | White-label team branding, custom colors, S3 logo, and public Team Hub slug |
+| **Invitation** | `entities/invitation.ts` | `[organizationId]` / `[invitationId]` | `byCode`: `[code]` / `[invitationId]` | Self-serve onboarding invite codes & role assignments (`byEmail` on GSI2) |
+| **Petition** | `entities/petition.ts` | `[organizationId, petitionId]` / `[]` | `byTeam`: `[organizationId, teamId]` / `[createdAt, petitionId]` | Ride-group move & league category petitions with evidence snapshots (`byAthlete` on GSI2) |
+| **RaceResult** | `entities/race-result.ts` | `[organizationId, raceId]` / `[athleteId]` | `byTeam`: `[organizationId, teamId]` / `[raceDate, raceId, athleteId]` | Official race finishes, call-up positions, team points & lap splits (`byAthlete` on GSI2) |
+| **PracticeTemplate** | `entities/practice-template.ts` | `[organizationId, templateId]` / `[]` | `byOrganization`: `[organizationId]` / `[category, templateId]` | Reusable structured practice plans & drill libraries |
+| **LeagueRuleset** | `entities/league-ruleset.ts` | `[organizationId]` / `[teamId]` | — (query primary partition `[organizationId]`) | Configurable per-org (`ORG_DEFAULT`) and per-team league rulesets, eligibility thresholds, category ladders, series stages & presets |
 
 ## Key Domain Guardrails
 
