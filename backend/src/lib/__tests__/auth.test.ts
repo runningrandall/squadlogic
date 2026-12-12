@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import authPlugin, { getHighestRole, ROLE_PRIORITY } from '../auth.js';
+import { trace } from '../../test-utils/trace.js';
 
 describe('getHighestRole', () => {
   it('returns SuperAdmin when present', () => {
@@ -29,6 +30,7 @@ describe('auth plugin (dev/test mode)', () => {
     await app.register(authPlugin);
     app.get('/test', async (request) => ({
       userId: request.userId,
+      userEmail: request.userEmail,
       organizationId: request.organizationId,
       userRole: request.userRole,
       userGroups: request.userGroups,
@@ -116,6 +118,7 @@ describe('auth plugin (production mode)', () => {
     await app.register(freshAuthPlugin);
     app.get('/test', async (request) => ({
       userId: request.userId,
+      userEmail: request.userEmail,
       organizationId: request.organizationId,
       userRole: request.userRole,
       userGroups: request.userGroups,
@@ -195,5 +198,61 @@ describe('auth plugin (production mode)', () => {
     const body = res.json();
     expect(body.userGroups).toEqual([]);
     expect(body.userRole).toBe('Athlete');
+  });
+
+  it('ignores spoofed x-organization-id and x-team-id headers in production JWT mode', async () => {
+    trace("NFR-003-AC-1");
+    mockVerify.mockResolvedValue({
+      sub: 'user-unonboarded',
+      username: 'new-user',
+      'cognito:groups': ['OrgUser'],
+    });
+
+    const app = await buildProdApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/test',
+      headers: {
+        authorization: 'Bearer valid-token',
+        'x-organization-id': 'victim-org-999',
+        'x-team-id': 'victim-team-999',
+        'x-user-email': 'new-user@example.com',
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.userId).toBe('user-unonboarded');
+    expect(body.organizationId).toBe('');
+    expect(body.teamId).toBeUndefined();
+    expect(body.userEmail).toBe('new-user@example.com');
+  });
+
+  it('resolves organizationId and teamId strictly from verified JWT claims even when spoofed headers differ', async () => {
+    trace("NFR-003-AC-1");
+    mockVerify.mockResolvedValue({
+      sub: 'user-org-a',
+      email: 'coach@org-a.com',
+      'cognito:groups': ['TeamAdmin'],
+      'custom:organizationId': 'org-a',
+      'custom:teamId': 'team-a',
+    });
+
+    const app = await buildProdApp();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/test',
+      headers: {
+        authorization: 'Bearer valid-token',
+        'x-organization-id': 'org-b',
+        'x-team-id': 'team-b',
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.organizationId).toBe('org-a');
+    expect(body.teamId).toBe('team-a');
+    expect(body.userEmail).toBe('coach@org-a.com');
   });
 });

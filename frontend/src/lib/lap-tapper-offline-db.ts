@@ -355,3 +355,7 @@ export async function clearAllLapTapperData(): Promise<void> {
     // Ignore IndexedDB cleanup errors in unsupported/private environments
   }
 }
+
+export async function clearLapTapperOfflineData(): Promise<void> {
+  await clearAllLapTapperData();
+}

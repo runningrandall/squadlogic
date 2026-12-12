@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { AthleteDynamoRepository } from '../../adapters/athlete-dynamo-repository.js';
 import { AthleteService } from '../../application/athlete-service.js';
@@ -9,6 +9,7 @@ import {
 import { created, noContent, success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
+import { requirePermission } from '../../lib/authorize.js';
 
 function createAthleteService(): AthleteService {
   const repository = new AthleteDynamoRepository();
@@ -24,12 +25,10 @@ export default async function athleteRoutes(
   // All athlete routes require org context
   fastify.addHook('preHandler', requireOrgContext());
 
-  fastify.post(
+  fastify.post<{ Body: unknown }>(
     '/athletes',
-    async (
-      request: FastifyRequest<{ Body: unknown }>,
-      reply,
-    ) => {
+    { preHandler: requirePermission('Create', 'Resource', () => 'athletes') },
+    async (request, reply) => {
       await requireRole('SuperAdmin', 'OrgAdmin', 'OrgManager')(request);
       const dto = validate(CreateAthleteSchema, request.body);
       const athlete = await service.createAthlete(request.organizationId, dto);
@@ -37,14 +36,10 @@ export default async function athleteRoutes(
     },
   );
 
-  fastify.get(
+  fastify.get<{ Querystring: { cursor?: string; limit?: string } }>(
     '/athletes',
-    async (
-      request: FastifyRequest<{
-        Querystring: { cursor?: string; limit?: string };
-      }>,
-      reply,
-    ) => {
+    { preHandler: requirePermission('View', 'Resource', () => 'athletes') },
+    async (request, reply) => {
       const { cursor, limit } = request.query;
       const result = await service.listAthletes(request.organizationId, {
         cursor,
@@ -54,12 +49,16 @@ export default async function athleteRoutes(
     },
   );
 
-  fastify.get(
+  fastify.get<{ Params: { athleteId: string } }>(
     '/athletes/:athleteId',
-    async (
-      request: FastifyRequest<{ Params: { athleteId: string } }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'View',
+        'Resource',
+        (req) => (req.params as { athleteId: string }).athleteId,
+      ),
+    },
+    async (request, reply) => {
       const athlete = await service.getAthlete(
         request.organizationId,
         request.params.athleteId,
@@ -68,15 +67,16 @@ export default async function athleteRoutes(
     },
   );
 
-  fastify.put(
+  fastify.put<{ Params: { athleteId: string }; Body: unknown }>(
     '/athletes/:athleteId',
-    async (
-      request: FastifyRequest<{
-        Params: { athleteId: string };
-        Body: unknown;
-      }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'Update',
+        'Resource',
+        (req) => (req.params as { athleteId: string }).athleteId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole('SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager')(request);
       const dto = validate(UpdateAthleteSchema, request.body);
       const athlete = await service.updateAthlete(
@@ -88,12 +88,16 @@ export default async function athleteRoutes(
     },
   );
 
-  fastify.delete(
+  fastify.delete<{ Params: { athleteId: string } }>(
     '/athletes/:athleteId',
-    async (
-      request: FastifyRequest<{ Params: { athleteId: string } }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'Delete',
+        'Resource',
+        (req) => (req.params as { athleteId: string }).athleteId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole('SuperAdmin', 'OrgAdmin')(request);
       await service.deleteAthlete(
         request.organizationId,

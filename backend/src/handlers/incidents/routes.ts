@@ -1,8 +1,9 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { IncidentDynamoRepository } from '../../adapters/incident-dynamo-repository.js';
 import { IncidentService } from '../../application/incident-service.js';
 import { CreateIncidentSchema, UpdateIncidentSchema } from '../../domain/incident.js';
+import { requirePermission } from '../../lib/authorize.js';
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { created, success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
@@ -29,12 +30,18 @@ export default async function incidentRoutes(
 
   fastify.addHook('preHandler', requireOrgContext());
 
-  fastify.post(
+  fastify.post<{ Params: { teamId: string }; Body: unknown }>(
     '/teams/:teamId/incidents',
-    async (
-      request: FastifyRequest<{ Params: { teamId: string }; Body: unknown }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'Create',
+        'Resource',
+        (req) => (req.params as { teamId: string }).teamId,
+        undefined,
+        (req) => (req.params as { teamId: string }).teamId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole(...MANAGER_ROLES, 'RideLeader')(request);
       const dto = validate(CreateIncidentSchema, request.body);
       const incident = await service.reportIncident(
@@ -47,15 +54,21 @@ export default async function incidentRoutes(
     },
   );
 
-  fastify.get(
+  fastify.get<{
+    Params: { teamId: string };
+    Querystring: { cursor?: string; limit?: string };
+  }>(
     '/teams/:teamId/incidents',
-    async (
-      request: FastifyRequest<{
-        Params: { teamId: string };
-        Querystring: { cursor?: string; limit?: string };
-      }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'View',
+        'Resource',
+        (req) => (req.params as { teamId: string }).teamId,
+        undefined,
+        (req) => (req.params as { teamId: string }).teamId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole(...MANAGER_ROLES)(request);
       const result = await service.listByTeam(
         request.organizationId,
@@ -69,12 +82,16 @@ export default async function incidentRoutes(
     },
   );
 
-  fastify.put(
+  fastify.put<{ Params: { incidentId: string }; Body: unknown }>(
     '/incidents/:incidentId',
-    async (
-      request: FastifyRequest<{ Params: { incidentId: string }; Body: unknown }>,
-      reply,
-    ) => {
+    {
+      preHandler: requirePermission(
+        'Update',
+        'Resource',
+        (req) => (req.params as { incidentId: string }).incidentId,
+      ),
+    },
+    async (request, reply) => {
       await requireRole(...MANAGER_ROLES)(request);
       const dto = validate(UpdateIncidentSchema, request.body);
       const incident = await service.updateIncident(

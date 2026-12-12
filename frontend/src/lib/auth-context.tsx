@@ -23,6 +23,7 @@ import {
 } from 'aws-amplify/auth';
 import { Hub } from 'aws-amplify/utils';
 import { clearAllOfflineData } from '@/lib/trailhead-offline-db';
+import { clearLapTapperOfflineData } from '@/lib/lap-tapper-offline-db';
 
 const ROLE_PRIORITY = [
   'SuperAdmin',
@@ -144,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ) {
         loadUser();
       } else if (payload.event === 'signedOut') {
-        void clearAllOfflineData();
+        void Promise.all([clearAllOfflineData(), clearLapTapperOfflineData()]);
         setUser(null);
       }
     });
@@ -207,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const handleSignOut = useCallback(async () => {
-    await clearAllOfflineData();
+    await Promise.all([clearAllOfflineData(), clearLapTapperOfflineData()]);
     try {
       await amplifySignOut();
     } finally {

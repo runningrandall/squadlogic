@@ -6,8 +6,6 @@ import {
 import type { AuthorizationPort, AuthorizationRequest } from '../ports/authorization.js';
 import { logger } from '../lib/logger.js';
 
-const POLICY_STORE_ID = process.env.POLICY_STORE_ID ?? '';
-
 function toSdkAttributeValue(val: { string?: string; long?: number; boolean?: boolean }): AttributeValue {
   if (val.string !== undefined) return { string: val.string };
   if (val.long !== undefined) return { long: val.long };
@@ -16,11 +14,20 @@ function toSdkAttributeValue(val: { string?: string; long?: number; boolean?: bo
 }
 
 export class VerifiedPermissionsAdapter implements AuthorizationPort {
-  private readonly client = new VerifiedPermissionsClient({});
+  private readonly policyStoreId: string;
+  private readonly client: Pick<VerifiedPermissionsClient, 'send'>;
+
+  constructor(
+    policyStoreId = process.env.POLICY_STORE_ID ?? '',
+    client: Pick<VerifiedPermissionsClient, 'send'> = new VerifiedPermissionsClient({}),
+  ) {
+    this.policyStoreId = policyStoreId;
+    this.client = client;
+  }
 
   async isAuthorized(request: AuthorizationRequest): Promise<boolean> {
     const command = new IsAuthorizedCommand({
-      policyStoreId: POLICY_STORE_ID,
+      policyStoreId: this.policyStoreId,
       principal: {
         entityType: request.principal.entityType,
         entityId: request.principal.entityId,

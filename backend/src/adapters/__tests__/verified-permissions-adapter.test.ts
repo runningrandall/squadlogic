@@ -160,4 +160,22 @@ describe('VerifiedPermissionsAdapter', () => {
     const call = (IsAuthorizedCommand as any).mock.calls[0][0];
     expect(call.entities).toBeUndefined();
   });
+
+  it('uses explicit policyStoreId and injected client when provided', async () => {
+    const injectedSend = vi.fn().mockResolvedValue({ decision: 'ALLOW' });
+    const customAdapter = new VerifiedPermissionsAdapter('ps-custom-123', {
+      send: injectedSend,
+    });
+
+    const allowed = await customAdapter.isAuthorized({
+      principal: { entityType: 'SquadLogic::User', entityId: 'user-1' },
+      action: { actionType: 'SquadLogic::Action', actionId: 'View' },
+      resource: { entityType: 'SquadLogic::Resource', entityId: 'res-1' },
+    });
+
+    expect(allowed).toBe(true);
+    expect(injectedSend).toHaveBeenCalledTimes(1);
+    const call = (IsAuthorizedCommand as any).mock.calls[0][0];
+    expect(call.policyStoreId).toBe('ps-custom-123');
+  });
 });
