@@ -13,6 +13,9 @@ const mockService = {
 vi.mock('../../../adapters/obligation-dynamo-repository.js', () => ({
   ObligationDynamoRepository: vi.fn(),
 }));
+vi.mock('../../../adapters/league-ruleset-dynamo-repository.js', () => ({
+  LeagueRulesetDynamoRepository: vi.fn(),
+}));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
   EventBridgePublisher: vi.fn(),
 }));

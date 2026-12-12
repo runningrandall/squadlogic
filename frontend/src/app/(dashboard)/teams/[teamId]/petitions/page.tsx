@@ -147,7 +147,7 @@ const PETITION_TYPE_STYLES: Record<PetitionType, string> = {
   category_downgrade: 'bg-purple-50 text-purple-800 border-purple-200',
 };
 
-const NICA_CATEGORIES = [
+const DEFAULT_NICA_CATEGORIES = [
   '6th Grade Boys',
   '6th Grade Girls',
   '7th Grade Boys',
@@ -163,6 +163,14 @@ const NICA_CATEGORIES = [
   'Varsity Boys',
   'Varsity Girls',
 ];
+
+interface EffectiveRulesetCategoriesResponse {
+  ruleset?: {
+    leagueName?: string;
+    sportDiscipline?: string;
+    categoryLadder?: { id: string; name: string; rank: number }[];
+  };
+}
 
 function formatSeconds(sec: number | null | undefined): string {
   if (sec === null || sec === undefined) return '—';
@@ -263,6 +271,7 @@ export default function TeamPetitionsPage() {
   const [petitions, setPetitions] = useState<Petition[]>([]);
   const [athletes, setAthletes] = useState<BoardRiderOption[]>([]);
   const [groups, setGroups] = useState<BoardGroupOption[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>(DEFAULT_NICA_CATEGORIES);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
@@ -349,6 +358,34 @@ export default function TeamPetitionsPage() {
       loadData(true);
     }
   }, [isAuthenticated, teamId, loadData]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadRulesetCategories() {
+      try {
+        const res = await api.get<EffectiveRulesetCategoriesResponse>(
+          `/league-rulesets/effective?teamId=${encodeURIComponent(teamId)}`,
+        );
+        const ladder = res?.ruleset?.categoryLadder;
+        if (active && Array.isArray(ladder) && ladder.length > 0) {
+          const sorted = [...ladder].sort((a, b) => a.rank - b.rank);
+          const names = sorted.map((c) => c.name.trim()).filter(Boolean);
+          if (names.length > 0) {
+            setCategoryOptions(names);
+          }
+        }
+      } catch {
+        // Gracefully fall back to default Utah NICA categories
+      }
+    }
+
+    if (isAuthenticated && teamId) {
+      loadRulesetCategories();
+    }
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, teamId]);
 
   const selectedAthlete = useMemo(
     () => athletes.find((a) => a.athleteId === selectedAthleteId) ?? null,
@@ -741,7 +778,7 @@ export default function TeamPetitionsPage() {
                   />
                 </div>
                 <datalist id="nica-categories">
-                  {NICA_CATEGORIES.map((cat) => (
+                  {categoryOptions.map((cat) => (
                     <option key={cat} value={cat} />
                   ))}
                 </datalist>

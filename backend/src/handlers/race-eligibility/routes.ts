@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { AthleteDynamoRepository } from '../../adapters/athlete-dynamo-repository.js';
+import { LeagueRulesetDynamoRepository } from '../../adapters/league-ruleset-dynamo-repository.js';
 import { ObligationDynamoRepository } from '../../adapters/obligation-dynamo-repository.js';
 import { RaceEligibilityService } from '../../application/race-eligibility-service.js';
 import { CheckRaceEligibilitySchema } from '../../domain/race-eligibility.js';
@@ -11,6 +12,7 @@ function createRaceEligibilityService(): RaceEligibilityService {
   return new RaceEligibilityService(
     new AthleteDynamoRepository(),
     new ObligationDynamoRepository(),
+    new LeagueRulesetDynamoRepository(),
   );
 }
 

@@ -12,6 +12,9 @@ vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({
 vi.mock('../../../adapters/obligation-dynamo-repository.js', () => ({
   ObligationDynamoRepository: vi.fn(),
 }));
+vi.mock('../../../adapters/league-ruleset-dynamo-repository.js', () => ({
+  LeagueRulesetDynamoRepository: vi.fn(),
+}));
 vi.mock('../../../application/race-eligibility-service.js', () => ({
   RaceEligibilityService: vi.fn(() => mockService),
 }));

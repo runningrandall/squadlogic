@@ -130,10 +130,32 @@ const sampleSubmittedPetition: Petition = {
   submittedBy: 'admin-1',
 };
 
-function mockInitialLoad(petitions: Petition[] = [sampleDraftPetition, sampleSubmittedPetition]) {
-  mockApi.get
-    .mockResolvedValueOnce({ items: petitions })
-    .mockResolvedValueOnce(sampleBoard);
+function mockInitialLoad(
+  petitions: Petition[] = [sampleDraftPetition, sampleSubmittedPetition],
+  customCategories?: { id: string; name: string; rank: number }[],
+) {
+  mockApi.get.mockImplementation(async (path: string) => {
+    if (path.startsWith('/league-rulesets/effective')) {
+      if (customCategories) {
+        return {
+          ruleset: {
+            leagueName: 'Junior Cyclocross',
+            sportDiscipline: 'cyclocross',
+            categoryLadder: customCategories,
+          },
+          source: 'team',
+        };
+      }
+      return { ruleset: { categoryLadder: [] }, source: 'default' };
+    }
+    if (path.endsWith('/petitions')) {
+      return { items: petitions };
+    }
+    if (path.endsWith('/ride-group-board')) {
+      return sampleBoard;
+    }
+    return {};
+  });
 }
 
 describe('TeamPetitionsPage', () => {
@@ -176,9 +198,23 @@ describe('TeamPetitionsPage', () => {
   });
 
   it('creates a new ride-group petition with auto-detected current group', async () => {
-    mockInitialLoad([]);
-    mockApi.post.mockResolvedValueOnce(sampleDraftPetition);
-    mockInitialLoad([sampleDraftPetition]);
+    let currentPetitions: Petition[] = [];
+    mockApi.get.mockImplementation(async (path: string) => {
+      if (path.startsWith('/league-rulesets/effective')) {
+        return { ruleset: { categoryLadder: [] }, source: 'default' };
+      }
+      if (path.endsWith('/petitions')) {
+        return { items: currentPetitions };
+      }
+      if (path.endsWith('/ride-group-board')) {
+        return sampleBoard;
+      }
+      return {};
+    });
+    mockApi.post.mockImplementationOnce(async () => {
+      currentPetitions = [sampleDraftPetition];
+      return sampleDraftPetition;
+    });
 
     render(<TeamPetitionsPage />);
 
@@ -289,5 +325,31 @@ describe('TeamPetitionsPage', () => {
     expect(text).toContain('Rank #2 of 18');
     expect(text).toContain('Skill Rubric Average: 3.75 / 4.0');
     expect(text).toContain('CTL 34.2 | ATL 38.5 | TSB -4.3');
+  });
+
+  it('populates category petition datalist from effective team league ruleset', async () => {
+    mockInitialLoad([], [
+      { id: 'cx-1', name: 'Junior 13-14', rank: 1 },
+      { id: 'cx-2', name: 'Junior 15-16', rank: 2 },
+      { id: 'cx-3', name: 'Cat 4', rank: 3 },
+    ]);
+
+    render(<TeamPetitionsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '+ New Petition' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '+ New Petition' }));
+    fireEvent.change(screen.getByLabelText('Petition Type'), {
+      target: { value: 'category_upgrade' },
+    });
+
+    await waitFor(() => {
+      const options = Array.from(
+        document.querySelectorAll('#nica-categories option'),
+      ).map((el) => el.getAttribute('value'));
+      expect(options).toEqual(['Junior 13-14', 'Junior 15-16', 'Cat 4']);
+    });
   });
 });
