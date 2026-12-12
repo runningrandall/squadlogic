@@ -207,4 +207,4 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 
 - **Computed Test Matrix:** Traceability is computed via `quoin matrix` from acceptance criterion IDs (`FR-XXX-AC-N`, `NFR-XXX-AC-N`) and `@agent-ix/ix-trace-ts/vitest` `trace(...)` markers in automated tests. Do not hand-maintain `spec/tests.md`.
 - **QA Gates:** Run `quoin validate --strict` to verify repository QA gates, and `/spec-review` / `/spec-to-plan` for new feature development.
-- **References:** ISO/IEC/IEEE 29148, [CLAUDE.md](../CLAUDE.md), [docs/architecture.md](../docs/architecture.md).
+- **References:** ISO/IEC/IEEE 29148, [AGENTS.md](../AGENTS.md), [docs/architecture.md](../docs/architecture.md).
