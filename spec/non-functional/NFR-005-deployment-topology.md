@@ -20,7 +20,7 @@ The system SHALL deploy as three stage-isolated AWS CDK v2 stacks (`AuthStack`, 
 
 ## Rationale
 
-Clean stage isolation allows every `dev` → `main` pull request to deploy and smoke-test against live AWS `dev` infrastructure without risking production data, secrets, or user pools.
+Clean stage isolation allows every merged PR on `main` to deploy and smoke-test automatically in live AWS `dev` infrastructure before manual approval promotes it to `prod` without risking production data, secrets, or user pools.
 
 ## Measurement and Evaluation
 
@@ -39,7 +39,7 @@ Clean stage isolation allows every `dev` → `main` pull request to deploy and s
 | ID | Criteria | Verification |
 |---|---|---|
 | NFR-005-AC-1 | `cdk synth -c stageName=dev` and `cdk synth -c stageName=prod` both succeed with stage-qualified resource names and zero secret/table collisions. | Test |
-| NFR-005-AC-2 | Opening a PR from `dev` to `main` deploys to `dev` only; merging to `main` runs semantic-release and deploys to `prod`. | Inspection |
+| NFR-005-AC-2 | PRs targeting `main` run validation only; merging to `main` auto-deploys `dev`, and promoting to `prod` requires `production` environment approval before deploying and running `semantic-release`. | Inspection |
 | NFR-005-AC-3 | All Lambda handlers bundle cleanly with Node.js 22 runtime and pass CDK unit assertions. | Test |
 
 ## Dependencies

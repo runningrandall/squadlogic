@@ -1,1 +1,21 @@
-pnpm lint
+#!/usr/bin/env sh
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$STAGED" ] && exit 0
+
+RAN=0
+if printf '%s\n' "$STAGED" | grep -q '^backend/'; then
+  pnpm --filter backend run lint
+  RAN=1
+fi
+if printf '%s\n' "$STAGED" | grep -q '^frontend/'; then
+  pnpm --filter frontend run lint
+  RAN=1
+fi
+if printf '%s\n' "$STAGED" | grep -q '^infra/'; then
+  pnpm --filter infra run lint
+  RAN=1
+fi
+
+if [ "$RAN" -eq 0 ]; then
+  echo "pre-commit: no workspace code staged, skipping ESLint."
+fi

@@ -22,30 +22,34 @@ permissions:
   issues: write
   pull-requests: write
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   NODE_VERSION: '22'
   AWS_REGION: us-east-1
 
 # ════════════════════════════════════════════════
-# Pipeline flow:
+# Trunk-Based Two-Environment Pipeline (dev + prod):
 #
-#   PR (dev -> main):         lint + test -> build (dev + prod synth) -> deploy-dev + smoke test
-#   Push to main:             lint + test -> build (dev + prod synth) -> release -> deploy-prod + smoke test
-#   Manual workflow_dispatch: lint + test -> build (dev + prod synth) -> deploy-dev or deploy-prod + smoke test
+#   PR -> main:               lint (+ quoin) + test (95% cov) -> build (dev + prod CDK synth)
+#   Push/merge to main:       lint + test -> build -> deploy-dev (+ smoke test) -> [approval gate] -> deploy-prod (+ smoke test + semantic-release)
+#   Manual workflow_dispatch: lint + test -> build -> deploy-dev OR [approval gate] deploy-prod
 #
 # ════════════════════════════════════════════════
 
 jobs:
   # ──────────────────────────────────────────────
-  # Lint all workspaces
+  # Lint all workspaces + Quoin spec validation
   # ──────────────────────────────────────────────
   lint:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -65,9 +69,9 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -80,16 +84,16 @@ jobs:
         run: pnpm --filter infra run test
 
   # ──────────────────────────────────────────────
-  # Build + CDK synth
+  # Build + CDK synth (dev & prod)
   # ──────────────────────────────────────────────
   build:
     name: Build
     runs-on: ubuntu-latest
     needs: [lint, test]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -107,31 +111,30 @@ jobs:
         run: npx cdk synth -c stageName=prod
 
   # ──────────────────────────────────────────────
-  # Deploy DEV (PR from dev -> main)
+  # Deploy DEV (auto on push to main, or manual dev dispatch)
   # ──────────────────────────────────────────────
   deploy-dev:
     name: Deploy Dev
     runs-on: ubuntu-latest
     needs: [build]
     if: >-
-      (github.event_name == 'pull_request' && github.head_ref == 'dev') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && (inputs.target_stage == 'dev' || inputs.target_stage == ''))
     environment: dev
     concurrency:
       group: deploy-dev
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # ── Assume AWS role ──
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -139,7 +142,6 @@ jobs:
       - name: Build backend
         run: pnpm --filter backend run build
 
-      # ── Deploy Auth + Infra stacks first (creates Cognito, API Gateway, etc.) ──
       - name: Deploy Auth & Infra stacks
         working-directory: infra
         run: |
@@ -149,7 +151,6 @@ jobs:
             -c googleClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }} \
             --require-approval never
 
-      # ── Fetch CDK outputs (Cognito IDs, table name, etc.) ──
       - name: Fetch stack outputs
         id: outputs
         run: |
@@ -170,7 +171,6 @@ jobs:
         env:
           APP_URL: ${{ vars.APP_URL }}
 
-      # ── Build frontend with CDK outputs injected (standalone mode) ──
       - name: Build frontend
         env:
           NEXT_PUBLIC_API_URL: ${{ steps.outputs.outputs.API_URL }}
@@ -186,7 +186,6 @@ jobs:
           pnpm --filter frontend run build
           cp frontend/lambda-handler.js frontend/.next/standalone/lambda-handler.js
 
-      # ── Deploy Frontend stack (Lambda with standalone build) ──
       - name: Deploy Frontend stack
         working-directory: infra
         run: |
@@ -194,7 +193,6 @@ jobs:
             -c stageName=dev \
             --require-approval never
 
-      # ── Sync static assets to S3 + invalidate CDN ──
       - name: Deploy static assets
         run: |
           BUCKET=$(aws cloudformation describe-stacks \
@@ -213,7 +211,6 @@ jobs:
           [ -n "$DIST_ID" ] && aws cloudfront create-invalidation \
             --distribution-id "$DIST_ID" --paths "/*"
 
-      # ── Post-deploy API health smoke test ──
       - name: API health smoke test
         env:
           API_URL: ${{ steps.outputs.outputs.API_URL }}
@@ -228,59 +225,35 @@ jobs:
           echo "Dev API health check passed."
 
   # ──────────────────────────────────────────────
-  # Semantic Release (push to main)
-  # ──────────────────────────────────────────────
-  release:
-    name: Release
-    runs-on: ubuntu-latest
-    needs: [build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    env:
-      HUSKY: '0'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Semantic Release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release
-
-  # ──────────────────────────────────────────────
-  # Deploy PROD (after release, on push to main)
+  # Deploy PROD + GitHub Release (approval-gated via `production` environment)
   # ──────────────────────────────────────────────
   deploy-prod:
     name: Deploy Prod
     runs-on: ubuntu-latest
-    needs: [build, release]
+    needs: [build, deploy-dev]
     if: >-
-      always() && (
-        (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.release.result == 'success') ||
-        (github.event_name == 'workflow_dispatch' && inputs.target_stage == 'prod' && needs.build.result == 'success')
+      always() && needs.build.result == 'success' && (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.deploy-dev.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.target_stage == 'prod')
       )
     environment: production
     concurrency:
       group: deploy-prod
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # ── Assume AWS role ──
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -288,7 +261,6 @@ jobs:
       - name: Build backend
         run: pnpm --filter backend run build
 
-      # ── Deploy Auth + Infra stacks first ──
       - name: Deploy Auth & Infra stacks
         working-directory: infra
         run: |
@@ -298,7 +270,6 @@ jobs:
             -c googleClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }} \
             --require-approval never
 
-      # ── Fetch CDK outputs ──
       - name: Fetch stack outputs
         id: outputs
         run: |
@@ -319,7 +290,6 @@ jobs:
         env:
           APP_URL: ${{ vars.APP_URL }}
 
-      # ── Build frontend with CDK outputs (standalone mode) ──
       - name: Build frontend
         env:
           NEXT_PUBLIC_API_URL: ${{ steps.outputs.outputs.API_URL }}
@@ -335,7 +305,6 @@ jobs:
           pnpm --filter frontend run build
           cp frontend/lambda-handler.js frontend/.next/standalone/lambda-handler.js
 
-      # ── Deploy Frontend stack (Lambda with standalone build) ──
       - name: Deploy Frontend stack
         working-directory: infra
         run: |
@@ -343,7 +312,6 @@ jobs:
             -c stageName=prod \
             --require-approval never
 
-      # ── Sync static assets to S3 + invalidate CDN ──
       - name: Deploy static assets
         run: |
           BUCKET=$(aws cloudformation describe-stacks \
@@ -362,7 +330,6 @@ jobs:
           [ -n "$DIST_ID" ] && aws cloudfront create-invalidation \
             --distribution-id "$DIST_ID" --paths "/*"
 
-      # ── Post-deploy API health smoke test ──
       - name: API health smoke test
         env:
           API_URL: ${{ steps.outputs.outputs.API_URL }}
@@ -375,3 +342,10 @@ jobs:
           curl -fsS --retry 3 --retry-delay 5 --retry-all-errors "${API_URL%/}/health"
           echo ""
           echo "Prod API health check passed."
+
+      - name: Semantic Release (tag & GitHub Release)
+        if: github.ref == 'refs/heads/main'
+        env:
+          HUSKY: '0'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release

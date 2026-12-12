@@ -22,9 +22,14 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ```bash
 pnpm dev                  # Start Next.js dev server
+pnpm dev:local            # Start local DynamoDB + backend + frontend
+pnpm check                # Fast pre-PR check (lint + typecheck + quoin validate --strict)
 pnpm build                # Build all workspaces (tsc + next build)
 pnpm test                 # Test all workspaces
 pnpm lint                 # Lint all workspaces
+pnpm typecheck            # Type-check backend, frontend, and infra
+pnpm quoin:validate       # Validate Quoin QA gates
+pnpm quoin:matrix         # Compute requirement-to-test traceability matrix
 pnpm commit               # Commitizen conventional commit
 pnpm generate             # Plop code generator
 
@@ -135,6 +140,11 @@ Specifications live in `spec/` (`spec/spec.md` as `component_type: application`,
   - `quoin validate --strict` — verify repository QA gates (also runs in CI)
   - `quoin matrix` — inspect computed criterion traceability across `spec/` and tests
 
-## CI/CD Pipeline
+## CI/CD Pipeline & Contributing
 
-Leverage a `dev` branch for test deployment and `main` branch for prod. `dev` is a persistent branch and merging to `main` triggers prod deploy. Opening a PR from `dev` to `main` triggers dev deploy. Feature branches stack cleanly off `dev` / `main` during local development.
+SquadLogic uses a **trunk-based two-environment (`dev` + `prod`) workflow** on a single long-lived `main` branch (see `CONTRIBUTING.md` and `docs/deployment.md`):
+
+- **Feature/fix branches** branch directly off `origin/main` and open PRs targeting `main`.
+- Every PR to `main` runs `Lint` (+ `quoin validate --strict`), `Test` (≥95% backend coverage, frontend, infra), and `Build` (`dev` + `prod` CDK synth).
+- Merging to `main` automatically deploys AWS **`dev`** (+ `/health` smoke test) and pauses at the GitHub **`production`** environment approval gate.
+- Approving the `production` gate deploys AWS **`prod`** (+ `/health` smoke test) and cuts a GitHub Release via `semantic-release`.

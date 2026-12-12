@@ -1,1 +1,33 @@
-pnpm test
+#!/usr/bin/env sh
+set -e
+
+BASE_REF=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD~1 2>/dev/null || true)
+if [ -n "$BASE_REF" ]; then
+  CHANGED=$(git diff --name-only "$BASE_REF"...HEAD)
+else
+  CHANGED=""
+fi
+
+if command -v quoin >/dev/null 2>&1; then
+  if [ -z "$CHANGED" ] || printf '%s\n' "$CHANGED" | grep -qE '^(spec/|\.github/)'; then
+    quoin validate --strict
+  fi
+fi
+
+RAN=0
+if printf '%s\n' "$CHANGED" | grep -q '^backend/'; then
+  pnpm --filter backend run test
+  RAN=1
+fi
+if printf '%s\n' "$CHANGED" | grep -q '^frontend/'; then
+  pnpm --filter frontend run test
+  RAN=1
+fi
+if printf '%s\n' "$CHANGED" | grep -q '^infra/'; then
+  pnpm --filter infra run test
+  RAN=1
+fi
+
+if [ "$RAN" -eq 0 ]; then
+  echo "pre-push: no workspace code changed since origin/main, skipping unit tests (CI runs full suite)."
+fi

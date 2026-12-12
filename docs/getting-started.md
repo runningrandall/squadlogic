@@ -13,6 +13,7 @@ Ensure the following are installed on your machine:
 | **Docker** | Latest | Local DynamoDB |
 | **AWS CLI** | v2 | AWS resource management and deployment |
 | **Git** | Latest | Version control |
+| **Quoin CLI** *(recommended)* | >= 0.40.1 | Spec validation & test traceability (`npm install -g @agent-ix/quoin @agent-ix/ix-flow`) |
 
 ### Verify Installations
 
@@ -58,10 +59,10 @@ AWS_ACCESS_KEY_ID=local
 AWS_SECRET_ACCESS_KEY=local
 
 # DynamoDB Table
-TABLE_NAME=SquadLogicTable-dev
+TABLE_NAME=TeamManager-Table-dev
 
 # EventBridge (local dev - events are logged but not published)
-EVENT_BUS_NAME=squadlogic-events-dev
+EVENT_BUS_NAME=TeamManager-Events-dev
 
 # Stage
 STAGE_NAME=dev
@@ -79,6 +80,18 @@ NEXT_PUBLIC_API_URL=http://localhost:3001
 NEXT_PUBLIC_USER_POOL_ID=<your-user-pool-id>
 NEXT_PUBLIC_USER_POOL_CLIENT_ID=<your-user-pool-client-id>
 ```
+
+## Quick Local Bootstrap (One Command)
+
+Once prerequisites and `.env` files are configured, start DynamoDB Local, backend, and frontend together:
+
+```bash
+pnpm dev:local    # Start everything
+pnpm dev:restart  # Restart backend/frontend
+pnpm dev:stop     # Stop services
+```
+
+Or follow the step-by-step manual setup below:
 
 ## Local DynamoDB Setup
 
@@ -98,7 +111,7 @@ This runs `docker compose up -d dynamodb-local`, starting DynamoDB Local on port
 node scripts/init-local-db.js
 ```
 
-This creates the `SquadLogicTable-dev` table with the primary key (`pk`/`sk`) and both Global Secondary Indexes (`gsi1` and `gsi2`).
+This creates the `TeamManager-Table-dev` table with the primary key (`pk`/`sk`), both Global Secondary Indexes (`gsi1` and `gsi2`), and TTL.
 
 ### 3. Seed Sample Data
 
@@ -114,7 +127,7 @@ This populates the local table with sample organizations and related data for de
 aws dynamodb list-tables --endpoint-url http://localhost:8000
 ```
 
-You should see `SquadLogicTable-dev` in the output.
+You should see `TeamManager-Table-dev` in the output.
 
 ## Running the Backend
 
@@ -168,7 +181,7 @@ pnpm --filter backend run test
 # With watch mode
 pnpm --filter backend run test:watch
 
-# With coverage (enforces 90% threshold)
+# With coverage (enforces 95% threshold)
 pnpm --filter backend run test:coverage
 ```
 
@@ -192,7 +205,10 @@ Infrastructure tests use Jest (not Vitest) for CDK snapshot and assertion testin
 ## Linting
 
 ```bash
-# All workspaces
+# Fast pre-PR check (lint + typecheck + quoin validate --strict)
+pnpm check
+
+# All workspaces lint
 pnpm lint
 
 # Workspace-specific

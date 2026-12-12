@@ -1,0 +1,31 @@
+name: Bug Report
+description: Report a defect in dev, prod, or local development
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Production
+        - Dev
+        - Local
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear summary of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Navigate to ...
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true

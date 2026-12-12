@@ -1,224 +1,94 @@
 # Deployment
 
-This document covers the CI/CD pipeline, CDK infrastructure stacks, and deployment procedures for SquadLogic.
+This document covers SquadLogic's two-environment (`dev` + `prod`) CI/CD pipeline, AWS CDK v2 stacks, and deployment procedures.
+
+---
 
 ## CI/CD Pipeline Overview
 
-SquadLogic uses GitHub Actions for continuous integration and deployment with a two-branch strategy.
+SquadLogic uses GitHub Actions (`.github/workflows/ci-cd.yml`) with a **trunk-based `main` workflow** and two AWS environments (**`dev`** and **`production`**):
 
-### Branch Strategy
-
-```
-feature branches ──▶ dev (staging) ──▶ main (production)
+```text
+feature/fix branches ──▶ PR to main (CI checks) ──▶ merge to main (auto Deploy Dev) ──▶ approval gate (Deploy Prod + Release)
 ```
 
-| Branch | Environment | Trigger |
+| Event / Action | Environments | Pipeline Jobs |
 |---|---|---|
-| `dev` | Staging | Opening a PR from `dev` to `main` triggers a dev deployment |
-| `main` | Production | Merging to `main` triggers a production deployment |
-| Feature branches | Local only | Develop locally, merge to `dev` for staging |
+| **PR targeting `main`** | None (validation only) | `Lint` (ESLint + `quoin validate --strict`), `Test` (backend ≥95% coverage, frontend, infra), `Build` (`tsc`, `next build`, `cdk synth` for `dev` & `prod`) |
+| **Push / merge to `main`** | `dev` (automatic) → `production` (approval-gated) | Checks → `Deploy Dev` + `/health` smoke test → waits for manual approval on GitHub `production` environment → `Deploy Prod` + `/health` smoke test + `semantic-release` |
+| **Manual `workflow_dispatch`** | `dev` or `prod` | Checks → deploys chosen stage (`prod` still requires `production` environment approval) |
 
-### Pipeline Steps
+### Why Only `dev` and `prod`?
 
-On every push and PR, the CI pipeline runs:
+- Every merged PR is verified live in AWS **`dev`** automatically within minutes — no separate `dev` branch to merge back or keep in sync.
+- Multiple PRs can accumulate and be tested in **`dev`** before clicking **Approve and deploy** on the latest run's `production` gate.
+- `semantic-release` runs inside `Deploy Prod` only *after* production health checks succeed, tagging `main` and publishing GitHub Release notes without pushing bot commits back to `main`.
 
-1. **Install** -- `pnpm install` (cached)
-2. **Lint** -- `pnpm lint` across all workspaces
-3. **Test** -- `pnpm test` across all workspaces (with coverage thresholds)
-4. **Build** -- `pnpm build` across all workspaces
-5. **CDK Synth** -- `pnpm --filter infra run synth` to validate CloudFormation templates
-6. **Deploy** -- `pnpm --filter infra run deploy` (on deploy triggers only)
-
-### Workflow
-
-1. Create a feature branch from `dev`.
-2. Develop and test locally.
-3. Push to origin and open a PR against `dev`.
-4. CI runs lint, tests, and build checks.
-5. Merge to `dev`. Opening a PR from `dev` to `main` triggers a staging deployment.
-6. Validate in staging.
-7. Merge `dev` to `main` to trigger a production deployment.
+---
 
 ## CDK Stacks
 
-SquadLogic's infrastructure is defined in three AWS CDK stacks, managed from the `infra/` workspace.
+Infrastructure is defined in `infra/` across three stage-isolated AWS CDK v2 stacks (`stageName` = `dev` or `prod`):
 
-### Stack Dependency Graph
+```text
+TeamManager-Auth-{stage}
+        │
+        │ userPoolId / userPoolArn
+        ▼
+TeamManager-Infra-{stage}
 
-```
-AuthStack
-    │
-    │ exports: userPoolArn
-    ▼
-InfraStack
-    │
-    │ (independent)
-    │
-FrontendStack
+TeamManager-Frontend-{stage}  (independent)
 ```
 
-`InfraStack` depends on `AuthStack` (it receives the `userPoolArn`). `FrontendStack` is independent.
+### 1. `TeamManager-Auth-{stage}`
+- **Amazon Cognito User Pool** with email sign-in, Google OAuth IdP (when configured), Pre Sign-Up email auto-linking Lambda, and Pre Token Generation Lambda (`organizationId` claim injection).
+- **Cognito Groups:** `SuperAdmin`, `OrgAdmin`, `OrgManager`, `OrgUser`, `TeamAdmin`, `TeamManager`, `RideLeader`, `TeamUser`, `Athlete`.
+- **Amazon Verified Permissions (Cedar)** policy store for fine-grained RBAC (including scoped `RideLeader` permissions).
 
-### AuthStack
+### 2. `TeamManager-Infra-{stage}`
+- **DynamoDB Single Table** (`TeamManager-Table-{stage}`) with `pk`/`sk`, `gsi1pk-gsi1sk-index`, `gsi2pk-gsi2sk-index`, and `ttl` attribute (ElectroDB).
+- **Fastify API Lambda** (`BackendFn`, Node.js 22) behind API Gateway + WAF rate limiting.
+- **Async Eventing:** EventBridge (`TeamManager-Events-{stage}`) → SQS (`TeamManager-TeamsSync-{stage}` + `TeamsSyncDLQ`) → `TeamsSyncFn` Lambda.
+- **Scheduled Jobs:** EventBridge Scheduler → `ScheduledJobsFn` Lambda (daily Strava sync + Friday `#Coaches` briefing).
+- **Storage & Secrets:** S3 Logos Bucket, per-org Secrets Manager blobs (`squadlogic/org/{organizationId}/secrets`), and CloudWatch alarms + ops dashboard (`TeamsSyncDLQ > 0`, API 5xx).
 
-**Purpose**: User authentication and authorization infrastructure.
+### 3. `TeamManager-Frontend-{stage}`
+- **Next.js 16 Standalone Lambda** + **S3 Static Assets Bucket** (`_next/static/*`, immutable cache) behind **CloudFront** (with automated invalidation on deploy).
 
-**Resources**:
-- **Cognito User Pool** (`squadlogic-users-{stage}`)
-  - Email-based sign-in with self-registration
-  - Password policy: 8+ chars, upper, lower, digits, symbols
-  - Custom attribute: `organizationId`
-  - Account recovery via email
-- **User Pool Client** (`squadlogic-client-{stage}`)
-  - SRP and password auth flows
-- **User Pool Groups**: SuperAdmin, Admin, Manager, User, Servicer, Coach
+---
 
-**Planned additions**:
-- Verified Permissions (Cedar) policy store
-- Pre Token Generation Lambda trigger for `organizationId` injection
+## Stage-Specific Behavior
 
-**Outputs**:
-- `UserPoolId`
-- `UserPoolClientId`
-
-### InfraStack
-
-**Purpose**: Core backend infrastructure.
-
-**Resources**:
-- **DynamoDB Table** (`SquadLogicTable-{stage}`)
-  - Partition key: `pk` (String)
-  - Sort key: `sk` (String)
-  - Billing: PAY_PER_REQUEST (on-demand)
-  - GSI1: `gsi1pk`/`gsi1sk` (cross-entity lookups within an org)
-  - GSI2: `gsi2pk`/`gsi2sk` (cross-org super admin queries)
-  - Point-in-time recovery: enabled in prod, disabled in dev
-- **EventBridge Event Bus** (`squadlogic-events-{stage}`)
-- **S3 Bucket** (`squadlogic-uploads-{stage}-{accountId}`)
-  - Block all public access
-  - S3-managed encryption
-
-**Planned additions**:
-- API Gateway with WAF
-- Lambda functions for entity handlers
-- Secrets Manager permissions for `squadlogic/org/*/secrets`
-
-**Outputs**:
-- `TableName`
-- `EventBusName`
-
-### FrontendStack
-
-**Purpose**: Static frontend hosting.
-
-**Resources**:
-- **S3 Bucket** (`squadlogic-frontend-{stage}-{accountId}`)
-  - Block all public access
-  - S3-managed encryption
-- **CloudFront Distribution**
-  - Origin Access Control (OAC) for secure S3 access
-  - HTTPS redirect
-  - Optimized caching policy
-  - SPA error handling (403/404 -> /index.html)
-
-**Outputs**:
-- `DistributionDomainName`
-- `BucketName`
-
-## Stage Configuration
-
-The CDK app reads the `stageName` context variable to determine the deployment environment:
-
-```bash
-# Deploy to dev (default)
-cdk deploy --all
-
-# Deploy to a specific stage
-cdk deploy --all -c stageName=prod
-```
-
-### Stage-Specific Behavior
-
-| Setting | Dev | Production |
+| Setting | `dev` | `prod` |
 |---|---|---|
-| DynamoDB removal policy | DESTROY | RETAIN |
+| DynamoDB removal policy | `DESTROY` | `RETAIN` |
 | DynamoDB point-in-time recovery | Disabled | Enabled |
-| S3 removal policy | DESTROY | RETAIN |
-| S3 auto-delete objects | Enabled | Disabled |
-| Cognito removal policy | DESTROY | RETAIN |
+| S3 removal policy | `DESTROY` | `RETAIN` |
+| Cognito removal policy | `DESTROY` | `RETAIN` |
+| GitHub Environment approval | Automatic on merge to `main` | Manual approval required (`production` environment) |
 
-All resources are tagged with `project: squadlogic` and `stage: {stageName}`.
+---
 
-## Manual Deployment
+## Manual Deployment & Emergency Operations
 
-### Prerequisites
-
-- AWS CLI configured with appropriate credentials
-- CDK CLI installed (`npm install -g aws-cdk` or via the infra workspace)
-- All environment variables set
-
-### Steps
+For backup admin (`TX`) onboarding and break-glass manual deployments, see [docs/runbooks/tx-onboarding-and-deploy.md](runbooks/tx-onboarding-and-deploy.md).
 
 ```bash
-# 1. Build all workspaces
-pnpm build
+# Synthesize CloudFormation templates locally
+cd infra
+npx cdk synth -c stageName=dev
+npx cdk synth -c stageName=prod
 
-# 2. Synthesize CloudFormation templates (validates infrastructure)
-pnpm --filter infra run synth
-
-# 3. Deploy all stacks
-pnpm --filter infra run deploy
-
-# Or deploy individual stacks
-cdk deploy SquadLogic-AuthStack-dev
-cdk deploy SquadLogic-InfraStack-dev
-cdk deploy SquadLogic-FrontendStack-dev
+# Deploy individual stacks (requires AWS credentials)
+npx cdk deploy TeamManager-Auth-dev TeamManager-Infra-dev -c stageName=dev
+npx cdk deploy TeamManager-Frontend-dev -c stageName=dev
 ```
 
-### First-Time Deployment
-
-If this is the first CDK deployment to the AWS account/region, you need to bootstrap:
+### Teardown (`dev` only)
 
 ```bash
-cdk bootstrap aws://<account-id>/<region>
+cd infra
+npx cdk destroy --all -c stageName=dev
 ```
 
-### Post-Deployment
-
-After deployment, note the stack outputs:
-
-- **UserPoolId** and **UserPoolClientId** -- Needed for frontend Amplify configuration
-- **TableName** -- DynamoDB table name for backend configuration
-- **EventBusName** -- EventBridge bus for event publishing
-- **DistributionDomainName** -- CloudFront URL for accessing the frontend
-
-Update your environment variables and frontend configuration with these values.
-
-## Environment Configuration
-
-### Backend Environment Variables (Production)
-
-| Variable | Description | Source |
-|---|---|---|
-| `TABLE_NAME` | DynamoDB table name | CDK output: `TableName` |
-| `EVENT_BUS_NAME` | EventBridge bus name | CDK output: `EventBusName` |
-| `AWS_REGION` | AWS region | Deployment region |
-| `STAGE_NAME` | Deployment stage | `dev` or `prod` |
-
-### Frontend Environment Variables (Production)
-
-| Variable | Description | Source |
-|---|---|---|
-| `NEXT_PUBLIC_API_URL` | Backend API endpoint | API Gateway URL |
-| `NEXT_PUBLIC_USER_POOL_ID` | Cognito User Pool ID | CDK output: `UserPoolId` |
-| `NEXT_PUBLIC_USER_POOL_CLIENT_ID` | Cognito Client ID | CDK output: `UserPoolClientId` |
-
-## Teardown
-
-To destroy all resources in a dev environment:
-
-```bash
-cdk destroy --all -c stageName=dev
-```
-
-Production resources use `RETAIN` removal policies and require manual cleanup for DynamoDB tables, S3 buckets, and Cognito User Pools.
+Production resources use `RETAIN` policies and must be cleaned up intentionally in AWS Console/CLI if ever decommissioned.
