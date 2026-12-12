@@ -1,7 +1,13 @@
 import { ObligationService } from '../obligation-service.js';
+import {
+  ORG_DEFAULT_TEAM_ID,
+  buildDefaultLeagueRuleset,
+  type LeagueRuleset,
+} from '../../domain/league-ruleset.js';
 import { NotFoundError } from '../../lib/errors.js';
 import type { ObligationRepository } from '../../ports/obligation-repository.js';
 import type { EventPublisher } from '../../ports/event-publisher.js';
+import type { LeagueRulesetRepository } from '../../ports/league-ruleset-repository.js';
 
 const mockRepo: vi.Mocked<ObligationRepository> = {
   upsert: vi.fn(),
@@ -104,5 +110,81 @@ describe('ObligationService', () => {
 
     mockRepo.getByAthleteAndSeason.mockResolvedValueOnce(null);
     await expect(service.deleteObligation('org-1', 2027, 'missing')).rejects.toThrow(NotFoundError);
+  });
+
+  it('uses team override, org default, and fallback thresholds when rulesetRepo is injected', async () => {
+    const mockRulesetRepo: vi.Mocked<LeagueRulesetRepository> = {
+      get: vi.fn(),
+      listByOrganization: vi.fn(),
+      upsert: vi.fn(),
+      delete: vi.fn(),
+    };
+    const svc = new ObligationService(mockRepo, mockPublisher, mockRulesetRepo);
+
+    const cxRuleset: LeagueRuleset = {
+      ...buildDefaultLeagueRuleset('org-1', 'team-cx'),
+      requiredTrailWorkHours: 0,
+      requiredTeamShifts: 1,
+      requiredLeagueShifts: 0,
+      requireRegistrationVerified: true,
+      registrationSystemLabel: 'USA Cycling',
+    };
+    const coloradoOrgRuleset: LeagueRuleset = {
+      ...buildDefaultLeagueRuleset('org-1', ORG_DEFAULT_TEAM_ID),
+      requiredTrailWorkHours: 4,
+      requiredTeamShifts: 1,
+      requiredLeagueShifts: 1,
+    };
+
+    // Upsert with team override (0 trail hrs, 1 team shift, 0 league shifts -> eligible)
+    const cxRecord = {
+      ...baseRecord,
+      teamId: 'team-cx',
+      trailWorkHours: 0,
+      teamShiftsCompleted: 1,
+      leagueShiftsCompleted: 0,
+    };
+    mockRepo.upsert.mockResolvedValueOnce(cxRecord);
+    mockRulesetRepo.get.mockResolvedValueOnce(cxRuleset);
+    const upserted = await svc.upsertObligation('org-1', 2027, 'ath-1', {
+      teamId: 'team-cx',
+      pitzoneVerified: true,
+      trailWorkHours: 0,
+      teamShiftsCompleted: 1,
+      leagueShiftsCompleted: 0,
+    });
+    expect(upserted.raceEligible).toBe(true);
+
+    // Get falling back from missing team override to org default (4 trail hrs required -> 3 hrs ineligible)
+    mockRepo.getByAthleteAndSeason.mockResolvedValueOnce({ ...baseRecord, teamId: 'team-mtb' });
+    mockRulesetRepo.get.mockResolvedValueOnce(null);
+    mockRulesetRepo.get.mockResolvedValueOnce(coloradoOrgRuleset);
+    const fetched = await svc.getObligation('org-1', 2027, 'ath-1');
+    expect(fetched.raceEligible).toBe(false);
+
+    // Get falling back to default Utah NICA when neither team nor org ruleset saved
+    mockRepo.getByAthleteAndSeason.mockResolvedValueOnce({ ...baseRecord, teamId: '' });
+    mockRulesetRepo.get.mockResolvedValueOnce(null);
+    const fallbackFetched = await svc.getObligation('org-1', 2027, 'ath-1');
+    expect(fallbackFetched.raceEligible).toBe(true);
+
+    // listBySeason resolves per-team override and org default in one query
+    mockRepo.listBySeason.mockResolvedValueOnce({
+      items: [cxRecord, { ...baseRecord, athleteId: 'ath-2', teamId: 'team-other' }],
+      cursor: undefined,
+    });
+    mockRulesetRepo.listByOrganization.mockResolvedValueOnce([
+      coloradoOrgRuleset,
+      cxRuleset,
+    ]);
+    const listed = await svc.listBySeason('org-1', 2027);
+    expect(listed.items[0].raceEligible).toBe(true);
+    expect(listed.items[1].raceEligible).toBe(false);
+
+    // listBySeason with no saved rulesets falls back to Utah NICA default
+    mockRepo.listBySeason.mockResolvedValueOnce({ items: [baseRecord], cursor: undefined });
+    mockRulesetRepo.listByOrganization.mockResolvedValueOnce([]);
+    const listedDefault = await svc.listBySeason('org-1', 2027);
+    expect(listedDefault.items[0].raceEligible).toBe(true);
   });
 });

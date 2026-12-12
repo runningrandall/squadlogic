@@ -1,5 +1,11 @@
 import type { Athlete } from '../../domain/athlete.js';
+import {
+  ORG_DEFAULT_TEAM_ID,
+  buildDefaultLeagueRuleset,
+  type LeagueRuleset,
+} from '../../domain/league-ruleset.js';
 import type { ObligationRecord } from '../../domain/obligation.js';
+import type { LeagueRulesetRepository } from '../../ports/league-ruleset-repository.js';
 import { RaceEligibilityService } from '../race-eligibility-service.js';
 
 function makeAthlete(overrides: Partial<Athlete> = {}): Athlete {
@@ -115,5 +121,123 @@ describe('RaceEligibilityService', () => {
 
     const report = await service.checkEligibility('org-1', { athletes: [] });
     expect(report.seasonYear).toBe(new Date().getUTCFullYear());
+  });
+
+  it('uses configured league ruleset thresholds and registration system label', async () => {
+    const rulesetRepo: vi.Mocked<LeagueRulesetRepository> = {
+      get: vi.fn(),
+      listByOrganization: vi.fn(),
+      upsert: vi.fn(),
+      delete: vi.fn(),
+    };
+    const customService = new RaceEligibilityService(
+      athleteRepo,
+      obligationRepo,
+      rulesetRepo,
+    );
+
+    const cxRuleset: LeagueRuleset = {
+      ...buildDefaultLeagueRuleset('org-1', 'team-cx'),
+      registrationSystemLabel: 'USA Cycling',
+      requireRegistrationVerified: true,
+      requiredTrailWorkHours: 0,
+      requiredTeamShifts: 1,
+      requiredLeagueShifts: 0,
+    };
+
+    athleteRepo.listByOrganization.mockResolvedValueOnce({
+      items: [
+        makeAthlete({
+          athleteId: 'ath-1',
+          firstName: 'Alex',
+          lastName: 'Racer',
+          pitzoneStatus: 'verified',
+          duesStatus: 'paid',
+        }),
+        makeAthlete({
+          athleteId: 'ath-2',
+          firstName: 'Sam',
+          lastName: 'Pending',
+          pitzoneStatus: 'pending',
+          duesStatus: 'paid',
+        }),
+      ],
+    });
+    obligationRepo.listBySeason.mockResolvedValueOnce({
+      items: [
+        makeObligation({
+          athleteId: 'ath-1',
+          pitzoneVerified: true,
+          trailWorkHours: 0,
+          teamShiftsCompleted: 1,
+          leagueShiftsCompleted: 0,
+        }),
+        makeObligation({
+          athleteId: 'ath-2',
+          pitzoneVerified: false,
+          trailWorkHours: 0,
+          teamShiftsCompleted: 1,
+          leagueShiftsCompleted: 0,
+        }),
+      ],
+    });
+    rulesetRepo.get.mockResolvedValueOnce(cxRuleset);
+
+    const report = await customService.checkEligibility('org-1', {
+      seasonYear: 2027,
+      teamId: 'team-cx',
+      athletes: [
+        { firstName: 'Alex', lastName: 'Racer' },
+        { firstName: 'Sam', lastName: 'Pending' },
+      ],
+    });
+
+    expect(report.summary).toEqual({ total: 2, eligible: 1, actionNeeded: 1, unmatched: 0 });
+    expect(report.results['racer|alex'].status).toBe('eligible');
+    expect(report.results['pending|sam'].issues).toEqual([
+      'USA Cycling pending',
+      'Trail work / shifts incomplete',
+    ]);
+
+    // Org default with requireRegistrationVerified: false and zero thresholds allows unverified rider with no obligation record
+    const relaxedOrgRuleset: LeagueRuleset = {
+      ...buildDefaultLeagueRuleset('org-1', ORG_DEFAULT_TEAM_ID),
+      registrationSystemLabel: 'Club Waiver',
+      requireRegistrationVerified: false,
+      requiredTrailWorkHours: 0,
+      requiredTeamShifts: 0,
+      requiredLeagueShifts: 0,
+    };
+    athleteRepo.listByOrganization.mockResolvedValueOnce({
+      items: [
+        makeAthlete({
+          athleteId: 'ath-3',
+          firstName: 'Open',
+          lastName: 'Rider',
+          pitzoneStatus: 'pending',
+          duesStatus: 'paid',
+        }),
+      ],
+    });
+    obligationRepo.listBySeason.mockResolvedValueOnce({ items: [] });
+    rulesetRepo.get.mockResolvedValueOnce(null);
+    rulesetRepo.get.mockResolvedValueOnce(relaxedOrgRuleset);
+
+    const relaxedReport = await customService.checkEligibility('org-1', {
+      seasonYear: 2027,
+      teamId: 'team-missing',
+      athletes: [{ firstName: 'Open', lastName: 'Rider' }],
+    });
+    expect(relaxedReport.results['rider|open'].status).toBe('eligible');
+    expect(relaxedReport.results['rider|open'].issues).toEqual([]);
+
+    // Falls back to default Utah NICA when neither team nor org ruleset exists
+    athleteRepo.listByOrganization.mockResolvedValueOnce({ items: [] });
+    obligationRepo.listBySeason.mockResolvedValueOnce({ items: [] });
+    rulesetRepo.get.mockResolvedValueOnce(null);
+    const fallbackReport = await customService.checkEligibility('org-1', {
+      athletes: [],
+    });
+    expect(fallbackReport.summary.total).toBe(0);
   });
 });

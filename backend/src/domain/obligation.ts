@@ -4,6 +4,22 @@ export const REQUIRED_TRAIL_WORK_HOURS = 3;
 export const REQUIRED_TEAM_SHIFTS = 1;
 export const REQUIRED_LEAGUE_SHIFTS = 1;
 
+export interface ObligationThresholds {
+  requiredTrailWorkHours: number;
+  requiredTeamShifts: number;
+  requiredLeagueShifts: number;
+  requireRegistrationVerified: boolean;
+  registrationSystemLabel?: string;
+}
+
+export const DEFAULT_OBLIGATION_THRESHOLDS: ObligationThresholds = {
+  requiredTrailWorkHours: REQUIRED_TRAIL_WORK_HOURS,
+  requiredTeamShifts: REQUIRED_TEAM_SHIFTS,
+  requiredLeagueShifts: REQUIRED_LEAGUE_SHIFTS,
+  requireRegistrationVerified: true,
+  registrationSystemLabel: 'PitZone',
+};
+
 export interface ObligationRecord {
   organizationId: string;
   seasonYear: number;
@@ -27,19 +43,26 @@ export function computeRaceEligible(
     ObligationRecord,
     'pitzoneVerified' | 'trailWorkHours' | 'teamShiftsCompleted' | 'leagueShiftsCompleted'
   >,
+  thresholds: ObligationThresholds = DEFAULT_OBLIGATION_THRESHOLDS,
 ): boolean {
+  const registrationOk = thresholds.requireRegistrationVerified
+    ? record.pitzoneVerified
+    : true;
   return (
-    record.pitzoneVerified &&
-    record.trailWorkHours >= REQUIRED_TRAIL_WORK_HOURS &&
-    record.teamShiftsCompleted >= REQUIRED_TEAM_SHIFTS &&
-    record.leagueShiftsCompleted >= REQUIRED_LEAGUE_SHIFTS
+    registrationOk &&
+    record.trailWorkHours >= thresholds.requiredTrailWorkHours &&
+    record.teamShiftsCompleted >= thresholds.requiredTeamShifts &&
+    record.leagueShiftsCompleted >= thresholds.requiredLeagueShifts
   );
 }
 
-export function withRaceEligible(record: ObligationRecord): Obligation {
+export function withRaceEligible(
+  record: ObligationRecord,
+  thresholds: ObligationThresholds = DEFAULT_OBLIGATION_THRESHOLDS,
+): Obligation {
   return {
     ...record,
-    raceEligible: computeRaceEligible(record),
+    raceEligible: computeRaceEligible(record, thresholds),
   };
 }
 
