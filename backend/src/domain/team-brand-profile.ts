@@ -137,7 +137,7 @@ export const UpsertTeamBrandProfileSchema = z
   .superRefine((data, ctx) => {
     if (data.publicHubEnabled && !data.publicSlug) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['publicSlug'],
         message: 'A public slug is required when Public Team Hub is enabled',
       });

@@ -33,7 +33,7 @@ export const CreateOrganizationSchema = z.object({
   state: z.string().min(1).max(2),
   zip: z.string().min(5).max(10),
   timezone: z.string().default('America/Chicago'),
-  config: z.record(z.unknown()).default({}),
+  config: z.record(z.string(), z.unknown()).default({}),
 });
 
 export type CreateOrganizationDto = z.output<typeof CreateOrganizationSchema>;
@@ -48,7 +48,7 @@ export const UpdateOrganizationSchema = z.object({
   zip: z.string().min(5).max(10).optional(),
   timezone: z.string().optional(),
   status: z.enum(['active', 'inactive', 'suspended']).optional(),
-  config: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type UpdateOrganizationDto = z.infer<typeof UpdateOrganizationSchema>;

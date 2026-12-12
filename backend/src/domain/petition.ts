@@ -127,7 +127,7 @@ export const CreatePetitionSchema = z
   .superRefine((data, ctx) => {
     if (data.petitionType === 'ride_group_move' && !data.requestedGroupId) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['requestedGroupId'],
         message: 'requestedGroupId is required for ride_group_move petitions',
       });
@@ -138,7 +138,7 @@ export const CreatePetitionSchema = z
       !data.requestedCategory
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['requestedCategory'],
         message: 'requestedCategory is required for category petitions',
       });
