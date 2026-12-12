@@ -1,23 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { S3Client } from '@aws-sdk/client-s3';
 import { randomUUID } from 'node:crypto';
+import { S3LogoStorageAdapter } from '../../adapters/s3-logo-storage-adapter.js';
 import { TeamBrandingDynamoRepository } from '../../adapters/team-branding-dynamo-repository.js';
 import { TeamBrandingService } from '../../application/team-branding-service.js';
 import { CreateBrandingSchema } from '../../domain/team-branding.js';
-import { validate } from '../../lib/validation.js';
-import { success } from '../../lib/response.js';
 import { ValidationError } from '../../lib/errors.js';
-
-const LOGO_BUCKET = process.env.LOGO_BUCKET_NAME ?? 'switchback-team-logos-dev';
-
-/* v8 ignore next 4 */
-const s3Client = new S3Client(
-  process.env.DYNAMODB_ENDPOINT
-    ? { endpoint: process.env.DYNAMODB_ENDPOINT.replace('8000', '4566'), region: 'us-east-1', credentials: { accessKeyId: 'local', secretAccessKey: 'local' }, forcePathStyle: true }
-    : {},
-);
+import { requireOrgContext } from '../../lib/middleware.js';
+import { success } from '../../lib/response.js';
+import { validate } from '../../lib/validation.js';
+import type { LogoStoragePort } from '../../ports/logo-storage.js';
 
 function createBrandingService(): TeamBrandingService {
   const repository = new TeamBrandingDynamoRepository();
@@ -28,13 +19,15 @@ export default async function brandingRoutes(
   fastify: FastifyInstance,
 ): Promise<void> {
   const service = createBrandingService();
+  const logoStorage: LogoStoragePort = new S3LogoStorageAdapter();
 
-  // GET /branding — get current user's branding config
+  fastify.addHook('preHandler', requireOrgContext());
+
+  // GET /branding — get current organization's branding config
   fastify.get(
     '/branding',
     async (request: FastifyRequest, reply) => {
-      const userId = request.userId ?? 'anonymous';
-      const branding = await service.getBranding(userId);
+      const branding = await service.getBranding(request.organizationId);
 
       if (!branding) {
         return success(reply, {
@@ -47,13 +40,12 @@ export default async function brandingRoutes(
     },
   );
 
-  // PUT /branding — create or update branding
+  // PUT /branding — create or update organization branding
   fastify.put(
     '/branding',
     async (request: FastifyRequest<{ Body: unknown }>, reply) => {
-      const userId = request.userId ?? 'anonymous';
       const dto = validate(CreateBrandingSchema, request.body);
-      const branding = await service.createOrUpdateBranding(userId, dto);
+      const branding = await service.createOrUpdateBranding(request.organizationId, dto);
       return success(reply, branding);
     },
   );
@@ -67,7 +59,6 @@ export default async function brandingRoutes(
       }>,
       reply,
     ) => {
-      const userId = request.userId ?? 'anonymous';
       const { mimeType, sizeBytes, filename } = request.body as {
         mimeType: string;
         sizeBytes: number;
@@ -78,18 +69,10 @@ export default async function brandingRoutes(
       service.validateLogoFile(mimeType, sizeBytes);
 
       const ext = filename.split('.').pop() ?? 'png';
-      const key = `logos/${userId}/${randomUUID()}.${ext}`;
+      const key = `logos/${request.organizationId}/${randomUUID()}.${ext}`;
 
-      const command = new PutObjectCommand({
-        Bucket: LOGO_BUCKET,
-        Key: key,
-        ContentType: mimeType,
-      });
-
-      const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
-      const logoUrl = `https://${LOGO_BUCKET}.s3.amazonaws.com/${key}`;
-
-      return success(reply, { uploadUrl, logoUrl, key });
+      const result = await logoStorage.createPresignedUploadUrl({ key, mimeType });
+      return success(reply, result);
     },
   );
 
@@ -102,14 +85,13 @@ export default async function brandingRoutes(
       }>,
       reply,
     ) => {
-      const userId = request.userId ?? 'anonymous';
       const { logoUrl } = request.body as { logoUrl: string };
 
       if (!logoUrl) {
         throw new ValidationError('logoUrl is required.');
       }
 
-      const branding = await service.updateLogo(userId, logoUrl);
+      const branding = await service.updateLogo(request.organizationId, logoUrl);
       return success(reply, branding);
     },
   );
@@ -118,20 +100,14 @@ export default async function brandingRoutes(
   fastify.delete(
     '/branding/logo',
     async (request: FastifyRequest, reply) => {
-      const userId = request.userId ?? 'anonymous';
-      const existing = await service.getBranding(userId);
+      const existing = await service.getBranding(request.organizationId);
 
       // Delete from S3 if a logo exists
       if (existing?.logoUrl) {
-        const key = existing.logoUrl.split('.amazonaws.com/').pop();
-        if (key) {
-          await s3Client.send(
-            new DeleteObjectCommand({ Bucket: LOGO_BUCKET, Key: key }),
-          ).catch(() => {});
-        }
+        await logoStorage.deleteLogoByUrl(existing.logoUrl);
       }
 
-      const branding = await service.updateLogo(userId, null);
+      const branding = await service.updateLogo(request.organizationId, null);
       return success(reply, branding);
     },
   );

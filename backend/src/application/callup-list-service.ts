@@ -1,11 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { RaceEventMetadata, RaceParticipant } from '../domain/race-event.js';
+import type { CategorySchedule, RaceEventMetadata, RaceParticipant } from '../domain/race-event.js';
+import type { CallUpListParserPort } from '../ports/callup-list-parser.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
-import { parseCallUpList } from '../adapters/callup-list-parser.js';
-import { parseCallUpListPdf } from '../adapters/callup-list-pdf-parser.js';
-import { detectCallUpListFormat } from '../adapters/callup-list-format.js';
-import { ValidationError } from '../lib/errors.js';
-import type { CategorySchedule } from './wave-schedule-service.js';
 
 export interface CallUpListImportResult {
   metadata: RaceEventMetadata;
@@ -14,17 +10,16 @@ export interface CallUpListImportResult {
 }
 
 export class CallUpListService {
-  constructor(private readonly eventPublisher: EventPublisher) {}
+  constructor(
+    private readonly eventPublisher: EventPublisher,
+    private readonly parser: CallUpListParserPort,
+  ) {}
 
   async importCallUpList(
     buffer: Buffer,
     overrides?: { eventName?: string; eventLocation?: string },
   ): Promise<CallUpListImportResult> {
-    const format = detectCallUpListFormat(buffer);
-    if (!format) {
-      throw new ValidationError('Unsupported call-up list file. Upload a .xlsx or .pdf file.');
-    }
-    const parsed = format === 'pdf' ? await parseCallUpListPdf(buffer) : await parseCallUpList(buffer);
+    const parsed = await this.parser.parse(buffer);
 
     const participants: RaceParticipant[] = [];
     const categorySchedule: Record<string, CategorySchedule> = {};

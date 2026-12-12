@@ -1,37 +1,56 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { CallUpListUploadSchema } from '../../domain/race-event.js';
+import { CallUpListParserAdapter } from '../../adapters/callup-list-parser-adapter.js';
+import { DynamoRateLimiterAdapter } from '../../adapters/dynamo-rate-limiter-adapter.js';
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
-import { CallUpListService } from '../../application/callup-list-service.js';
-import { WaveScheduleService } from '../../application/wave-schedule-service.js';
-import { LogisticsService } from '../../application/logistics-service.js';
-import { PdfExportService } from '../../application/pdf-export-service.js';
+import { PdfKitExportRenderer } from '../../adapters/pdfkit-export-renderer.js';
+import { RaceSessionDynamoRepository } from '../../adapters/race-session-dynamo-repository.js';
+import { TeamBrandProfileDynamoRepository } from '../../adapters/team-brand-profile-dynamo-repository.js';
 import { TeamBrandingDynamoRepository } from '../../adapters/team-branding-dynamo-repository.js';
-import { TeamBrandingService } from '../../application/team-branding-service.js';
+import { TeamDynamoRepository } from '../../adapters/team-dynamo-repository.js';
 import { WaveConfigDynamoRepository } from '../../adapters/wave-config-dynamo-repository.js';
+import { CallUpListService } from '../../application/callup-list-service.js';
+import { LogisticsService } from '../../application/logistics-service.js';
+import { PdfExportService, type PdfBranding } from '../../application/pdf-export-service.js';
+import { TeamBrandingService } from '../../application/team-branding-service.js';
 import { WaveConfigService } from '../../application/wave-config-service.js';
-import { validate } from '../../lib/validation.js';
-import { success } from '../../lib/response.js';
+import { WaveScheduleService } from '../../application/wave-schedule-service.js';
+import {
+  CallUpListUploadSchema,
+  type RaceSessionData,
+  type TeamWaveSchedule,
+} from '../../domain/race-event.js';
 import { ValidationError } from '../../lib/errors.js';
-import type { TeamWaveSchedule } from '../../domain/race-event.js';
-import { setRaceSession, getRaceSession } from '../../lib/race-session-store.js';
-import type { RaceSessionData } from '../../lib/race-session-store.js';
-import { enforceRateLimit } from '../../lib/rate-limiter.js';
+import { requireOrgContext } from '../../lib/middleware.js';
+import { success } from '../../lib/response.js';
+import { validate } from '../../lib/validation.js';
+import type { RaceSessionRepository } from '../../ports/race-session-repository.js';
+import type { RateLimiterPort } from '../../ports/rate-limiter.js';
+import type { TeamBrandProfileRepository } from '../../ports/team-brand-profile-repository.js';
+import type { TeamRepository } from '../../ports/team-repository.js';
 
 const CALLUP_IMPORT_RATE_LIMIT = 100;
 const CALLUP_IMPORT_RATE_WINDOW_SECONDS = 5 * 60;
 
 function createServices() {
   const eventPublisher = new EventBridgePublisher();
+  const raceSession: RaceSessionRepository = new RaceSessionDynamoRepository();
+  const rateLimiter: RateLimiterPort = new DynamoRateLimiterAdapter();
+  const teamBrandProfile: TeamBrandProfileRepository = new TeamBrandProfileDynamoRepository();
+  const teams: TeamRepository = new TeamDynamoRepository();
   return {
-    callUpList: new CallUpListService(eventPublisher),
+    callUpList: new CallUpListService(eventPublisher, new CallUpListParserAdapter()),
     waveConfig: new WaveConfigService(
       new WaveConfigDynamoRepository(),
       eventPublisher,
     ),
     schedule: new WaveScheduleService(),
     logistics: new LogisticsService(),
-    pdf: new PdfExportService(),
+    pdf: new PdfExportService(new PdfKitExportRenderer()),
     branding: new TeamBrandingService(new TeamBrandingDynamoRepository()),
+    raceSession,
+    rateLimiter,
+    teamBrandProfile,
+    teams,
   };
 }
 
@@ -40,13 +59,16 @@ export default async function raceEventRoutes(
 ): Promise<void> {
   const services = createServices();
 
-  // In-memory cache (warm path) — falls back to DynamoDB across Lambda instances
+  fastify.addHook('preHandler', requireOrgContext());
+
+  // In-memory cache (warm path) keyed by `${organizationId}:${eventId}` —
+  // falls back to org-scoped DynamoDB RaceSession across Lambda instances.
   const importCache = new Map<string, RaceSessionData>();
 
-  // Schedule cache keyed by eventId:teamName. Short TTL rather than unbounded: an
-  // enriched schedule bakes in wave-config values (laps, groupings) at generation
-  // time, so an unbounded cache would keep serving a stale export indefinitely after
-  // a WaveConfig correction, for as long as the Lambda container stays warm.
+  // Schedule cache keyed by `${organizationId}:${eventId}:${teamName}`. Short TTL rather than
+  // unbounded: an enriched schedule bakes in wave-config values (laps, groupings) at generation
+  // time, so an unbounded cache would keep serving a stale export indefinitely after a WaveConfig
+  // correction, for as long as the Lambda container stays warm.
   const SCHEDULE_CACHE_TTL_MS = 5 * 60 * 1000;
   const scheduleCache = new Map<string, { value: TeamWaveSchedule; expiresAt: number }>();
 
@@ -64,13 +86,67 @@ export default async function raceEventRoutes(
     return entry.value;
   }
 
-  // Resolve import session: check in-memory first, then DynamoDB
-  async function resolveImport(eventId: string): Promise<RaceSessionData | null> {
-    const cached = importCache.get(eventId);
+  // Resolve import session within the caller's organization: check in-memory first, then DynamoDB
+  async function resolveImport(
+    organizationId: string,
+    eventId: string,
+  ): Promise<RaceSessionData | null> {
+    const cacheKey = `${organizationId}:${eventId}`;
+    const cached = importCache.get(cacheKey);
     if (cached) return cached;
-    const session = await getRaceSession(eventId);
-    if (session) importCache.set(eventId, session); // warm local cache
+    const session = await services.raceSession.get(organizationId, eventId);
+    if (session) importCache.set(cacheKey, session); // warm local cache
     return session;
+  }
+
+  // Resolve unified white-label Race Day branding:
+  // 1. TeamBrandProfile for explicit `teamId` or org team matching `teamName`
+  // 2. Org-scoped TeamBranding fallback
+  // 3. PdfExportService defaults (`undefined`)
+  async function resolvePdfBranding(
+    organizationId: string,
+    teamName: string,
+    teamId?: string,
+  ): Promise<PdfBranding | undefined> {
+    let resolvedTeamId = teamId;
+    if (!resolvedTeamId && teamName) {
+      const orgTeams = await services.teams
+        .listByOrganization(organizationId, { limit: 100 })
+        .catch(() => ({ items: [] }));
+      const normalized = teamName.trim().toLowerCase();
+      const matched = orgTeams.items.find(
+        (t) => t.name.trim().toLowerCase() === normalized,
+      );
+      resolvedTeamId = matched?.teamId;
+    }
+
+    if (resolvedTeamId) {
+      const teamProfile = await services.teamBrandProfile
+        .getByTeam(organizationId, resolvedTeamId)
+        .catch(() => null);
+      if (teamProfile) {
+        return {
+          teamDisplayName: teamProfile.teamDisplayName,
+          primaryColor: teamProfile.primaryColor,
+          tertiaryColor: teamProfile.tertiaryColor,
+          logoUrl: teamProfile.logoUrl,
+        };
+      }
+    }
+
+    const orgBranding = await services.branding
+      .getBranding(organizationId)
+      .catch(() => null);
+    if (orgBranding) {
+      return {
+        teamDisplayName: orgBranding.teamDisplayName,
+        primaryColor: orgBranding.primaryColor,
+        tertiaryColor: orgBranding.tertiaryColor,
+        logoUrl: orgBranding.logoUrl,
+      };
+    }
+
+    return undefined;
   }
 
   // POST /race-events/import/callup — upload a league call-up list (.xlsx or .pdf, auto-detected) and import it
@@ -82,7 +158,7 @@ export default async function raceEventRoutes(
       }>,
       reply,
     ) => {
-      await enforceRateLimit(
+      await services.rateLimiter.enforce(
         request.ip,
         CALLUP_IMPORT_RATE_LIMIT,
         CALLUP_IMPORT_RATE_WINDOW_SECONDS,
@@ -102,8 +178,8 @@ export default async function raceEventRoutes(
         participants: result.participants,
         categorySchedule: result.categorySchedule,
       };
-      importCache.set(eventId, session);
-      await setRaceSession(eventId, session);
+      importCache.set(`${request.organizationId}:${eventId}`, session);
+      await services.raceSession.set(request.organizationId, eventId, session);
 
       return success(reply, {
         eventId,
@@ -124,7 +200,7 @@ export default async function raceEventRoutes(
       request: FastifyRequest<{ Params: { eventId: string } }>,
       reply,
     ) => {
-      const cached = await resolveImport(request.params.eventId);
+      const cached = await resolveImport(request.organizationId, request.params.eventId);
       if (!cached) {
         throw new ValidationError(
           'Event not imported. Upload a call-up list first via POST /race-events/import/callup.',
@@ -150,7 +226,7 @@ export default async function raceEventRoutes(
       }>,
       reply,
     ) => {
-      const cached = await resolveImport(request.params.eventId);
+      const cached = await resolveImport(request.organizationId, request.params.eventId);
       if (!cached) {
         throw new ValidationError('Event not imported.');
       }
@@ -179,8 +255,8 @@ export default async function raceEventRoutes(
 
       const enriched = services.logistics.enrichSchedule(schedule);
 
-      // Cache for subsequent PDF export
-      cacheSchedule(`${request.params.eventId}:${body.teamName}`, enriched);
+      // Cache for subsequent PDF export, isolated by organization
+      cacheSchedule(`${request.organizationId}:${request.params.eventId}:${body.teamName}`, enriched);
 
       return success(reply, enriched);
     },
@@ -192,18 +268,22 @@ export default async function raceEventRoutes(
     async (
       request: FastifyRequest<{
         Params: { eventId: string };
-        Body: { teamName: string; variant?: 'schedule' | 'roster' | 'pocket' };
+        Body: { teamName: string; teamId?: string; variant?: 'schedule' | 'roster' | 'pocket' };
       }>,
       reply,
     ) => {
-      const cached = await resolveImport(request.params.eventId);
+      const cached = await resolveImport(request.organizationId, request.params.eventId);
       if (!cached) {
         throw new ValidationError('Event not imported.');
       }
 
-      const body = request.body as { teamName: string; variant?: 'schedule' | 'roster' | 'pocket' };
+      const body = request.body as {
+        teamName: string;
+        teamId?: string;
+        variant?: 'schedule' | 'roster' | 'pocket';
+      };
       const variant = body.variant ?? 'schedule';
-      const cacheKey = `${request.params.eventId}:${body.teamName}`;
+      const cacheKey = `${request.organizationId}:${request.params.eventId}:${body.teamName}`;
       let enriched = getCachedSchedule(cacheKey);
 
       // If no cached schedule, generate one with defaults. Pass the whole race field (not just
@@ -211,22 +291,23 @@ export default async function raceEventRoutes(
       if (!enriched) {
         const waveConfig = await services.waveConfig.getConfig();
         const schedule = services.schedule.generateSchedule(
-          body.teamName, cached.participants, waveConfig, cached.categorySchedule,
-          cached.metadata.eventName, cached.metadata.eventDate, cached.metadata.eventDates,
+          body.teamName,
+          cached.participants,
+          waveConfig,
+          cached.categorySchedule,
+          cached.metadata.eventName,
+          cached.metadata.eventDate,
+          cached.metadata.eventDates,
         );
         enriched = services.logistics.enrichSchedule(schedule);
       }
 
-      // Get branding (non-fatal — PDF generates without branding on lookup failure)
-      /* v8 ignore next */
-      const userId = request.userId ?? 'anonymous';
-      const branding = await services.branding.getBranding(userId).catch(() => null);
-      const brandingArg = branding ? {
-        teamDisplayName: branding.teamDisplayName,
-        primaryColor: branding.primaryColor,
-        tertiaryColor: branding.tertiaryColor,
-        logoUrl: branding.logoUrl,
-      } : undefined;
+      // Resolve unified white-label branding (non-fatal — PDF generates with defaults on failure)
+      const brandingArg = await resolvePdfBranding(
+        request.organizationId,
+        body.teamName,
+        body.teamId,
+      );
 
       // Generate the requested PDF variant
       const pdfBuffer = variant === 'roster'
@@ -236,7 +317,7 @@ export default async function raceEventRoutes(
           : await services.pdf.generateSchedulePdf(enriched, brandingArg, cached.metadata.eventLocation);
 
       const filename = services.pdf.generateFilename(
-        branding?.teamDisplayName ?? body.teamName,
+        brandingArg?.teamDisplayName || body.teamName,
         cached.metadata.eventDate,
         variant,
       );

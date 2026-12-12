@@ -2,7 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { trace } from '../../test-utils/trace.js';
 import ExcelJS from 'exceljs';
 import { CallUpListService } from '../callup-list-service.js';
+import { CallUpListParserAdapter } from '../../adapters/callup-list-parser-adapter.js';
 import type { EventPublisher } from '../../ports/event-publisher.js';
+
+const parser = new CallUpListParserAdapter();
 
 async function buildPdfFixture(): Promise<Buffer> {
   const PDFDocument = (await import('pdfkit')).default;
@@ -56,7 +59,7 @@ describe('CallUpListService', () => {
   describe('importCallUpList', () => {
     it('flattens participants and builds a category schedule map', async () => {
       trace("FR-012-AC-1", "NFR-002-AC-1", "NFR-002-AC-2", "NFR-002-AC-3");
-      const service = new CallUpListService(fakePublisher());
+      const service = new CallUpListService(fakePublisher(), parser);
       const result = await service.importCallUpList(await makeFixture());
 
       expect(result.participants).toHaveLength(3);
@@ -72,7 +75,7 @@ describe('CallUpListService', () => {
 
     it('applies eventName/eventLocation overrides', async () => {
       trace("FR-012-AC-6");
-      const service = new CallUpListService(fakePublisher());
+      const service = new CallUpListService(fakePublisher(), parser);
       const result = await service.importCallUpList(await makeFixture(), {
         eventName: 'UTAH HS MTB 2025 - REGION 5',
         eventLocation: 'Beaver County, UT',
@@ -84,7 +87,7 @@ describe('CallUpListService', () => {
 
     it('publishes a RaceEventImported event without blocking on failure', async () => {
       const publisher: EventPublisher = { publish: vi.fn().mockRejectedValue(new Error('boom')) };
-      const service = new CallUpListService(publisher);
+      const service = new CallUpListService(publisher, parser);
       await expect(service.importCallUpList(await makeFixture())).resolves.toBeDefined();
       expect(publisher.publish).toHaveBeenCalledWith(
         'RaceEventImported',
@@ -93,7 +96,7 @@ describe('CallUpListService', () => {
     });
 
     it('auto-detects a PDF upload and parses it the same as an xlsx upload', async () => {
-      const service = new CallUpListService(fakePublisher());
+      const service = new CallUpListService(fakePublisher(), parser);
       const result = await service.importCallUpList(await buildPdfFixture());
 
       expect(result.participants).toHaveLength(1);
@@ -115,7 +118,7 @@ describe('CallUpListService', () => {
         ['START TIME: 09/20/2025 @ 4:00 PM'],
         ['3:45 PM', 55, '85076', '5', 'JAY PARKES', '2', '7', 'Skyridge Junior Devo', 'Beginner 7th Grade Boys'],
       ]);
-      const service = new CallUpListService(fakePublisher());
+      const service = new CallUpListService(fakePublisher(), parser);
       const result = await service.importCallUpList(buffer);
 
       expect(result.participants).toHaveLength(2);
@@ -126,7 +129,7 @@ describe('CallUpListService', () => {
     });
 
     it('rejects a file that is neither xlsx nor pdf', async () => {
-      const service = new CallUpListService(fakePublisher());
+      const service = new CallUpListService(fakePublisher(), parser);
       await expect(
         service.importCallUpList(Buffer.from('not a real file')),
       ).rejects.toThrow('Unsupported call-up list file');
@@ -136,7 +139,7 @@ describe('CallUpListService', () => {
   describe('getTeamList', () => {
     it('counts participants per team and includes zero-count teams', () => {
       trace("FR-004-AC-1");
-      const service = new CallUpListService(fakePublisher());
+      const service = new CallUpListService(fakePublisher(), parser);
       const list = service.getTeamList(
         ['Lehi HS', 'Skyridge HS', 'Springville HS'],
         [

@@ -1,8 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 import { PracticeEventDynamoRepository } from '../../adapters/practice-event-dynamo-repository.js';
+import { S3LogoStorageAdapter } from '../../adapters/s3-logo-storage-adapter.js';
 import { TeamBrandProfileDynamoRepository } from '../../adapters/team-brand-profile-dynamo-repository.js';
 import { TeamDynamoRepository } from '../../adapters/team-dynamo-repository.js';
 import { TeamBrandProfileService } from '../../application/team-brand-profile-service.js';
@@ -15,8 +14,7 @@ import {
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
-
-const LOGO_BUCKET = process.env.LOGO_BUCKET_NAME ?? 'switchback-team-logos-dev';
+import type { LogoStoragePort } from '../../ports/logo-storage.js';
 
 const BRAND_EDITOR_ROLES = [
   'SuperAdmin',
@@ -24,18 +22,6 @@ const BRAND_EDITOR_ROLES = [
   'TeamAdmin',
   'TeamManager',
 ] as const;
-
-/* v8 ignore next 4 */
-const s3Client = new S3Client(
-  process.env.DYNAMODB_ENDPOINT
-    ? {
-        endpoint: process.env.DYNAMODB_ENDPOINT.replace('8000', '4566'),
-        region: 'us-east-1',
-        credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
-        forcePathStyle: true,
-      }
-    : {},
-);
 
 function createTeamBrandProfileService(): TeamBrandProfileService {
   return new TeamBrandProfileService(
@@ -57,6 +43,7 @@ function sanitizeExtension(filename: string, mimeType: string): string {
 
 export default async function teamBrandRoutes(fastify: FastifyInstance): Promise<void> {
   const service = createTeamBrandProfileService();
+  const logoStorage: LogoStoragePort = new S3LogoStorageAdapter();
 
   // Public zero-login Team Hub endpoint (bypasses Cognito JWT under /public/)
   fastify.get(
@@ -131,16 +118,8 @@ export default async function teamBrandRoutes(fastify: FastifyInstance): Promise
         const ext = sanitizeExtension(filename, mimeType);
         const key = `logos/teams/${request.organizationId}/${request.params.teamId}/${randomUUID()}.${ext}`;
 
-        const command = new PutObjectCommand({
-          Bucket: LOGO_BUCKET,
-          Key: key,
-          ContentType: mimeType,
-        });
-
-        const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
-        const logoUrl = `https://${LOGO_BUCKET}.s3.amazonaws.com/${key}`;
-
-        return success(reply, { uploadUrl, logoUrl, key });
+        const result = await logoStorage.createPresignedUploadUrl({ key, mimeType });
+        return success(reply, result);
       },
     );
 
@@ -167,16 +146,12 @@ export default async function teamBrandRoutes(fastify: FastifyInstance): Promise
           const ext = sanitizeExtension(filename, mimeType);
           const key = `logos/teams/${request.organizationId}/${request.params.teamId}/${randomUUID()}.${ext}`;
 
-          await s3Client.send(
-            new PutObjectCommand({
-              Bucket: LOGO_BUCKET,
-              Key: key,
-              Body: buffer,
-              ContentType: mimeType,
-            }),
-          );
+          const { logoUrl } = await logoStorage.uploadLogoDirect({
+            key,
+            body: buffer,
+            mimeType,
+          });
 
-          const logoUrl = `https://${LOGO_BUCKET}.s3.amazonaws.com/${key}`;
           const profile = await service.updateLogo(
             request.organizationId,
             request.params.teamId,
@@ -206,12 +181,7 @@ export default async function teamBrandRoutes(fastify: FastifyInstance): Promise
         );
 
         if (existing?.logoUrl) {
-          const key = existing.logoUrl.split('.amazonaws.com/').pop();
-          if (key) {
-            await s3Client
-              .send(new DeleteObjectCommand({ Bucket: LOGO_BUCKET, Key: key }))
-              .catch(() => {});
-          }
+          await logoStorage.deleteLogoByUrl(existing.logoUrl);
         }
 
         const profile = await service.updateLogo(

@@ -4,15 +4,15 @@ import { TeamBrandingEntity } from '../entities/team-branding.js';
 
 export class TeamBrandingDynamoRepository implements TeamBrandingRepository {
   async create(
-    branding: CreateBrandingDto & { brandingId: string; userId: string },
+    branding: CreateBrandingDto & { brandingId: string; organizationId: string },
   ): Promise<TeamBranding> {
     const result = await TeamBrandingEntity.create(branding).go();
     return result.data as TeamBranding;
   }
 
-  async getByUser(userId: string): Promise<TeamBranding | null> {
+  async getByOrganization(organizationId: string): Promise<TeamBranding | null> {
     const result = await TeamBrandingEntity.query
-      .byUser({ userId })
+      .byOrganization({ organizationId })
       .go();
 
     if (result.data.length === 0) return null;
@@ -20,7 +20,7 @@ export class TeamBrandingDynamoRepository implements TeamBrandingRepository {
   }
 
   async update(
-    userId: string,
+    organizationId: string,
     brandingId: string,
     data: UpdateBrandingDto & { logoUrl?: string | null },
   ): Promise<TeamBranding> {
@@ -30,7 +30,7 @@ export class TeamBrandingDynamoRepository implements TeamBrandingRepository {
     if (data.tertiaryColor !== undefined) updateData.tertiaryColor = data.tertiaryColor;
     if (data.logoUrl !== undefined) updateData.logoUrl = data.logoUrl;
 
-    const result = await TeamBrandingEntity.patch({ userId, brandingId })
+    const result = await TeamBrandingEntity.patch({ organizationId, brandingId })
       .set(updateData)
       .go({ response: 'all_new' });
 

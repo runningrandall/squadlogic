@@ -10,8 +10,21 @@ const mockService = {
   getDefaults: vi.fn(() => ({ primaryColor: '#333333', tertiaryColor: '#F5F5F5', logoUrl: null })),
 };
 
+const mockLogoStorage = {
+  createPresignedUploadUrl: vi.fn().mockResolvedValue({
+    uploadUrl: 'https://s3.presigned.url/test',
+    logoUrl: 'https://switchback-team-logos-dev.s3.amazonaws.com/logos/org-123/test.png',
+    key: 'logos/org-123/test.png',
+  }),
+  uploadLogoDirect: vi.fn(),
+  deleteLogoByUrl: vi.fn().mockResolvedValue(undefined),
+};
+
 vi.mock('../../../adapters/team-branding-dynamo-repository.js', () => ({
   TeamBrandingDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/s3-logo-storage-adapter.js', () => ({
+  S3LogoStorageAdapter: vi.fn(() => mockLogoStorage),
 }));
 vi.mock('../../../application/team-branding-service.js', () => ({
   TeamBrandingService: vi.fn(() => mockService),
@@ -23,24 +36,19 @@ vi.mock('../../../lib/eventbridge.js', () => ({
   putEvent: vi.fn(), eventBridgeClient: {},
 }));
 
-// Mock S3
-vi.mock('@aws-sdk/client-s3', () => ({
-  S3Client: vi.fn(() => ({ send: vi.fn().mockResolvedValue({}) })),
-  PutObjectCommand: vi.fn(),
-  DeleteObjectCommand: vi.fn(),
-}));
-vi.mock('@aws-sdk/s3-request-presigner', () => ({
-  getSignedUrl: vi.fn().mockResolvedValue('https://s3.presigned.url/test'),
-}));
-
 const { default: brandingRoutes } = await import('../routes.js');
 
 const headers = { 'x-user-role': 'SuperAdmin', 'x-organization-id': 'org-123', 'x-user-id': 'user-1' };
 
 const sampleBranding = {
-  brandingId: 'b-1', userId: 'user-1', teamDisplayName: 'Brighton',
-  primaryColor: '#1E3A5F', tertiaryColor: '#FFFFFF', logoUrl: null,
-  createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+  brandingId: 'b-1',
+  organizationId: 'org-123',
+  teamDisplayName: 'Brighton',
+  primaryColor: '#1E3A5F',
+  tertiaryColor: '#FFFFFF',
+  logoUrl: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
 describe('Branding routes', () => {
@@ -54,6 +62,15 @@ describe('Branding routes', () => {
     await app.register(brandingRoutes);
   });
 
+  it('requires organization context on /branding routes', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/branding',
+      headers: { 'x-user-role': 'OrgAdmin', 'x-organization-id': '' },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
   describe('GET /branding', () => {
     it('returns defaults when unconfigured', async () => {
       mockService.getBranding.mockResolvedValue(null);
@@ -61,6 +78,7 @@ describe('Branding routes', () => {
       expect(res.statusCode).toBe(200);
       expect(res.json().configured).toBe(false);
       expect(res.json().primaryColor).toBe('#333333');
+      expect(mockService.getBranding).toHaveBeenCalledWith('org-123');
     });
 
     it('returns branding when configured', async () => {
@@ -73,13 +91,17 @@ describe('Branding routes', () => {
   });
 
   describe('PUT /branding', () => {
-    it('saves branding', async () => {
+    it('saves org-scoped branding', async () => {
       mockService.createOrUpdateBranding.mockResolvedValue(sampleBranding);
       const res = await app.inject({
         method: 'PUT', url: '/branding', headers,
         payload: { teamDisplayName: 'Brighton', primaryColor: '#1E3A5F', tertiaryColor: '#FFFFFF' },
       });
       expect(res.statusCode).toBe(200);
+      expect(mockService.createOrUpdateBranding).toHaveBeenCalledWith(
+        'org-123',
+        expect.objectContaining({ teamDisplayName: 'Brighton' }),
+      );
     });
 
     it('rejects invalid hex color', async () => {
@@ -92,13 +114,17 @@ describe('Branding routes', () => {
   });
 
   describe('POST /branding/logo/upload-url', () => {
-    it('returns presigned URL for valid file', async () => {
+    it('returns presigned URL scoped to organizationId for valid file', async () => {
       const res = await app.inject({
         method: 'POST', url: '/branding/logo/upload-url', headers,
         payload: { mimeType: 'image/png', sizeBytes: 1000000, filename: 'logo.png' },
       });
       expect(res.statusCode).toBe(200);
       expect(res.json().uploadUrl).toContain('presigned');
+      expect(mockLogoStorage.createPresignedUploadUrl).toHaveBeenCalledWith({
+        key: expect.stringMatching(/^logos\/org-123\/.+\.png$/),
+        mimeType: 'image/png',
+      });
     });
 
     it('rejects oversized file', async () => {
@@ -114,13 +140,14 @@ describe('Branding routes', () => {
   });
 
   describe('POST /branding/logo', () => {
-    it('sets logo URL', async () => {
+    it('sets logo URL scoped to organizationId', async () => {
       mockService.updateLogo.mockResolvedValue({ ...sampleBranding, logoUrl: 'https://s3/logo.png' });
       const res = await app.inject({
         method: 'POST', url: '/branding/logo', headers,
         payload: { logoUrl: 'https://s3/logo.png' },
       });
       expect(res.statusCode).toBe(200);
+      expect(mockService.updateLogo).toHaveBeenCalledWith('org-123', 'https://s3/logo.png');
     });
 
     it('returns 400 when logoUrl is missing', async () => {
@@ -134,22 +161,23 @@ describe('Branding routes', () => {
 
   describe('DELETE /branding/logo', () => {
     it('removes logo when branding has no logo URL', async () => {
-      // sampleBranding has logoUrl: null — S3 delete is skipped
       mockService.getBranding.mockResolvedValue(sampleBranding);
       mockService.updateLogo.mockResolvedValue({ ...sampleBranding, logoUrl: null });
       const res = await app.inject({ method: 'DELETE', url: '/branding/logo', headers });
       expect(res.statusCode).toBe(200);
+      expect(mockLogoStorage.deleteLogoByUrl).not.toHaveBeenCalled();
     });
 
-    it('deletes from S3 when an existing logo URL is set', async () => {
+    it('deletes from logo storage when an existing logo URL is set', async () => {
       const brandingWithLogo = {
         ...sampleBranding,
-        logoUrl: 'https://switchback-team-logos-dev.s3.amazonaws.com/logos/user-1/abc.png',
+        logoUrl: 'https://switchback-team-logos-dev.s3.amazonaws.com/logos/org-123/abc.png',
       };
       mockService.getBranding.mockResolvedValue(brandingWithLogo);
       mockService.updateLogo.mockResolvedValue({ ...sampleBranding, logoUrl: null });
       const res = await app.inject({ method: 'DELETE', url: '/branding/logo', headers });
       expect(res.statusCode).toBe(200);
+      expect(mockLogoStorage.deleteLogoByUrl).toHaveBeenCalledWith(brandingWithLogo.logoUrl);
     });
 
     it('handles case when no existing branding', async () => {

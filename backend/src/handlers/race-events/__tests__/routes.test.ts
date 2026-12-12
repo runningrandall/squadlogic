@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
+import { trace } from '../../../test-utils/trace.js';
 
 const mockCallUpListService = {
   importCallUpList: vi.fn(),
@@ -18,9 +19,43 @@ const mockPdfService = {
   generateFilename: vi.fn(),
 };
 const mockBrandingService = { getBranding: vi.fn(), createOrUpdateBranding: vi.fn(), getDefaults: vi.fn() };
+const mockRaceSessionRepo = {
+  set: vi.fn().mockResolvedValue(undefined),
+  get: vi.fn().mockResolvedValue(null),
+};
+const mockRateLimiter = {
+  enforce: vi.fn().mockResolvedValue(undefined),
+};
+const mockTeamBrandProfileRepo = {
+  getByTeam: vi.fn().mockResolvedValue(null),
+  getByPublicSlug: vi.fn().mockResolvedValue(null),
+  upsert: vi.fn(),
+  updateLogoUrl: vi.fn(),
+};
+const mockTeamRepo = {
+  create: vi.fn(),
+  getById: vi.fn(),
+  listByOrganization: vi.fn().mockResolvedValue({ items: [] }),
+  update: vi.fn(),
+  delete: vi.fn(),
+};
 
+vi.mock('../../../adapters/callup-list-parser-adapter.js', () => ({ CallUpListParserAdapter: vi.fn() }));
+vi.mock('../../../adapters/dynamo-rate-limiter-adapter.js', () => ({
+  DynamoRateLimiterAdapter: vi.fn(() => mockRateLimiter),
+}));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({ EventBridgePublisher: vi.fn() }));
+vi.mock('../../../adapters/pdfkit-export-renderer.js', () => ({ PdfKitExportRenderer: vi.fn() }));
+vi.mock('../../../adapters/race-session-dynamo-repository.js', () => ({
+  RaceSessionDynamoRepository: vi.fn(() => mockRaceSessionRepo),
+}));
+vi.mock('../../../adapters/team-brand-profile-dynamo-repository.js', () => ({
+  TeamBrandProfileDynamoRepository: vi.fn(() => mockTeamBrandProfileRepo),
+}));
 vi.mock('../../../adapters/team-branding-dynamo-repository.js', () => ({ TeamBrandingDynamoRepository: vi.fn() }));
+vi.mock('../../../adapters/team-dynamo-repository.js', () => ({
+  TeamDynamoRepository: vi.fn(() => mockTeamRepo),
+}));
 vi.mock('../../../adapters/wave-config-dynamo-repository.js', () => ({ WaveConfigDynamoRepository: vi.fn() }));
 
 vi.mock('../../../application/callup-list-service.js', () => ({
@@ -42,20 +77,17 @@ vi.mock('../../../application/team-branding-service.js', () => ({
   TeamBrandingService: vi.fn(() => mockBrandingService),
 }));
 
-vi.mock('../../../lib/dynamodb.js', () => ({ tableConfig: { table: 'TestTable', client: {} }, dynamoClient: {}, TABLE_NAME: 'TestTable' }));
+vi.mock('../../../lib/dynamodb.js', () => ({
+  tableConfig: { table: 'TestTable', client: {} },
+  dynamoClient: {},
+  TABLE_NAME: 'TestTable',
+}));
 vi.mock('../../../lib/eventbridge.js', () => ({ putEvent: vi.fn(), eventBridgeClient: {} }));
-vi.mock('../../../lib/race-session-store.js', () => ({
-  setRaceSession: vi.fn().mockResolvedValue(undefined),
-  getRaceSession: vi.fn().mockResolvedValue(null),
-}));
-const mockEnforceRateLimit = vi.fn().mockResolvedValue(undefined);
-vi.mock('../../../lib/rate-limiter.js', () => ({
-  enforceRateLimit: (...args: unknown[]) => mockEnforceRateLimit(...args),
-}));
 
 const { default: raceEventRoutes } = await import('../routes.js');
 
 const headers = { 'x-user-role': 'SuperAdmin', 'x-organization-id': 'org-123' };
+const orgBHeaders = { 'x-user-role': 'OrgAdmin', 'x-organization-id': 'org-999' };
 
 const sampleParticipants = [
   { firstName: 'J', lastName: 'D', team: 'Team A', category: 'V Boys', bibNumber: '1', callUpNumber: '1' },
@@ -82,10 +114,85 @@ describe('Race event routes', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockRaceSessionRepo.set.mockResolvedValue(undefined);
+    mockRaceSessionRepo.get.mockResolvedValue(null);
+    mockRateLimiter.enforce.mockResolvedValue(undefined);
+    mockTeamBrandProfileRepo.getByTeam.mockResolvedValue(null);
+    mockTeamRepo.listByOrganization.mockResolvedValue({ items: [] });
+
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);
     await app.register(raceEventRoutes);
+  });
+
+  describe('Organization context & cross-tenant isolation', () => {
+    it('rejects requests without organization context with 403', async () => {
+      trace("FR-015-AC-1");
+      const res = await app.inject({
+        method: 'GET',
+        url: '/race-events/evt-1/teams',
+        headers: { 'x-user-role': 'OrgAdmin', 'x-organization-id': '' },
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it('prevents Org B from reading Org A imported race session', async () => {
+      trace("FR-015-AC-1");
+      mockCallUpListService.importCallUpList.mockResolvedValue(sampleImportResult('shared-evt'));
+
+      const importRes = await app.inject({
+        method: 'POST',
+        url: '/race-events/import/callup',
+        headers,
+        payload: { fileData: Buffer.from('fake xlsx').toString('base64') },
+      });
+      expect(importRes.statusCode).toBe(200);
+      expect(mockRaceSessionRepo.set).toHaveBeenCalledWith(
+        'org-123',
+        'shared-evt',
+        expect.objectContaining({ participants: sampleParticipants }),
+      );
+
+      // Org B attempts to read Org A's eventId — must not hit Org A's in-memory cache or DynamoDB session
+      const teamsRes = await app.inject({
+        method: 'GET',
+        url: '/race-events/shared-evt/teams',
+        headers: orgBHeaders,
+      });
+      expect(teamsRes.statusCode).toBe(400);
+      expect(mockRaceSessionRepo.get).toHaveBeenCalledWith('org-999', 'shared-evt');
+
+      const scheduleRes = await app.inject({
+        method: 'POST',
+        url: '/race-events/shared-evt/schedule',
+        headers: orgBHeaders,
+        payload: { teamName: 'Team A' },
+      });
+      expect(scheduleRes.statusCode).toBe(400);
+
+      const exportRes = await app.inject({
+        method: 'POST',
+        url: '/race-events/shared-evt/export/pdf',
+        headers: orgBHeaders,
+        payload: { teamName: 'Team A' },
+      });
+      expect(exportRes.statusCode).toBe(400);
+    });
+
+    it('falls back to org-scoped RaceSession repository on cold cache', async () => {
+      mockRaceSessionRepo.get.mockResolvedValueOnce(sampleImportResult('cold-evt'));
+      mockCallUpListService.getTeamList.mockReturnValue([{ name: 'Team A', count: 1 }]);
+
+      const res = await app.inject({
+        method: 'GET',
+        url: '/race-events/cold-evt/teams',
+        headers,
+      });
+      expect(res.statusCode).toBe(200);
+      expect(mockRaceSessionRepo.get).toHaveBeenCalledWith('org-123', 'cold-evt');
+      expect(res.json().teams).toEqual([{ name: 'Team A', count: 1 }]);
+    });
   });
 
   describe('POST /race-events/import/callup', () => {
@@ -155,7 +262,7 @@ describe('Race event routes', () => {
         payload: { fileData: Buffer.from('fake xlsx').toString('base64') },
       });
 
-      expect(mockEnforceRateLimit).toHaveBeenCalledWith(
+      expect(mockRateLimiter.enforce).toHaveBeenCalledWith(
         expect.any(String),
         100,
         300,
@@ -164,7 +271,7 @@ describe('Race event routes', () => {
 
     it('returns 429 and skips the import when the rate limit is exceeded', async () => {
       const { TooManyRequestsError } = await import('../../../lib/errors.js');
-      mockEnforceRateLimit.mockRejectedValueOnce(new TooManyRequestsError());
+      mockRateLimiter.enforce.mockRejectedValueOnce(new TooManyRequestsError());
 
       const res = await app.inject({
         method: 'POST', url: '/race-events/import/callup', headers,
@@ -238,9 +345,6 @@ describe('Race event routes', () => {
     });
 
     it('passes the whole race field to generateSchedule, not just the requested team\'s riders', async () => {
-      // generateSchedule computes each category's call-up threshold off the whole-race field
-      // size and does its own team filtering internally — passing an already-filtered,
-      // single-team list here would silently cap every category's threshold at its lowest tier.
       const multiTeamImport = sampleImportResult('multi-1');
       multiTeamImport.participants = [
         ...sampleParticipants,
@@ -277,7 +381,74 @@ describe('Race event routes', () => {
       expect(res.statusCode).toBe(400);
     });
 
-    it('generates PDF with branding', async () => {
+    it('prefers TeamBrandProfile when explicit teamId is provided', async () => {
+      const eventId = await importAndGetEventId('brand-explicit');
+      mockTeamBrandProfileRepo.getByTeam.mockResolvedValueOnce({
+        organizationId: 'org-123',
+        teamId: 'team-42',
+        teamDisplayName: 'Lehi MTB White Label',
+        primaryColor: '#1d4ed8',
+        tertiaryColor: '#f8fafc',
+        logoUrl: 'https://s3/lehi.png',
+      });
+      mockWaveConfigService.getConfig.mockResolvedValue([]);
+      mockScheduleService.generateSchedule.mockReturnValue(sampleSchedule);
+      mockLogisticsService.enrichSchedule.mockReturnValue(sampleSchedule);
+      mockPdfService.generateSchedulePdf.mockResolvedValue(Buffer.from('%PDF-1.4 test'));
+      mockPdfService.generateFilename.mockReturnValue('Lehi_MTB_White_Label_2026-08-02_schedule.pdf');
+
+      const res = await app.inject({
+        method: 'POST', url: `/race-events/${eventId}/export/pdf`, headers,
+        payload: { teamName: 'Team A', teamId: 'team-42' },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(mockTeamBrandProfileRepo.getByTeam).toHaveBeenCalledWith('org-123', 'team-42');
+      expect(mockBrandingService.getBranding).not.toHaveBeenCalled();
+      expect(mockPdfService.generateSchedulePdf).toHaveBeenCalledWith(
+        sampleSchedule,
+        {
+          teamDisplayName: 'Lehi MTB White Label',
+          primaryColor: '#1d4ed8',
+          tertiaryColor: '#f8fafc',
+          logoUrl: 'https://s3/lehi.png',
+        },
+        'Test, UT',
+      );
+    });
+
+    it('resolves TeamBrandProfile by matching org team name when teamId is omitted', async () => {
+      const eventId = await importAndGetEventId('brand-matched');
+      mockTeamRepo.listByOrganization.mockResolvedValueOnce({
+        items: [{ teamId: 'team-7', name: 'team a' }],
+      });
+      mockTeamBrandProfileRepo.getByTeam.mockResolvedValueOnce({
+        organizationId: 'org-123',
+        teamId: 'team-7',
+        teamDisplayName: 'Matched Team Brand',
+        primaryColor: '#112233',
+        tertiaryColor: '#ddeeff',
+        logoUrl: null,
+      });
+      mockWaveConfigService.getConfig.mockResolvedValue([]);
+      mockScheduleService.generateSchedule.mockReturnValue(sampleSchedule);
+      mockLogisticsService.enrichSchedule.mockReturnValue(sampleSchedule);
+      mockPdfService.generateSchedulePdf.mockResolvedValue(Buffer.from('%PDF-1.4 test'));
+      mockPdfService.generateFilename.mockReturnValue('Matched_Team_Brand_2026-08-02_schedule.pdf');
+
+      const res = await app.inject({
+        method: 'POST', url: `/race-events/${eventId}/export/pdf`, headers,
+        payload: { teamName: 'Team A' },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(mockTeamBrandProfileRepo.getByTeam).toHaveBeenCalledWith('org-123', 'team-7');
+      expect(mockPdfService.generateSchedulePdf).toHaveBeenCalledWith(
+        sampleSchedule,
+        expect.objectContaining({ teamDisplayName: 'Matched Team Brand' }),
+        'Test, UT',
+      );
+    });
+
+    it('falls back to org-scoped TeamBranding when no TeamBrandProfile matches', async () => {
       const eventId = await importAndGetEventId('5');
       mockBrandingService.getBranding.mockResolvedValue({
         teamDisplayName: 'Team A', primaryColor: '#000', tertiaryColor: '#FFF', logoUrl: null,
@@ -294,6 +465,7 @@ describe('Race event routes', () => {
       });
       expect(res.statusCode).toBe(200);
       expect(res.headers['content-type']).toContain('application/pdf');
+      expect(mockBrandingService.getBranding).toHaveBeenCalledWith('org-123');
     });
 
     it('generates PDF without branding (uses teamName as filename fallback)', async () => {
@@ -370,19 +542,14 @@ describe('Race event routes', () => {
       mockPdfService.generateSchedulePdf.mockResolvedValue(Buffer.from('%PDF-1.4 test'));
       mockPdfService.generateFilename.mockReturnValue('Team_A_schedule.pdf');
 
-      // Only Date is mocked (not timers) — faking setTimeout/setInterval breaks
-      // Fastify's internal async scheduling and hangs `app.inject`.
       const realNow = Date.now();
       try {
-        // Populate the schedule cache via the /schedule step, same as a normal user flow.
         await app.inject({
           method: 'POST', url: `/race-events/${eventId}/schedule`, headers,
           payload: { teamName: 'Team A' },
         });
         expect(mockScheduleService.generateSchedule).toHaveBeenCalledTimes(1);
 
-        // A WaveConfig correction made after caching — e.g. a lap count fix — should
-        // be picked up once the cache entry's TTL has elapsed, not silently ignored.
         vi.setSystemTime(realNow + 6 * 60 * 1000);
 
         const res = await app.inject({

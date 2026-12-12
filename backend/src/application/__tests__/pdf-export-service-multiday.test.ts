@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { PdfExportService } from '../pdf-export-service.js';
+import { PdfKitExportRenderer } from '../../adapters/pdfkit-export-renderer.js';
 import { getPdfPageCount, getPdfText, getPdfPageText } from './pdf-test-utils.js';
 import type { TeamWaveSchedule, WaveGroup } from '../../domain/race-event.js';
 import { LogisticsService } from '../logistics-service.js';
 
-const service = new PdfExportService();
+const service = new PdfExportService(new PdfKitExportRenderer());
 const logistics = new LogisticsService();
 
 const D1 = '2026-10-23';

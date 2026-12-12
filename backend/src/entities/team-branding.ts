@@ -13,7 +13,7 @@ export const TeamBrandingEntity = new Entity(
         type: 'string',
         required: true,
       },
-      userId: {
+      organizationId: {
         type: 'string',
         required: true,
       },
@@ -54,18 +54,18 @@ export const TeamBrandingEntity = new Entity(
       primary: {
         pk: {
           field: 'pk',
-          composite: ['userId', 'brandingId'],
+          composite: ['organizationId', 'brandingId'],
         },
         sk: {
           field: 'sk',
           composite: [],
         },
       },
-      byUser: {
+      byOrganization: {
         index: 'gsi1pk-gsi1sk-index',
         pk: {
           field: 'gsi1pk',
-          composite: ['userId'],
+          composite: ['organizationId'],
         },
         sk: {
           field: 'gsi1sk',
@@ -80,7 +80,7 @@ export const TeamBrandingEntity = new Entity(
         },
         sk: {
           field: 'gsi2sk',
-          composite: ['userId', 'brandingId'],
+          composite: ['organizationId', 'brandingId'],
         },
       },
     },

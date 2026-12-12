@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockSend = vi.fn();
-vi.mock('../dynamodb.js', () => ({
+vi.mock('../../lib/dynamodb.js', () => ({
   dynamoClient: { send: (...args: unknown[]) => mockSend(...args) },
   TABLE_NAME: 'TestTable',
 }));
@@ -14,17 +14,20 @@ class ConditionalCheckFailedException extends Error {
 }
 vi.mock('@aws-sdk/client-dynamodb', () => ({ ConditionalCheckFailedException }));
 
-const { enforceRateLimit } = await import('../rate-limiter.js');
-const { TooManyRequestsError } = await import('../errors.js');
+const { DynamoRateLimiterAdapter } = await import('../dynamo-rate-limiter-adapter.js');
+const { TooManyRequestsError } = await import('../../lib/errors.js');
 
-describe('enforceRateLimit', () => {
+describe('DynamoRateLimiterAdapter', () => {
+  let adapter: InstanceType<typeof DynamoRateLimiterAdapter>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    adapter = new DynamoRateLimiterAdapter();
   });
 
   it('increments the fixed-window counter for the key', async () => {
     mockSend.mockResolvedValueOnce({});
-    await enforceRateLimit('1.2.3.4', 100, 300);
+    await adapter.enforce('1.2.3.4', 100, 300);
 
     expect(mockSend).toHaveBeenCalledOnce();
     const [cmd] = mockSend.mock.calls[0];
@@ -37,7 +40,7 @@ describe('enforceRateLimit', () => {
   it('throws TooManyRequestsError when the condition check fails', async () => {
     mockSend.mockRejectedValueOnce(new ConditionalCheckFailedException());
 
-    await expect(enforceRateLimit('1.2.3.4', 100, 300)).rejects.toThrow(
+    await expect(adapter.enforce('1.2.3.4', 100, 300)).rejects.toThrow(
       TooManyRequestsError,
     );
   });
@@ -45,7 +48,7 @@ describe('enforceRateLimit', () => {
   it('rethrows unrelated errors', async () => {
     mockSend.mockRejectedValueOnce(new Error('network blip'));
 
-    await expect(enforceRateLimit('1.2.3.4', 100, 300)).rejects.toThrow(
+    await expect(adapter.enforce('1.2.3.4', 100, 300)).rejects.toThrow(
       'network blip',
     );
   });

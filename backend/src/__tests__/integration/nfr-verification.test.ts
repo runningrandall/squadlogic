@@ -9,6 +9,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import ExcelJS from 'exceljs';
+import { CallUpListParserAdapter } from '../../adapters/callup-list-parser-adapter.js';
 import { CallUpListService } from '../../application/callup-list-service.js';
 
 const HEADER_ROW = ['STAGING', 'CALLUP', 'PLATE', 'Region', 'NAME', 'DIV', 'GRD', 'TEAM', 'CONTEST'];
@@ -46,7 +47,7 @@ describe('NFR Verification', () => {
   describe('NFR-002: Data Accuracy', () => {
     it('TC-088/TC-089: 100% field-level accuracy against baseline', async () => {
       const mockPublisher = { publish: async () => {} };
-      const service = new CallUpListService(mockPublisher);
+      const service = new CallUpListService(mockPublisher, new CallUpListParserAdapter());
       const buffer = await buildBaselineWorkbook();
 
       const result = await service.importCallUpList(buffer);
@@ -77,7 +78,7 @@ describe('NFR Verification', () => {
 
     it('TC-088: category schedule times are extracted accurately', async () => {
       const mockPublisher = { publish: async () => {} };
-      const service = new CallUpListService(mockPublisher);
+      const service = new CallUpListService(mockPublisher, new CallUpListParserAdapter());
       const buffer = await buildBaselineWorkbook();
 
       const result = await service.importCallUpList(buffer);
