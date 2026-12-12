@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -187,24 +188,32 @@ export default function RideGroupsBoardPage() {
             {board.latestTimeTrialName ? ` Latest TT: ${board.latestTimeTrialName}.` : ''}
           </p>
         </div>
-        <RoleGuard allowedRoles={MANAGER_ROLES}>
-          <form onSubmit={handleCreateGroup} className="flex items-center gap-2">
-            <input
-              type="text"
-              value={newGroupName}
-              onChange={(e) => setNewGroupName(e.target.value)}
-              placeholder="New group name (e.g. Group 1)"
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
-            />
-            <button
-              type="submit"
-              disabled={creatingGroup || !newGroupName.trim()}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white font-semibold hover:bg-blue-700 disabled:opacity-50"
-            >
-              Add Group
-            </button>
-          </form>
-        </RoleGuard>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={`/teams/${teamId}/petitions`}
+            className="rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+          >
+            Petitions
+          </Link>
+          <RoleGuard allowedRoles={MANAGER_ROLES}>
+            <form onSubmit={handleCreateGroup} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                placeholder="New group name (e.g. Group 1)"
+                className="rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+              />
+              <button
+                type="submit"
+                disabled={creatingGroup || !newGroupName.trim()}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white font-semibold hover:bg-blue-700 disabled:opacity-50"
+              >
+                Add Group
+              </button>
+            </form>
+          </RoleGuard>
+        </div>
       </div>
 
       {/* TrailSync Summary Banner */}

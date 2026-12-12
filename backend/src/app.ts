@@ -22,6 +22,7 @@ import timeTrialRoutes from './handlers/time-trials/routes.js';
 import skillAssessmentRoutes from './handlers/skill-assessments/routes.js';
 import rideGroupBoardRoutes from './handlers/ride-group-board/routes.js';
 import practiceEventRoutes from './handlers/practice-events/routes.js';
+import practicePlanningRoutes from './handlers/practice-planning/routes.js';
 import attendanceRoutes from './handlers/attendance/routes.js';
 import incidentRoutes from './handlers/incidents/routes.js';
 import teamsSyncRoutes from './handlers/teams-sync/routes.js';
@@ -32,6 +33,8 @@ import athleteTrainingRoutes from './handlers/athlete-training/routes.js';
 import athleteGoalRoutes from './handlers/athlete-goals/routes.js';
 import onboardingRoutes from './handlers/onboarding/routes.js';
 import setupChecklistRoutes from './handlers/setup-checklist/routes.js';
+import petitionRoutes from './handlers/petitions/routes.js';
+import raceResultRoutes from './handlers/race-results/routes.js';
 
 export async function buildApp() {
   const app = fastify({ logger: false });
@@ -60,6 +63,7 @@ export async function buildApp() {
   await app.register(skillAssessmentRoutes);
   await app.register(rideGroupBoardRoutes);
   await app.register(practiceEventRoutes);
+  await app.register(practicePlanningRoutes);
   await app.register(attendanceRoutes);
   await app.register(incidentRoutes);
   await app.register(teamsSyncRoutes);
@@ -70,6 +74,8 @@ export async function buildApp() {
   await app.register(athleteGoalRoutes);
   await app.register(onboardingRoutes);
   await app.register(setupChecklistRoutes);
+  await app.register(petitionRoutes);
+  await app.register(raceResultRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 
