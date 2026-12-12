@@ -1,102 +1,156 @@
 ---
 type: master-requirements
-name: race-day-wave-schedule
+name: squadlogic
 org: switchback
-component_type: fastify-service
+component_type: application
+security_critical: true
 tags:
+  - squadlogic
+  - cycling
+  - nica
   - dynamodb
-  - callup-list
-  - scheduling
+  - pwa
+  - multi-tenant
 implementation_language: typescript
 depends_on:
-  - "@fastify/sensible"
-  - electrodb
-  - zod
+  - frontend
+  - backend
+  - infra
 relationships: []
-
 standards_alignment:
   - iso-iec-ieee-29148
 ---
-# Master Requirements Specification
-## Race Day Wave Schedule
 
----
+# Master Requirements Specification — SquadLogic
 
 ## Purpose
 
-This document defines the **scope, intent, and governing requirements framework** for the Race Day Wave Schedule feature within the Switchback platform.
-
-It establishes:
-- The problem space of race day logistics coordination for team managers and coaches
-- The boundaries of the feature's responsibility within the broader Switchback platform
-- The authoritative structure for requirements, verification, and change control
-- The relationship between team management intent, system behavior, and test evidence
-
-This document is the **top-level requirements artifact** for the Race Day Wave Schedule feature.
+SquadLogic is a multi-tenant, zero-per-rider-fee operating system for NICA mountain bike teams and youth cycling clubs that unifies roster readiness, 6:1 ride-group management, offline trailhead safety, TrainingPeaks-style progression, Race Day logistics, and configurable league rulesets. It enables coaches and ride leaders to run safe practices and races without forcing parents or youth athletes to create and maintain another login account. This document is the top-level application specification governing system boundaries, architecture, security trust boundaries, decisions, and traceable requirements.
 
 ---
 
-## Scope
+## Scope Boundaries
 
 ### In Scope
 
-This specification governs:
-- Accepting an uploaded Call-Up List `.xlsx` file as input and validating it
-- Parsing race event data from the uploaded call-up list (per-category staging/start schedule, participants, categories)
-- Listing available teams derived from the parsed participant roster for user selection via dropdown
-- Managing a league-wide wave schedule configuration (wave-to-category GROUPING and lap counts) in DynamoDB
-- Generating a wave schedule for the selected team, grouped by wave and category
-- Configuring race day logistics timing parameters (per-wave arrival buffer, warmup duration, staging buffer)
-- Calculating per-athlete logistics timelines derived from per-category start times and logistics configuration
-- Exporting the generated schedule as PDF or Google Sheets for printing and distribution
-- Configuring team branding (team name, logo, primary and tertiary colors) applied to exported schedules
-- Persisting imported event data, wave configuration, and logistics parameters in DynamoDB
+- **Multi-Tenant Roster & Readiness** — Organization and team isolation, athlete/coach onboarding, guardian medical cards, PitZone/Zeffy CSV sync, and configurable league obligation/eligibility tracking.
+- **Coaching, Ride Groups & Petitions** — 6:1 ride-group placement board with Two-Adult Rule validation, time trials, skill rubrics, reusable practice templates, turnout forecasting, and evidence-backed placement/category petitions.
+- **Offline Trailhead & Race Day Operations** — Practice scheduling, public `.ics` feeds, offline-first Trailhead check-in PWA (24-hour TTL medical cards), restricted incident logs, Call-Up List `.xlsx`/PDF parsing, combined wave schedules, branded PDFs/Sheets export, season race results, and offline Feed-Zone Lap Tapper.
+- **Privacy-Safe Training & Communications** — Guardian-consented Strava aggregate sync (age >= 13, zero GPS stored), PMC (`CTL`/`ATL`/`TSB`) and youth ACWR guardrails, athlete-driven goals, white-label team branding (`/t/[slug]`), and unified Teams/Slack/SES urgent notifications.
+- **Configurable League Rulesets** — Per-organization defaults and per-team overrides for trail-work hours, volunteer shifts, registration labels, category ladders, series stages, and wave templates across NICA, CX, and gravel leagues.
 
 ### Out of Scope
 
-This specification does not govern:
-- Syncing parsed call-up list athletes with existing Switchback athlete records
-- Live race tracking, timing, or result recording
-- Automated notifications or communications to athletes about their schedules
-- Historical race data storage, trending, or analytics across seasons
-- Payment processing or race registration management
-- Course maps, elevation profiles, or venue logistics beyond athlete timing
-- Validating that an uploaded file was actually produced by the league (no authenticity/signature verification)
-- Mapping call-up list team names to existing Switchback Team entities
+- **In-app direct messaging and team chat** (Delegated to Microsoft Teams and Slack integrations)
+- **Payment processing and registration fee collection** (Handled by Zeffy and PitZone CSV sync)
+- **Raw GPS route storage and ride maps for minors** (Delegated to Strava with GPS stripped at ingestion)
+- **Native App Store iOS and Android binaries** (Handled by the installable Next.js Progressive Web App)
+- **Identity provider hosting and MFA credential storage** (Handled by Amazon Cognito and Google OAuth)
+
+### Operational Boundaries
+
+- **Tenant Isolation**: Every operational DynamoDB record is partitioned by `organizationId` as the leading key attribute with zero runtime table scans.
+- **Two-Adult Youth Safety**: Ride groups, team channel syncs, and league rulesets enforce a hard minimum of 2 adult leaders (`minLeadersPerGroup >= 2`).
+- **Offline Medical Privacy**: Trailhead IndexedDB medical caches expire after 24 hours and wipe immediately on user sign-out.
+- **Youth Strava Privacy**: Strava integration enforces age >= 13, explicit guardian consent, HMAC-SHA256 expiring links, and aggregate-only storage with zero GPS coordinates.
+- **Serverless Cost Envelope**: All workloads run on pay-per-use AWS serverless services (Lambda, DynamoDB, S3, CloudFront, EventBridge, SQS) targeting <= \$5/team/month.
 
 ---
 
-## System Overview
+## System Architecture
 
-### System Description
+### Logical View
 
-The Race Day Wave Schedule feature enables team managers and coaches to import race registration data by uploading the league's official Call-Up List `.xlsx` export, select their team from the list of registered teams, and generate a structured wave schedule. The schedule groups the team's athletes by wave and category, and applies configurable logistics timing parameters to produce a per-athlete timeline covering arrival, warmup, staging, and race start.
+```mermaid
+%% @type: logical
+flowchart LR
+    Coach["Coaches & Ride Leaders (Web / PWA)"] --> CF["CloudFront + Next.js Frontend"]
+    Family["Parents & Athletes (Zero-Login Public)"] --> CF
+    CF --> APIGW["API Gateway + Cognito / Cedar RBAC"]
+    APIGW --> API["Fastify Backend Lambda (Hexagonal)"]
+    API --> DDB[("DynamoDB Single Table (ElectroDB)")]
+    API --> S3["S3 Logo & Export Storage"]
+    API --> SM["AWS Secrets Manager (Per-Org)"]
+    API --> EB["EventBridge Bus"]
+    EB --> SQS["SQS TeamsSync Queue + DLQ"]
+    SQS --> Worker["TeamsSyncFn Worker Lambda"]
+    Sched["EventBridge Scheduler (Daily/Weekly)"] --> SchedFn["ScheduledJobsFn Lambda"]
+    Worker --> ExtComms["Teams / Slack / AWS SES"]
+    SchedFn --> Strava["Strava API (Aggregate Only)"]
+    API --> Google["Google Sheets / PDF Export"]
+```
 
-This feature addresses the operational challenge of coordinating multiple athletes across staggered wave starts at mountain bike races organized through the Utah High School Cycling League and similar organizations. The call-up list, distributed directly by the league ahead of race day, is the sole authoritative source for per-category staging and start schedule data — that data is not available through any external registration platform.
+### Deployment View
 
-### Intended Users
+```mermaid
+%% @type: deployment
+flowchart TB
+    subgraph AWS["AWS Account (Stage: dev | prod)"]
+        subgraph AuthStack["TeamManager-Auth-{stage}"]
+            Cognito["Cognito User Pool + Google IdP + PreToken Lambda"]
+            AVP["Amazon Verified Permissions (Cedar)"]
+        end
+        subgraph FrontendStack["TeamManager-Frontend-{stage}"]
+            CFDist["CloudFront Distribution"]
+            S3Static["S3 Static Assets Bucket"]
+            NextFn["Next.js Standalone Lambda"]
+        end
+        subgraph InfraStack["TeamManager-Infra-{stage}"]
+            ApiGw["HTTP / REST API Gateway + WAF"]
+            BackendFn["BackendFn Lambda (Node.js 22)"]
+            Table[("TeamManager-Table-{stage}")]
+            Secrets["Secrets Manager (squadlogic/org/*)"]
+            LogoBucket["S3 Logos Bucket"]
+            Bus["TeamManager-Events-{stage} + SQS + DLQ"]
+            Workers["TeamsSyncFn & ScheduledJobsFn Lambdas"]
+            CW["CloudWatch Alarms & Ops Dashboard"]
+        end
+    end
+    CFDist --> S3Static
+    CFDist --> NextFn
+    NextFn --> ApiGw
+    ApiGw --> Cognito
+    ApiGw --> BackendFn
+    BackendFn --> Table
+    BackendFn --> Secrets
+    BackendFn --> LogoBucket
+    BackendFn --> Bus
+    Bus --> Workers
+    Workers --> Table
+    CW -. monitors .-> ApiGw
+    CW -. monitors .-> Bus
+```
 
-- **Team managers**: Coordinate race day logistics for their team's athletes across multiple waves and categories
-- **Coaches**: Plan warmup routines and staging logistics to ensure athletes are prepared for their start times
-- **Team administrators**: Generate and distribute race day schedules to athletes and parents
+### Component Registry
+
+| Component | Workspace | Responsibility |
+|---|---|---|
+| `frontend` | `frontend/` | Next.js 16 App Router dashboard, public zero-login pages, and offline Trailhead / Lap Tapper PWA |
+| `backend` | `backend/` | Fastify hexagonal API on Node.js 22 Lambda, ElectroDB repositories, domain services, and async workers |
+| `infra` | `infra/` | AWS CDK v2 stacks (`AuthStack`, `InfraStack`, `FrontendStack`), Cedar policies, EventBridge schedules, and CloudWatch alarms |
 
 ---
 
-## Requirements Architecture
+## Security Model
 
-Requirements are decomposed and managed using a **hierarchical structure** consistent with ISO/IEC/IEEE 29148.
+### Trust Boundaries
 
-```
-spec/
-├── spec.md               # This document (master specification)
-├── stakeholder/           # Stakeholder requirements (StR-XXX)
-├── usecase/               # User intent and usage scenarios (US-XXX)
-├── functional/            # System / functional requirements (FR-XXX)
-├── non-functional/        # Non-functional requirements (NFR-XXX)
-├── integration/           # Integration test specifications (IT-XXX)
-├── matrix/                # Test matrix
-└── analysis/              # Analysis artifacts
-```
+| Role | Capabilities | Restrictions |
+|---|---|---|
+| `anonymous` | View public `.ics` calendar feeds, public team hubs (`/t/[slug]`), and submit HMAC-signed guardian Strava/goal intake forms | Cannot access authenticated API routes, roster PII, medical cards, or organization settings |
+| `user` (`Athlete`, `TeamUser`, `RideLeader`) | Read assigned team roster/schedules; `RideLeader` may view offline medical cards, sync trailhead attendance, and file trailhead incidents | Cannot modify org settings, billing/dues, integrations, league rulesets, or access other organizations |
+| `admin` (`TeamAdmin`, `TeamManager`, `OrgAdmin`, `OrgManager`) | Full CRUD over teams, athletes, coaches, ride groups, petitions, race results, practice templates, branding, integrations, and league rulesets within own `organizationId` | Strictly isolated to own `organizationId`; cannot run cross-tenant GSI2 queries or modify AWS infrastructure |
+| `operator` (`SuperAdmin`) | Cross-organization administrative inspection (`GSI2`), platform support, and AWS CDK deployment via GitHub Actions OIDC | Must operate through audited CI/CD and IAM least-privilege roles; bound by youth privacy and Two-Adult guardrails |
+
+---
+
+## Architecture Rationale
+
+Key architectural decisions are maintained as discrete ADR artifacts under `spec/decisions/`:
+
+- **[ADR-001](decisions/ADR-001-single-table-dynamodb.md)**: Single-table DynamoDB persistence with ElectroDB and `organizationId` tenant prefixing.
+- **[ADR-002](decisions/ADR-002-zero-login-family-rbac.md)**: Zero-login family access paired with Amazon Cognito and Cedar RBAC for coaching staff.
+- **[ADR-003](decisions/ADR-003-offline-first-trailhead-pwa.md)**: Offline-first Next.js PWA with IndexedDB queues instead of native mobile apps.
 
 ---
 
@@ -104,240 +158,53 @@ spec/
 
 ### Stakeholder Requirements
 
-Stakeholder Requirements capture **authoritative needs and expectations**.
+| ID | Title | Artifact |
+|---|---|---|
+| StR-001 | Team managers need automated race day schedules from registration data | [StR-001](stakeholder/StR-001-race-day-schedule-need.md) |
 
-- Format: `StR-XXX`
-- Location: `stakeholder/`
-- Nature: Normative for intent
-- Purpose: Drive system requirements
+### User Stories
 
-| ID | Title | Status |
-|----|-------|--------|
-| StR-001 | Team managers need automated race day schedules from registration data | DRAFT |
-
----
-
-### User Requirements
-
-User Stories describe **intent, expectations, and usage outcomes**.
-
-- Format: `US-XXX`
-- Location: `usecase/`
-- Nature: Informational, non-binding
-- Purpose: Drive functional requirements
-
-| ID | Title | Traces To | Status |
-|----|-------|-----------|--------|
-| US-001 | Import race event data from a call-up list upload | StR-001 | DRAFT |
-| US-002 | View team wave schedule grouped by wave and category | StR-001 | DRAFT |
-| US-003 | Configure logistics timing for race day preparation | StR-001 | DRAFT |
-| US-004 | Export and customize race day schedule | StR-001 | DRAFT |
-
----
+| ID | Title | Role | Artifact |
+|---|---|---|---|
+| US-001 | Import race event data from a call-up list upload | Team Manager | [US-001](usecase/US-001-import-race-event.md) |
+| US-002 | View team wave schedule grouped by wave and category | Coach | [US-002](usecase/US-002-view-wave-schedule.md) |
+| US-003 | Configure logistics timing for race day preparation | Team Manager | [US-003](usecase/US-003-configure-logistics.md) |
+| US-004 | Export and customize race day schedule | Team Manager | [US-004](usecase/US-004-export-and-customize.md) |
 
 ### Functional Requirements
 
-Functional Requirements define **authoritative, testable system behavior**.
-
-- Format: `FR-XXX`
-- Location: `functional/`
-- Nature: Normative and binding
-- Purpose: Define observable behavior
-
-| ID | Title | Implements | Status |
-|----|-------|------------|--------|
-| FR-001 | Accept and validate RaceResult event URL | US-001 | RETIRED |
-| FR-002 | Parse race event metadata from RaceResult | US-001 | RETIRED |
-| FR-003 | Extract participant list from RaceResult event data | US-001 | RETIRED |
-| FR-004 | List available teams from parsed event data | US-002 | DRAFT |
-| FR-005 | Generate team wave schedule grouped by wave and category | US-002 | DRAFT |
-| FR-006 | Define race day logistics timing parameters | US-003 | DRAFT |
-| FR-007 | Calculate per-athlete logistics timeline | US-003 | DRAFT |
-| FR-008 | Manage wave schedule configuration | US-002 | DRAFT |
-| FR-009 | Export schedule as PDF | US-004 | DRAFT |
-| FR-010 | Export schedule to Google Sheets | US-004 | DRAFT |
-| FR-011 | Configure team branding | US-004 | DRAFT |
-| FR-012 | Accept and validate call-up list XLSX upload | US-001 | DRAFT |
-| FR-013 | Extract per-category staging and start schedule from call-up list | US-001 | DRAFT |
-| FR-014 | Extract participant list with staging number from call-up list | US-001 | DRAFT |
-
----
+| ID | Title | Object Type | Artifact |
+|---|---|---|---|
+| FR-001 | Accept and validate RaceResult event URL *(RETIRED)* | integration | [FR-001](functional/FR-001-validate-raceresult-url.md) |
+| FR-002 | Parse race event metadata from RaceResult *(RETIRED)* | integration | [FR-002](functional/FR-002-parse-event-metadata.md) |
+| FR-003 | Extract participant list from RaceResult event data *(RETIRED)* | integration | [FR-003](functional/FR-003-extract-participants.md) |
+| FR-004 | List available teams from parsed event data | process | [FR-004](functional/FR-004-list-teams.md) |
+| FR-005 | Generate team wave schedule grouped by wave and category | process | [FR-005](functional/FR-005-generate-wave-schedule.md) |
+| FR-006 | Define race day logistics timing parameters | configuration | [FR-006](functional/FR-006-logistics-parameters.md) |
+| FR-007 | Calculate per-athlete logistics timeline | process | [FR-007](functional/FR-007-athlete-logistics-timeline.md) |
+| FR-008 | Manage wave schedule configuration | configuration | [FR-008](functional/FR-008-wave-schedule-config.md) |
+| FR-009 | Export schedule as PDF | process | [FR-009](functional/FR-009-export-pdf.md) |
+| FR-010 | Export schedule to Google Sheets | integration | [FR-010](functional/FR-010-export-sheets.md) |
+| FR-011 | Configure team branding | configuration | [FR-011](functional/FR-011-team-branding.md) |
+| FR-012 | Accept and validate call-up list XLSX upload | integration | [FR-012](functional/FR-012-validate-callup-list-upload.md) |
+| FR-013 | Extract per-category staging and start schedule from call-up list | process | [FR-013](functional/FR-013-parse-category-schedule.md) |
+| FR-014 | Extract participant list with staging number from call-up list | process | [FR-014](functional/FR-014-extract-callup-participants.md) |
+| FR-015 | Multi-tenant domain model and bounded context | domain | [FR-015](functional/FR-015-squadlogic-domain-model.md) |
 
 ### Non-Functional Requirements
 
-Non-Functional Requirements define **quality constraints** (performance, reliability, usability).
-
-- Format: `NFR-XXX`
-- Location: `non-functional/`
-- Nature: Normative and binding
-- Purpose: Constrain system qualities
-
-| ID | Title | Quality Attribute | Status |
-|----|-------|-------------------|--------|
-| NFR-001 | External data fetch latency | performance_efficiency | RETIRED |
-| NFR-002 | Parsed data presentation accuracy | functional_suitability | DRAFT |
+| ID | Title | Artifact |
+|---|---|---|
+| NFR-001 | External data fetch latency *(RETIRED)* | [NFR-001](non-functional/NFR-001-fetch-latency.md) |
+| NFR-002 | Parsed data presentation accuracy | [NFR-002](non-functional/NFR-002-data-accuracy.md) |
+| NFR-003 | Security, tenant isolation, and youth safety constraints | [NFR-003](non-functional/NFR-003-security-constraints.md) |
+| NFR-004 | System reliability, observability, and offline resilience | [NFR-004](non-functional/NFR-004-system-reliability.md) |
+| NFR-005 | Serverless AWS CDK deployment topology and stage isolation | [NFR-005](non-functional/NFR-005-deployment-topology.md) |
 
 ---
 
-### Acceptance Criteria
+## Traceability & Verification
 
-Acceptance criteria define **verifiable outcomes** for functional requirements.
-
-- Format: `{FR-XXX}-AC-N`
-- Location: Within each functional requirement file
-- Purpose: Verification anchor
-
----
-
-## Requirement Identification
-
-### Identifier Schema
-
-| Artifact | Format | Example |
-|----------|--------|---------|
-| Stakeholder Requirement | `StR-XXX` | `StR-001` |
-| User Story | `US-XXX` | `US-002` |
-| Functional Requirement | `FR-XXX` | `FR-005` |
-| Non-Functional Requirement | `NFR-XXX` | `NFR-001` |
-| Acceptance Criteria | `{FR}-AC-N` | `FR-005-AC-1` |
-| Integration Test | `IT-XXX` | `IT-001` |
-
-Identifiers are immutable once assigned.
-
----
-
-## Requirement Quality Policy
-
-All **functional requirements** SHALL:
-- Define observable behavior
-- Be unambiguous and atomic
-- Avoid implementation details unless required
-- Be testable through explicit criteria
-
-Functional requirements SHALL NOT:
-- Encode application-specific policy
-- Contain compound behaviors
-- Use subjective language
-
----
-
-## Persistence Model
-
-### Data Storage
-
-All feature data is persisted in DynamoDB using the existing single-table design with ElectroDB:
-
-- **WaveScheduleConfig**: League-wide wave-to-category GROUPING and lap counts. Stored with `organizationId = "GLOBAL"`. Admin-managed with seed defaults from the Utah HS MTB League 2026 schedule. Accessible to all authenticated users regardless of organization.
-- **RaceEventImport**: Parsed event metadata, teams list, participant records, and per-category schedule (stageTime/startTime) for a specific uploaded call-up list. Keyed by event ID. Ephemeral — may include TTL for automatic expiration after race day. There is no re-fetch concept — each upload is parsed once, fully, at import time.
-- **LogisticsConfig**: Per-session logistics parameters (per-wave arrival overrides, global warmup, global staging). Keyed by event import ID and user session.
-
-### Multi-Tenancy
-
-This feature is org-agnostic — all teams in the mountain bike league use the same wave schedule and the feature behaves identically for all users. The `WaveScheduleConfig` entity uses `organizationId = "GLOBAL"` consistent with the existing lookup entity pattern. Individual session data (event imports, logistics configs) does not require org-scoping since it is user-specific and ephemeral.
-
----
-
-## State and Execution Model
-
-### Race Event Import Lifecycle
-
-A race event import progresses through the following states:
-- **FILE_UPLOADED**: User has uploaded a call-up list `.xlsx` file
-- **PARSED**: Event data has been successfully extracted and persisted to DynamoDB
-- **TEAM_SELECTED**: User has selected their team from parsed data
-- **SCHEDULE_GENERATED**: Wave schedule has been produced with logistics timelines
-
-### Transition Semantics
-
-Transitions are linear and user-driven. Parsing is a synchronous, local operation on the uploaded file — not an external fetch — so FILE_UPLOADED transitions directly to PARSED (or to a failure state) without an intermediate fetching step. The system SHALL NOT advance past PARSED without explicit user selection of a team. A failed parse SHALL return the user to FILE_UPLOADED with an error message. State is persisted in DynamoDB, allowing users to resume a session.
-
-### Determinism Guarantees
-
-Given identical uploaded call-up list data, wave schedule configuration, and logistics parameters, the system SHALL produce identical wave schedules. Schedule generation is a pure function of inputs.
-
----
-
-## Events and Signals
-
-### Event Model
-
-The feature publishes domain events through EventBridge consistent with Switchback conventions:
-- `RaceEventImported`: Emitted when event data is successfully parsed from an uploaded call-up list
-- `WaveScheduleGenerated`: Emitted when a wave schedule is generated for a team
-
-### Event Guarantees
-
-- Events are published at-least-once via EventBridge
-- Event ordering within a single import session is guaranteed
-- Failed event publication SHALL NOT block the user-facing response
-
----
-
-## Error and Failure Model
-
-### Error Classification
-
-- **Upload errors**: Missing or empty uploaded file, unparseable workbook (no worksheets), no categories found in the workbook
-- **Parse errors**: Unexpected workbook structure, missing required schedule or participant fields within a recognized category block
-- **Validation errors**: Missing required logistics parameters
-- **Data errors**: No participants found, selected team not in participant list
-
-### Failure Handling Guarantees
-
-Upload failures SHALL return a user-actionable error message indicating the nature of the failure (missing file, unparseable workbook, no categories found). Parse failures SHALL identify what data could not be extracted. The system SHALL NOT persist partial or corrupt parsed data.
-
----
-
-## Traceability
-
-Bidirectional traceability SHALL be maintained between:
-- Stakeholder Requirements → User Stories / Functional Requirements
-- User Stories → Functional Requirements
-- Functional Requirements → Acceptance Criteria
-- Acceptance Criteria → Integration Tests
-
----
-
-## Verification Strategy
-
-Functional requirements SHALL be verified using one or more of:
-- Automated tests
-- Manual tests
-- Analysis
-- Inspection
-
-Integration tests SHALL exercise the call-up list `.xlsx` upload and parsing boundary with controlled fixture workbooks.
-
----
-
-## Change Management
-
-All requirements artifacts are **configuration-controlled items**.
-
-- Changes are proposed via change requests (`CR-XXX`)
-- Changes require impact analysis
-- Approved changes update affected requirements, tests, and traceability
-- Historical versions are preserved
-
----
-
-## Lifecycle Status
-
-All requirements in this specification are currently in **DRAFT** status.
-
----
-
-## Governance Notes
-
-- This document defines **system intent**, not implementation
-- Functional requirements SHALL precede code changes
-
----
-
-## References
-
-- ISO/IEC/IEEE 29148 — Requirements Engineering
-- Utah High School Cycling League — Event organizer whose Call-Up List `.xlsx` exports are uploaded by team managers
-- Switchback Architecture — `docs/architecture.md`
-
----
+- **Computed Test Matrix:** Traceability is computed via `quoin matrix` from acceptance criterion IDs (`FR-XXX-AC-N`, `NFR-XXX-AC-N`) and `@agent-ix/ix-trace-ts/vitest` `trace(...)` markers in automated tests. Do not hand-maintain `spec/tests.md`.
+- **QA Gates:** Run `quoin validate --strict` to verify repository QA gates, and `/spec-review` / `/spec-to-plan` for new feature development.
+- **References:** ISO/IEC/IEEE 29148, [AGENTS.md](../AGENTS.md), [docs/architecture.md](../docs/architecture.md).

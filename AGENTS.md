@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents when working with code in this repository.
 
 ## Project Overview
 
@@ -124,6 +124,16 @@ All entities share DynamoDB table `TeamManager-Table-{stage}` (`pk`, `sk`, `gsi1
 - Vitest for backend (**≥95% coverage threshold enforced** across lines, branches, functions, statements) and frontend
 - Jest for CDK infrastructure tests (`infra/`)
 - Operational runbook for backup admins: see `docs/runbooks/tx-onboarding-and-deploy.md`
+
+## Spec-Driven Development (Quoin)
+
+Specifications live in `spec/` (`spec/spec.md` as `component_type: application`, plus discrete files under `stakeholder/`, `usecase/`, `functional/`, `non-functional/`, `integration/`, and `decisions/`).
+
+- **New features:** Run `/specify` → `/spec-review` → `/spec-to-plan` before implementing.
+- **Test traceability:** The Test Matrix is computed by `quoin matrix` (never hand-write `spec/tests.md`). Inside Vitest `it(...)` tests, call `trace("FR-XXX-AC-N")` (double-quoted criterion IDs) using `backend/src/test-utils/trace.ts` or `frontend/src/lib/quoin-trace.ts` (ready to swap to `@agent-ix/ix-trace-ts/vitest` once workspaces upgrade to Vitest ≥4.1).
+- **Validation commands:**
+  - `quoin validate --strict` — verify repository QA gates (also runs in CI)
+  - `quoin matrix` — inspect computed criterion traceability across `spec/` and tests
 
 ## CI/CD Pipeline
 

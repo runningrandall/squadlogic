@@ -40,7 +40,11 @@ A verification test compares the system's parsed participant records and per-cat
 
 ## Acceptance Criteria
 
-This is a zero-tolerance accuracy requirement. The Measurement table above serves as the acceptance criteria. Any field-level discrepancy between the uploaded workbook and the parsed data is a defect.
+| ID | Criteria | Verification |
+|---|---|---|
+| NFR-002-AC-1 | Every parsed participant record (name, team, category, bib, call-up number) matches the uploaded workbook with zero field-level discrepancies. | Test |
+| NFR-002-AC-2 | Every parsed category staging time and start time matches the uploaded workbook with zero discrepancies. | Test |
+| NFR-002-AC-3 | Total parsed participant count equals the workbook participant count across all recognized categories. | Test |
 
 ## Dependencies
 
