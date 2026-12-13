@@ -187,6 +187,7 @@ export function TeamInvitationsPanel({
   );
   const [maxUses, setMaxUses] = useState(10);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [reinvitingId, setReinvitingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -399,6 +400,65 @@ export function TeamInvitationsPanel({
       setError(
         err instanceof Error ? err.message : 'Failed to revoke invitation',
       );
+    }
+  }
+
+  async function handleReinvite(inv: InvitationItem) {
+    setError('');
+    const normalizedOrgRole = getNormalizedOrgRole(inv);
+    const allowedOrgRole =
+      normalizedOrgRole &&
+      allowedOrgRoles.some((option) => option.value === normalizedOrgRole)
+        ? normalizedOrgRole
+        : undefined;
+
+    const authorizedByTeamId = new Map(
+      authorizedTeams.map((entry) => [entry.team.teamId, entry]),
+    );
+    const normalizedAssignments = getNormalizedAssignments(inv)
+      .filter((assignment) => {
+        const entry = authorizedByTeamId.get(assignment.teamId);
+        return (
+          entry &&
+          entry.allowedRoles.some((option) => option.value === assignment.role)
+        );
+      })
+      .map((assignment) => ({
+        teamId: assignment.teamId,
+        role: assignment.role,
+      }));
+
+    if (normalizedAssignments.length === 0 && !allowedOrgRole) {
+      setError(
+        'You do not have permission to re-issue this invitation with its previous assignments.',
+      );
+      return;
+    }
+
+    setReinvitingId(inv.invitationId);
+    try {
+      const payload: Record<string, unknown> = {
+        maxUses: inv.email ? 1 : Math.max(1, inv.maxUses || 1),
+      };
+      if (inv.email) {
+        payload.email = inv.email;
+      }
+      if (allowedOrgRole) {
+        payload.orgRole = allowedOrgRole;
+      }
+      if (normalizedAssignments.length > 0) {
+        payload.teamAssignments = normalizedAssignments;
+      }
+
+      const created = await api.post<InvitationItem>('/invitations', payload);
+      setInvitations((prev) => [created, ...prev]);
+      handleCopyLink(created);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to re-invite staff member',
+      );
+    } finally {
+      setReinvitingId(null);
     }
   }
 
@@ -692,7 +752,16 @@ export function TeamInvitationsPanel({
                           </button>
                         </div>
                       ) : (
-                        <span className="text-xs text-gray-400">—</span>
+                        <button
+                          type="button"
+                          disabled={reinvitingId === inv.invitationId}
+                          onClick={() => handleReinvite(inv)}
+                          className="rounded-md border border-blue-200 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                        >
+                          {reinvitingId === inv.invitationId
+                            ? 'Re-inviting...'
+                            : 'Re-invite'}
+                        </button>
                       )}
                     </td>
                   </tr>

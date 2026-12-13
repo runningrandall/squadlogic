@@ -192,5 +192,92 @@ describe('CoachService', () => {
         service.deleteCoach('org-123', 'non-existent'),
       ).rejects.toThrow(NotFoundError);
     });
+
+    it('should deactivate active team memberships and soft-revoke user team access on delete', async () => {
+      const mockCoach = createMockCoach({ userId: 'user-77' });
+      vi.mocked(repository.getById).mockResolvedValue(mockCoach);
+      vi.mocked(repository.delete).mockResolvedValue(undefined);
+
+      const teamMemberRepo = {
+        listByMember: vi
+          .fn()
+          .mockResolvedValueOnce({
+            items: [
+              {
+                teamMemberId: 'tm-1',
+                teamId: 'team-a',
+                organizationId: 'org-123',
+                memberId: 'coach-123',
+                memberType: 'coach' as const,
+                role: 'head_coach' as const,
+                status: 'active' as const,
+                joinedAt: '2026-01-01T00:00:00.000Z',
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+              {
+                teamMemberId: 'tm-2',
+                teamId: 'team-b',
+                organizationId: 'org-123',
+                memberId: 'coach-123',
+                memberType: 'coach' as const,
+                role: 'assistant_coach' as const,
+                status: 'inactive' as const,
+                joinedAt: '2026-01-01T00:00:00.000Z',
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ],
+            cursor: undefined,
+          }),
+        update: vi.fn().mockResolvedValue({}),
+      };
+
+      const userTeamAccessRepo = {
+        listByUser: vi.fn().mockResolvedValue([
+          {
+            organizationId: 'org-123',
+            userId: 'user-77',
+            teamId: 'team-a',
+            role: 'TeamAdmin' as const,
+            status: 'active' as const,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            organizationId: 'org-123',
+            userId: 'user-77',
+            teamId: 'team-b',
+            role: 'RideLeader' as const,
+            status: 'revoked' as const,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ]),
+        softRevoke: vi.fn().mockResolvedValue(null),
+      };
+
+      const serviceWithCleanup = new CoachService(
+        repository,
+        publisher,
+        teamMemberRepo,
+        userTeamAccessRepo,
+      );
+
+      await serviceWithCleanup.deleteCoach('org-123', 'coach-123', 'admin-1');
+
+      expect(teamMemberRepo.update).toHaveBeenCalledTimes(1);
+      expect(teamMemberRepo.update).toHaveBeenCalledWith('org-123', 'tm-1', {
+        status: 'inactive',
+      });
+      expect(userTeamAccessRepo.softRevoke).toHaveBeenCalledTimes(1);
+      expect(userTeamAccessRepo.softRevoke).toHaveBeenCalledWith(
+        'org-123',
+        'user-77',
+        'team-a',
+        'admin-1',
+      );
+      expect(repository.delete).toHaveBeenCalledWith('org-123', 'coach-123');
+    });
   });
 });

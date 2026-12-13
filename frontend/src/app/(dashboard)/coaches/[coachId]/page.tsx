@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { RoleGuard } from '@/components/role-guard';
@@ -20,12 +20,15 @@ interface Coach {
 
 export default function CoachDetailPage() {
   const { coachId } = useParams() as { coachId: string };
+  const router = useRouter();
   const { user } = useAuth();
   const [coach, setCoach] = useState<Coach | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [form, setForm] = useState({
@@ -131,6 +134,20 @@ export default function CoachDetailPage() {
     }
   };
 
+  const handleDelete = async () => {
+    setSaveError(null);
+    setIsDeleting(true);
+    try {
+      await api.delete(`/coaches/${coachId}`);
+      router.push('/coaches');
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Failed to delete coach');
+      setConfirmingDelete(false);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -189,14 +206,47 @@ export default function CoachDetailPage() {
             {coach.status}
           </span>
           {!isEditing && (
-            <RoleGuard allowedRoles={['SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager']}>
-              <button
-                onClick={startEditing}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors"
-              >
-                Edit
-              </button>
-            </RoleGuard>
+            <>
+              <RoleGuard allowedRoles={['SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager']}>
+                <button
+                  type="button"
+                  onClick={startEditing}
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors"
+                >
+                  Edit
+                </button>
+              </RoleGuard>
+              <RoleGuard allowedRoles={['SuperAdmin', 'OrgAdmin']}>
+                {confirmingDelete ? (
+                  <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={handleDelete}
+                      className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                    >
+                      {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => setConfirmingDelete(false)}
+                      className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(true)}
+                    className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    Delete Coach
+                  </button>
+                )}
+              </RoleGuard>
+            </>
           )}
         </div>
       </div>

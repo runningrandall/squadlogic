@@ -3,6 +3,7 @@ import { CoachDynamoRepository } from '../../adapters/coach-dynamo-repository.js
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { TeamDynamoRepository } from '../../adapters/team-dynamo-repository.js';
 import { TeamMemberDynamoRepository } from '../../adapters/team-member-dynamo-repository.js';
+import { UserTeamAccessDynamoRepository } from '../../adapters/user-team-access-dynamo-repository.js';
 import { CoachService } from '../../application/coach-service.js';
 import {
   CreateCoachSchema,
@@ -22,18 +23,26 @@ import {
 } from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
 
-function createCoachService(): CoachService {
+function createCoachService(
+  teamMemberRepo: TeamMemberDynamoRepository,
+): CoachService {
   const repository = new CoachDynamoRepository();
   const eventPublisher = new EventBridgePublisher();
-  return new CoachService(repository, eventPublisher);
+  const userTeamAccessRepo = new UserTeamAccessDynamoRepository();
+  return new CoachService(
+    repository,
+    eventPublisher,
+    teamMemberRepo,
+    userTeamAccessRepo,
+  );
 }
 
 export default async function coachRoutes(
   fastify: FastifyInstance,
 ): Promise<void> {
-  const service = createCoachService();
   const teamRepo = new TeamDynamoRepository();
   const teamMemberRepo = new TeamMemberDynamoRepository();
+  const service = createCoachService(teamMemberRepo);
 
   // All coach routes require org context
   fastify.addHook('preHandler', requireOrgContext());
@@ -135,6 +144,7 @@ export default async function coachRoutes(
       await service.deleteCoach(
         request.organizationId,
         request.params.coachId,
+        request.userId,
       );
       return noContent(reply);
     },

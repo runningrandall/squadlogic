@@ -1,7 +1,7 @@
 import fastify from 'fastify';
 import cors from '@fastify/cors';
 import sensible from '@fastify/sensible';
-import errorHandlerPlugin from './lib/errors.js';
+import errorHandlerPlugin, { ValidationError } from './lib/errors.js';
 import authPlugin from './lib/auth.js';
 import { CognitoIdentityAdapter } from './adapters/cognito-identity-adapter.js';
 import { TeamDynamoRepository } from './adapters/team-dynamo-repository.js';
@@ -48,6 +48,26 @@ export interface BuildAppOptions {
 
 export async function buildApp(options?: BuildAppOptions) {
   const app = fastify({ logger: false });
+
+  // Allow empty bodies with Content-Type: application/json (e.g. DELETE or bodyless POST)
+  // instead of throwing FST_ERR_CTP_EMPTY_JSON_BODY, and map malformed JSON to 400.
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser(
+    'application/json',
+    { parseAs: 'string' },
+    (_request, body, done) => {
+      const text = typeof body === 'string' ? body.trim() : '';
+      if (!text) {
+        done(null, undefined);
+        return;
+      }
+      try {
+        done(null, JSON.parse(text));
+      } catch {
+        done(new ValidationError('Invalid JSON payload'));
+      }
+    },
+  );
 
   const teamAuthorizationService =
     options?.teamAuthorizationService ??

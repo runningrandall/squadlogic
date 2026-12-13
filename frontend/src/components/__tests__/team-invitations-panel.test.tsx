@@ -260,5 +260,29 @@ describe('TeamInvitationsPanel multi-team assignment builder (FR-019-AC-7)', () 
       expect(mockApiDelete).toHaveBeenCalledWith('/invitations/inv-legacy-1');
     });
     expect(within(legacyRow).getByText('revoked')).toBeInTheDocument();
+
+    // Re-inviting a revoked invitation creates a fresh pending invitation with the same assignments
+    mockApiPost.mockResolvedValueOnce({
+      invitationId: 'inv-reissued-1',
+      teamAssignments: [
+        { teamId: 'team-a', teamName: 'Team Alpha', role: 'RideLeader' },
+      ],
+      code: 'REIN-9999',
+      role: 'RideLeader',
+      status: 'pending',
+      maxUses: 5,
+      useCount: 0,
+      expiresAt: '2027-01-01T00:00:00.000Z',
+    });
+
+    fireEvent.click(within(legacyRow).getByRole('button', { name: 'Re-invite' }));
+
+    await waitFor(() => {
+      expect(mockApiPost).toHaveBeenCalledWith('/invitations', {
+        maxUses: 5,
+        teamAssignments: [{ teamId: 'team-a', role: 'RideLeader' }],
+      });
+    });
+    expect(await screen.findByText('REIN-9999')).toBeInTheDocument();
   });
 });
