@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { RoleGuard } from '@/components/role-guard';
+import { PersonTeamMembershipsManager } from '@/components/person-team-memberships';
 
 interface Coach {
   coachId: string;
@@ -17,18 +18,10 @@ interface Coach {
   status: string;
 }
 
-interface TeamMembership {
-  teamId: string;
-  teamName: string;
-  role: string;
-  status: string;
-}
-
 export default function CoachDetailPage() {
   const { coachId } = useParams() as { coachId: string };
   const { user } = useAuth();
   const [coach, setCoach] = useState<Coach | null>(null);
-  const [teams, setTeams] = useState<TeamMembership[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -48,12 +41,8 @@ export default function CoachDetailPage() {
   const fetchCoach = useCallback(async () => {
     try {
       setIsLoading(true);
-      const [coachData, teamsData] = await Promise.all([
-        api.get<Coach>(`/coaches/${coachId}`),
-        api.get<{ items: TeamMembership[] }>(`/coaches/${coachId}/teams`).then(r => r.items).catch(() => [] as TeamMembership[]),
-      ]);
+      const coachData = await api.get<Coach>(`/coaches/${coachId}`);
       setCoach(coachData);
-      setTeams(teamsData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load coach');
     } finally {
@@ -387,31 +376,11 @@ export default function CoachDetailPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Team Memberships</h2>
-          {teams.length === 0 ? (
-            <p className="text-sm text-gray-500">Not a member of any teams.</p>
-          ) : (
-            <ul className="space-y-3">
-              {teams.map((team) => (
-                <li key={team.teamId} className="flex items-center justify-between">
-                  <div>
-                    <Link href={`/teams/${team.teamId}`} className="text-sm text-blue-600 hover:underline font-medium">
-                      {team.teamName}
-                    </Link>
-                    {team.role && (
-                      <span className="ml-2 text-xs text-gray-500">({team.role})</span>
-                    )}
-                  </div>
-                  <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                    team.status === 'active'
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-gray-100 text-gray-800'
-                  }`}>
-                    {team.status}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <PersonTeamMembershipsManager
+            memberId={coach.coachId}
+            memberType="coach"
+            personName={`${coach.firstName} ${coach.lastName}`}
+          />
         </div>
       </div>
     </div>

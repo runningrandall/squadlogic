@@ -37,13 +37,12 @@ function LoginForm() {
 
   useEffect(() => {
     if (!isLoading && isAuthenticated && user) {
-      if (user.organizationId || user.role === 'SuperAdmin') {
+      if (inviteCode) {
+        router.replace(`/onboarding?invite=${encodeURIComponent(inviteCode)}`);
+      } else if (user.organizationId || user.role === 'SuperAdmin') {
         router.replace('/dashboard');
       } else {
-        const dest = inviteCode
-          ? `/onboarding?invite=${encodeURIComponent(inviteCode)}`
-          : '/onboarding';
-        router.replace(dest);
+        router.replace('/onboarding');
       }
     }
   }, [inviteCode, isLoading, isAuthenticated, router, user]);
