@@ -9,6 +9,7 @@ import {
 } from '../domain/league-ruleset.js';
 import { aggregateRiderVolume, type RiderActivity } from '../domain/strava-sync.js';
 import { NotFoundError } from '../lib/errors.js';
+import { loadTeamActiveMemberIds } from '../lib/team-scoping.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { CoachRepository } from '../ports/coach-repository.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
@@ -16,6 +17,7 @@ import type { GroupMemberRepository } from '../ports/group-member-repository.js'
 import type { GroupRepository } from '../ports/group-repository.js';
 import type { RiderActivityRepository } from '../ports/rider-activity-repository.js';
 import type { SkillAssessmentRepository } from '../ports/skill-assessment-repository.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 import type { TimeTrialRepository } from '../ports/time-trial-repository.js';
 
 export interface BoardRiderCard {
@@ -96,6 +98,7 @@ export class RideGroupBoardService {
     private readonly eventPublisher: EventPublisher,
     private readonly riderActivityRepo?: RiderActivityRepository,
     private readonly leagueRulesetService?: EffectiveRulesetProvider,
+    private readonly teamMemberRepo?: TeamMemberRepository,
   ) {}
 
   private async loadAllPages<T>(
@@ -120,6 +123,7 @@ export class RideGroupBoardService {
       assessments,
       activities,
       effectiveRulesetResult,
+      teamMemberIds,
     ] = await Promise.all([
       this.loadAllPages((cursor) =>
         this.groupRepo.listByTeam(organizationId, teamId, { limit: 100, cursor }),
@@ -147,6 +151,9 @@ export class RideGroupBoardService {
             ruleset: buildDefaultLeagueRuleset(organizationId, teamId),
             source: 'default' as const,
           }),
+      this.teamMemberRepo
+        ? loadTeamActiveMemberIds(this.teamMemberRepo, organizationId, teamId)
+        : Promise.resolve(null),
     ]);
 
     const effectiveMaxRiderToLeaderRatio = Math.max(
@@ -223,8 +230,24 @@ export class RideGroupBoardService {
       nicaLicenseLevel: coach.nicaLicenseLevel ?? 'none',
     });
 
-    const athleteMap = new Map(athletes.filter((a) => a.status === 'active').map((a) => [a.athleteId, a]));
-    const coachMap = new Map(coaches.filter((c) => c.status === 'active').map((c) => [c.coachId, c]));
+    const athleteMap = new Map(
+      athletes
+        .filter(
+          (a) =>
+            a.status === 'active' &&
+            (!teamMemberIds || teamMemberIds.athleteIds.has(a.athleteId)),
+        )
+        .map((a) => [a.athleteId, a]),
+    );
+    const coachMap = new Map(
+      coaches
+        .filter(
+          (c) =>
+            c.status === 'active' &&
+            (!teamMemberIds || teamMemberIds.coachIds.has(c.coachId)),
+        )
+        .map((c) => [c.coachId, c]),
+    );
 
     const membersPerGroup = await Promise.all(
       activeGroups.map((g) =>
@@ -358,9 +381,10 @@ export class RideGroupBoardService {
     organizationId: string,
     groupId: string,
     input: UpdateGroupLeadersInput,
+    expectedTeamId?: string,
   ): Promise<Group> {
     const existing = await this.groupRepo.getById(organizationId, groupId);
-    if (!existing) {
+    if (!existing || (expectedTeamId && existing.teamId !== expectedTeamId)) {
       throw new NotFoundError(`Group ${groupId} not found`);
     }
 

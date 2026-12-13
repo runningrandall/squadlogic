@@ -1,13 +1,23 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
+import { TeamMemberDynamoRepository } from '../../adapters/team-member-dynamo-repository.js';
 import { TimeTrialDynamoRepository } from '../../adapters/time-trial-dynamo-repository.js';
 import { TimeTrialService } from '../../application/time-trial-service.js';
 import {
   CreateTimeTrialSchema,
   RecordTimeTrialResultSchema,
 } from '../../domain/time-trial.js';
-import { requireOrgContext, requireRole } from '../../lib/middleware.js';
+import { requireOrgContext } from '../../lib/middleware.js';
 import { created, noContent, success } from '../../lib/response.js';
+import {
+  ALL_TEAM_READ_ROLES,
+  assertHasAnyEligibleRole,
+  authorizePersonAccess,
+  authorizeTeamAction,
+  COACH_ROLES,
+  MANAGER_ROLES,
+  TEAM_ADMIN_ROLES,
+} from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
 
 function createTimeTrialService(): TimeTrialService {
@@ -17,18 +27,11 @@ function createTimeTrialService(): TimeTrialService {
   );
 }
 
-const MANAGER_ROLES = [
-  'SuperAdmin',
-  'OrgAdmin',
-  'OrgManager',
-  'TeamAdmin',
-  'TeamManager',
-] as const;
-
 export default async function timeTrialRoutes(
   fastify: FastifyInstance,
 ): Promise<void> {
   const service = createTimeTrialService();
+  const teamMemberRepo = new TeamMemberDynamoRepository();
 
   fastify.addHook('preHandler', requireOrgContext());
 
@@ -38,7 +41,11 @@ export default async function timeTrialRoutes(
       request: FastifyRequest<{ Params: { teamId: string }; Body: unknown }>,
       reply,
     ) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Create',
+      });
       const dto = validate(CreateTimeTrialSchema, request.body);
       const trial = await service.createTimeTrial(
         request.organizationId,
@@ -58,6 +65,11 @@ export default async function timeTrialRoutes(
       }>,
       reply,
     ) => {
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+      });
       const result = await service.listTimeTrialsByTeam(
         request.organizationId,
         request.params.teamId,
@@ -76,10 +88,17 @@ export default async function timeTrialRoutes(
       request: FastifyRequest<{ Params: { timeTrialId: string } }>,
       reply,
     ) => {
+      await assertHasAnyEligibleRole(request, ALL_TEAM_READ_ROLES);
       const trial = await service.getTimeTrial(
         request.organizationId,
         request.params.timeTrialId,
       );
+      await authorizeTeamAction(request, {
+        teamId: trial.teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+        resourceId: request.params.timeTrialId,
+      });
       return success(reply, trial);
     },
   );
@@ -90,7 +109,17 @@ export default async function timeTrialRoutes(
       request: FastifyRequest<{ Params: { timeTrialId: string } }>,
       reply,
     ) => {
-      await requireRole('SuperAdmin', 'OrgAdmin', 'TeamAdmin')(request);
+      await assertHasAnyEligibleRole(request, TEAM_ADMIN_ROLES);
+      const trial = await service.getTimeTrial(
+        request.organizationId,
+        request.params.timeTrialId,
+      );
+      await authorizeTeamAction(request, {
+        teamId: trial.teamId,
+        allowedRoles: TEAM_ADMIN_ROLES,
+        cedarAction: 'Delete',
+        resourceId: request.params.timeTrialId,
+      });
       await service.deleteTimeTrial(
         request.organizationId,
         request.params.timeTrialId,
@@ -108,7 +137,17 @@ export default async function timeTrialRoutes(
       }>,
       reply,
     ) => {
-      await requireRole(...MANAGER_ROLES, 'RideLeader')(request);
+      await assertHasAnyEligibleRole(request, COACH_ROLES);
+      const trial = await service.getTimeTrial(
+        request.organizationId,
+        request.params.timeTrialId,
+      );
+      await authorizeTeamAction(request, {
+        teamId: trial.teamId,
+        allowedRoles: COACH_ROLES,
+        cedarAction: 'Update',
+        resourceId: request.params.timeTrialId,
+      });
       const dto = validate(RecordTimeTrialResultSchema, request.body);
       const result = await service.recordResult(
         request.organizationId,
@@ -126,6 +165,17 @@ export default async function timeTrialRoutes(
       request: FastifyRequest<{ Params: { timeTrialId: string } }>,
       reply,
     ) => {
+      await assertHasAnyEligibleRole(request, ALL_TEAM_READ_ROLES);
+      const trial = await service.getTimeTrial(
+        request.organizationId,
+        request.params.timeTrialId,
+      );
+      await authorizeTeamAction(request, {
+        teamId: trial.teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+        resourceId: request.params.timeTrialId,
+      });
       const items = await service.listRankedResults(
         request.organizationId,
         request.params.timeTrialId,
@@ -140,6 +190,13 @@ export default async function timeTrialRoutes(
       request: FastifyRequest<{ Params: { athleteId: string } }>,
       reply,
     ) => {
+      await authorizePersonAccess(request, {
+        memberId: request.params.athleteId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        teamMemberRepo,
+        cedarAction: 'View',
+        resourceId: request.params.athleteId,
+      });
       const items = await service.listAthleteHistory(
         request.organizationId,
         request.params.athleteId,

@@ -4,6 +4,7 @@ import errorHandlerPlugin from '../../../lib/errors.js';
 
 const mockService = {
   reportIncident: vi.fn(),
+  getIncident: vi.fn(),
   listByTeam: vi.fn(),
   updateIncident: vi.fn(),
 };
@@ -19,8 +20,8 @@ vi.mock('../../../lib/eventbridge.js', () => ({ putEvent: vi.fn(), eventBridgeCl
 const { default: incidentRoutes } = await import('../routes.js');
 
 const adminHeaders = { 'x-user-role': 'OrgAdmin', 'x-organization-id': 'org-1', 'x-user-id': 'admin-1' };
-const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-user-id': 'rl-1' };
-const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1' };
+const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-user-id': 'rl-1', 'x-team-id': 't1' };
+const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1', 'x-team-id': 't1' };
 
 describe('Incident routes', () => {
   let app: ReturnType<typeof Fastify>;
@@ -70,6 +71,7 @@ describe('Incident routes', () => {
     expect((await app.inject({ method: 'GET', url: '/teams/t1/incidents', headers: adminHeaders })).statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: '/teams/t1/incidents', headers: rideLeaderHeaders })).statusCode).toBe(403);
 
+    mockService.getIncident.mockResolvedValue({ incidentId: 'inc-1', teamId: 't1' });
     mockService.updateIncident.mockResolvedValue({ incidentId: 'inc-1', pitzoneFiled: true });
     expect((await app.inject({ method: 'PUT', url: '/incidents/inc-1', headers: adminHeaders, payload: { pitzoneFiled: true } })).statusCode).toBe(200);
     expect((await app.inject({ method: 'PUT', url: '/incidents/inc-1', headers: rideLeaderHeaders, payload: { pitzoneFiled: true } })).statusCode).toBe(403);

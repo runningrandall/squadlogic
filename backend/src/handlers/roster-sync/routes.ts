@@ -5,9 +5,11 @@ import { CoachDynamoRepository } from '../../adapters/coach-dynamo-repository.js
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { ObligationDynamoRepository } from '../../adapters/obligation-dynamo-repository.js';
 import { RosterSyncService } from '../../application/roster-sync-service.js';
+import { requirePermission } from '../../lib/authorize.js';
 import { ValidationError } from '../../lib/errors.js';
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
+import { ORG_EDITOR_ROLES } from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
 
 const CsvImportBodySchema = z.object({
@@ -32,14 +34,6 @@ function parseSeasonYear(raw: string | undefined): number {
   return year;
 }
 
-const MANAGER_ROLES = [
-  'SuperAdmin',
-  'OrgAdmin',
-  'OrgManager',
-  'TeamAdmin',
-  'TeamManager',
-] as const;
-
 export default async function rosterSyncRoutes(
   fastify: FastifyInstance,
 ): Promise<void> {
@@ -50,7 +44,8 @@ export default async function rosterSyncRoutes(
   fastify.post(
     '/roster/import/zeffy',
     async (request: FastifyRequest<{ Body: unknown }>, reply) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await requireRole(...ORG_EDITOR_ROLES)(request);
+      await requirePermission('Create', 'Resource', () => 'roster-import-zeffy')(request);
       const { csvText, seasonYear } = validate(CsvImportBodySchema, request.body);
       const result = await service.importZeffyCsv(request.organizationId, seasonYear, csvText);
       return success(reply, result);
@@ -60,7 +55,8 @@ export default async function rosterSyncRoutes(
   fastify.post(
     '/roster/reconcile/pitzone',
     async (request: FastifyRequest<{ Body: unknown }>, reply) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await requireRole(...ORG_EDITOR_ROLES)(request);
+      await requirePermission('Create', 'Resource', () => 'roster-reconcile-pitzone')(request);
       const { csvText, seasonYear } = validate(CsvImportBodySchema, request.body);
       const result = await service.reconcilePitzoneCsv(request.organizationId, seasonYear, csvText);
       return success(reply, result);
@@ -73,7 +69,8 @@ export default async function rosterSyncRoutes(
       request: FastifyRequest<{ Querystring: { seasonYear?: string } }>,
       reply,
     ) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await requireRole(...ORG_EDITOR_ROLES)(request);
+      await requirePermission('View', 'Resource', () => 'roster-export-csv')(request);
       const seasonYear = parseSeasonYear(request.query.seasonYear);
       const csv = await service.exportRosterCsv(request.organizationId, seasonYear);
       return reply
@@ -86,7 +83,8 @@ export default async function rosterSyncRoutes(
   fastify.get(
     '/roster/export/dietary-csv',
     async (request: FastifyRequest, reply) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await requireRole(...ORG_EDITOR_ROLES)(request);
+      await requirePermission('View', 'Resource', () => 'roster-export-dietary-csv')(request);
       const csv = await service.exportDietaryCsv(request.organizationId);
       return reply
         .header('Content-Type', 'text/csv; charset=utf-8')

@@ -1,12 +1,14 @@
 import type { AttendanceBatchDto, AttendanceRecord } from '../domain/attendance.js';
 import type { PracticeEvent } from '../domain/practice-event.js';
 import { NotFoundError } from '../lib/errors.js';
+import { loadAllPages, loadTeamActiveMemberIds } from '../lib/team-scoping.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { AttendanceRepository } from '../ports/attendance-repository.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
 import type { GroupMemberRepository } from '../ports/group-member-repository.js';
 import type { GroupRepository } from '../ports/group-repository.js';
 import type { PracticeEventRepository } from '../ports/practice-event-repository.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 
 export interface AttendanceBatchSyncResult {
   synced: number;
@@ -45,7 +47,16 @@ export class AttendanceService {
     private readonly groupMemberRepo: GroupMemberRepository,
     private readonly athleteRepo: AthleteRepository,
     private readonly eventPublisher: EventPublisher,
+    private readonly teamMemberRepo?: TeamMemberRepository,
   ) {}
+
+  async getEvent(organizationId: string, eventId: string): Promise<PracticeEvent> {
+    const event = await this.eventRepo.getById(organizationId, eventId);
+    if (!event) {
+      throw new NotFoundError(`PracticeEvent ${eventId} not found`);
+    }
+    return event;
+  }
 
   async syncBatch(
     organizationId: string,
@@ -122,10 +133,15 @@ export class AttendanceService {
       throw new NotFoundError(`PracticeEvent ${eventId} not found`);
     }
 
-    const [groupsPage, athletesPage, attendancePage] = await Promise.all([
+    const [groupsPage, athletes, attendancePage, teamMemberIds] = await Promise.all([
       this.groupRepo.listByTeam(organizationId, event.teamId, { limit: 100 }),
-      this.athleteRepo.listByOrganization(organizationId, { limit: 200 }),
+      loadAllPages((cursor) =>
+        this.athleteRepo.listByOrganization(organizationId, { limit: 200, cursor }),
+      ),
       this.attendanceRepo.listByEvent(organizationId, eventId, { limit: 200 }),
+      this.teamMemberRepo
+        ? loadTeamActiveMemberIds(this.teamMemberRepo, organizationId, event.teamId)
+        : Promise.resolve(null),
     ]);
 
     const activeGroups = groupsPage.items
@@ -147,8 +163,12 @@ export class AttendanceService {
       }
     });
 
-    const riders: TrailheadMedicalCard[] = athletesPage.items
-      .filter((a) => a.status === 'active')
+    const riders: TrailheadMedicalCard[] = athletes
+      .filter(
+        (a) =>
+          a.status === 'active' &&
+          (!teamMemberIds || teamMemberIds.athleteIds.has(a.athleteId)),
+      )
       .map((a) => {
         const assignment = athleteGroupMap.get(a.athleteId);
         const primaryGuardian = a.guardians?.find((g) => g.isPrimary) ?? a.guardians?.[0];

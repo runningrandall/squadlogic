@@ -5,14 +5,23 @@ import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { GroupDynamoRepository } from '../../adapters/group-dynamo-repository.js';
 import { GroupMemberDynamoRepository } from '../../adapters/group-member-dynamo-repository.js';
 import { PracticeEventDynamoRepository } from '../../adapters/practice-event-dynamo-repository.js';
+import { TeamMemberDynamoRepository } from '../../adapters/team-member-dynamo-repository.js';
 import { AttendanceService } from '../../application/attendance-service.js';
 import { AttendanceBatchSchema } from '../../domain/attendance.js';
-import { requirePermission } from '../../lib/authorize.js';
-import { requireOrgContext, requireRole } from '../../lib/middleware.js';
+import { requireOrgContext } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
+import {
+  ALL_TEAM_READ_ROLES,
+  assertHasAnyEligibleRole,
+  authorizePersonAccess,
+  authorizeTeamAction,
+  COACH_ROLES,
+} from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
 
-function createAttendanceService(): AttendanceService {
+function createAttendanceService(
+  teamMemberRepo: TeamMemberDynamoRepository,
+): AttendanceService {
   return new AttendanceService(
     new AttendanceDynamoRepository(),
     new PracticeEventDynamoRepository(),
@@ -20,36 +29,32 @@ function createAttendanceService(): AttendanceService {
     new GroupMemberDynamoRepository(),
     new AthleteDynamoRepository(),
     new EventBridgePublisher(),
+    teamMemberRepo,
   );
 }
-
-const TRAILHEAD_ROLES = [
-  'SuperAdmin',
-  'OrgAdmin',
-  'OrgManager',
-  'TeamAdmin',
-  'TeamManager',
-  'RideLeader',
-] as const;
 
 export default async function attendanceRoutes(
   fastify: FastifyInstance,
 ): Promise<void> {
-  const service = createAttendanceService();
+  const teamMemberRepo = new TeamMemberDynamoRepository();
+  const service = createAttendanceService(teamMemberRepo);
 
   fastify.addHook('preHandler', requireOrgContext());
 
   fastify.post<{ Params: { eventId: string }; Body: unknown }>(
     '/events/:eventId/attendance/batch',
-    {
-      preHandler: requirePermission(
-        'Create',
-        'Resource',
-        (req) => (req.params as { eventId: string }).eventId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...TRAILHEAD_ROLES)(request);
+      await assertHasAnyEligibleRole(request, COACH_ROLES);
+      const event = await service.getEvent(
+        request.organizationId,
+        request.params.eventId,
+      );
+      await authorizeTeamAction(request, {
+        teamId: event.teamId,
+        allowedRoles: COACH_ROLES,
+        cedarAction: 'Create',
+        resourceId: request.params.eventId,
+      });
       const dto = validate(AttendanceBatchSchema, request.body);
       const result = await service.syncBatch(
         request.organizationId,
@@ -63,14 +68,18 @@ export default async function attendanceRoutes(
 
   fastify.get<{ Params: { eventId: string } }>(
     '/events/:eventId/attendance',
-    {
-      preHandler: requirePermission(
-        'View',
-        'Resource',
-        (req) => (req.params as { eventId: string }).eventId,
-      ),
-    },
     async (request, reply) => {
+      await assertHasAnyEligibleRole(request, ALL_TEAM_READ_ROLES);
+      const event = await service.getEvent(
+        request.organizationId,
+        request.params.eventId,
+      );
+      await authorizeTeamAction(request, {
+        teamId: event.teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+        resourceId: request.params.eventId,
+      });
       const items = await service.listByEvent(
         request.organizationId,
         request.params.eventId,
@@ -81,15 +90,18 @@ export default async function attendanceRoutes(
 
   fastify.get<{ Params: { eventId: string } }>(
     '/events/:eventId/trailhead-pack',
-    {
-      preHandler: requirePermission(
-        'View',
-        'Resource',
-        (req) => (req.params as { eventId: string }).eventId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...TRAILHEAD_ROLES)(request);
+      await assertHasAnyEligibleRole(request, COACH_ROLES);
+      const event = await service.getEvent(
+        request.organizationId,
+        request.params.eventId,
+      );
+      await authorizeTeamAction(request, {
+        teamId: event.teamId,
+        allowedRoles: COACH_ROLES,
+        cedarAction: 'View',
+        resourceId: request.params.eventId,
+      });
       const pack = await service.getTrailheadPack(
         request.organizationId,
         request.params.eventId,
@@ -100,14 +112,14 @@ export default async function attendanceRoutes(
 
   fastify.get<{ Params: { athleteId: string } }>(
     '/athletes/:athleteId/attendance',
-    {
-      preHandler: requirePermission(
-        'View',
-        'Resource',
-        (req) => (req.params as { athleteId: string }).athleteId,
-      ),
-    },
     async (request, reply) => {
+      await authorizePersonAccess(request, {
+        memberId: request.params.athleteId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        teamMemberRepo,
+        cedarAction: 'View',
+        resourceId: request.params.athleteId,
+      });
       const items = await service.listByAthlete(
         request.organizationId,
         request.params.athleteId,

@@ -16,6 +16,7 @@ import {
 } from '../domain/integrations.js';
 import { buildAdaptiveCard, type TeamsSyncConfig, type TeamsSyncLog } from '../domain/teams-sync.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
+import { loadAllPages, loadTeamActiveMemberIds } from '../lib/team-scoping.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { ChatGatewayPort } from '../ports/chat-gateway-port.js';
 import type { CoachRepository } from '../ports/coach-repository.js';
@@ -286,17 +287,8 @@ export class IntegrationsHubService {
     teamId: string,
     audienceMode: SesAudienceMode,
   ): Promise<string[]> {
-    const teamMembersPage = await this.teamMemberRepo.listByTeam(organizationId, teamId, {
-      limit: 500,
-    });
-    const activeTeamMembers = teamMembersPage.items.filter((m) => m.status === 'active');
-    const hasTeamRoster = activeTeamMembers.length > 0;
-    const teamAthleteIds = new Set(
-      activeTeamMembers.filter((m) => m.memberType === 'athlete').map((m) => m.memberId),
-    );
-    const teamCoachIds = new Set(
-      activeTeamMembers.filter((m) => m.memberType === 'coach').map((m) => m.memberId),
-    );
+    const { athleteIds: teamAthleteIds, coachIds: teamCoachIds } =
+      await loadTeamActiveMemberIds(this.teamMemberRepo, organizationId, teamId);
 
     const emails = new Set<string>();
     const addEmail = (raw?: string | null) => {
@@ -305,19 +297,25 @@ export class IntegrationsHubService {
     };
 
     if (audienceMode === 'coaches_only') {
-      const coachesPage = await this.coachRepo.listByOrganization(organizationId, { limit: 200 });
-      for (const coach of coachesPage.items) {
+      if (teamCoachIds.size === 0) return [];
+      const coaches = await loadAllPages((cursor) =>
+        this.coachRepo.listByOrganization(organizationId, { limit: 200, cursor }),
+      );
+      for (const coach of coaches) {
         if (coach.status !== 'active') continue;
-        if (hasTeamRoster && !teamCoachIds.has(coach.coachId)) continue;
+        if (!teamCoachIds.has(coach.coachId)) continue;
         addEmail(coach.email);
       }
       return Array.from(emails);
     }
 
-    const athletesPage = await this.athleteRepo.listByOrganization(organizationId, { limit: 200 });
-    for (const athlete of athletesPage.items) {
+    if (teamAthleteIds.size === 0) return [];
+    const athletes = await loadAllPages((cursor) =>
+      this.athleteRepo.listByOrganization(organizationId, { limit: 200, cursor }),
+    );
+    for (const athlete of athletes) {
       if (athlete.status !== 'active') continue;
-      if (hasTeamRoster && !teamAthleteIds.has(athlete.athleteId)) continue;
+      if (!teamAthleteIds.has(athlete.athleteId)) continue;
 
       if (audienceMode === 'guardians_and_riders') {
         addEmail(athlete.email);
@@ -557,15 +555,19 @@ export class IntegrationsHubService {
       };
     }
 
-    const [membersPage, athletesPage] = await Promise.all([
+    const [membersPage, athletes, teamMemberIds] = await Promise.all([
       this.groupMemberRepo.listByGroup(organizationId, group.groupId, { limit: 100 }),
-      this.athleteRepo.listByOrganization(organizationId, { limit: 200 }),
+      loadAllPages((cursor) =>
+        this.athleteRepo.listByOrganization(organizationId, { limit: 200, cursor }),
+      ),
+      loadTeamActiveMemberIds(this.teamMemberRepo, organizationId, teamId),
     ]);
 
-    const athleteById = new Map(athletesPage.items.map((a) => [a.athleteId, a]));
+    const athleteById = new Map(athletes.map((a) => [a.athleteId, a]));
     const emailSet = new Set<string>();
     for (const member of membersPage.items) {
       if (member.status !== 'active') continue;
+      if (!teamMemberIds.athleteIds.has(member.athleteId)) continue;
       const athlete = athleteById.get(member.athleteId);
       if (!athlete || athlete.status !== 'active') continue;
       const normalized = athlete.email.trim().toLowerCase();

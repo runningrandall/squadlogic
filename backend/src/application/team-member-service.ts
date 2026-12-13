@@ -6,13 +6,17 @@ import type {
 } from '../domain/team-member.js';
 import type { ListOptions, ListResult } from '../domain/pagination.js';
 import { ConflictError, NotFoundError } from '../lib/errors.js';
+import type { CoachRepository } from '../ports/coach-repository.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
 import type { TeamMemberRepository } from '../ports/team-member-repository.js';
+import type { UserTeamAccessRepository } from '../ports/user-team-access-repository.js';
 
 export class TeamMemberService {
   constructor(
     private readonly repository: TeamMemberRepository,
     private readonly eventPublisher: EventPublisher,
+    private readonly coachRepository?: CoachRepository,
+    private readonly userTeamAccessRepository?: UserTeamAccessRepository,
   ) {}
 
   async addMember(
@@ -26,22 +30,31 @@ export class TeamMemberService {
       dto.memberType,
       dto.memberId,
     );
-    if (existing) {
+    if (existing && existing.status === 'active') {
       throw new ConflictError(
         `Member ${dto.memberId} already exists in team ${teamId}`,
       );
     }
 
-    const teamMemberId = randomUUID();
-    const joinedAt = new Date().toISOString();
+    let member: TeamMember;
+    if (existing && existing.status === 'inactive') {
+      member = await this.repository.update(organizationId, existing.teamMemberId, {
+        role: dto.role,
+        jerseyNumber: dto.jerseyNumber,
+        status: 'active',
+      });
+    } else {
+      const teamMemberId = randomUUID();
+      const joinedAt = new Date().toISOString();
 
-    const member = await this.repository.add({
-      ...dto,
-      teamMemberId,
-      teamId,
-      organizationId,
-      joinedAt,
-    });
+      member = await this.repository.add({
+        ...dto,
+        teamMemberId,
+        teamId,
+        organizationId,
+        joinedAt,
+      });
+    }
 
     const eventType = dto.memberType === 'athlete'
       ? 'AthleteAddedToTeam'
@@ -110,13 +123,35 @@ export class TeamMemberService {
   async removeMember(
     organizationId: string,
     teamMemberId: string,
+    revokedByUserId?: string,
   ): Promise<void> {
     const existing = await this.repository.getById(organizationId, teamMemberId);
     if (!existing) {
       throw new NotFoundError(`TeamMember ${teamMemberId} not found`);
     }
 
-    await this.repository.remove(organizationId, teamMemberId);
+    await this.repository.update(organizationId, teamMemberId, {
+      status: 'inactive',
+    });
+
+    if (
+      existing.memberType === 'coach' &&
+      this.coachRepository &&
+      this.userTeamAccessRepository
+    ) {
+      const coach = await this.coachRepository.getById(
+        organizationId,
+        existing.memberId,
+      );
+      if (coach?.userId) {
+        await this.userTeamAccessRepository.softRevoke(
+          organizationId,
+          coach.userId,
+          existing.teamId,
+          revokedByUserId ?? 'system',
+        );
+      }
+    }
 
     const eventType = existing.memberType === 'athlete'
       ? 'AthleteRemovedFromTeam'

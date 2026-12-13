@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
+import { trace } from '../../../test-utils/trace.js';
 
 const mockService = {
   importZeffyCsv: vi.fn(),
@@ -110,7 +111,8 @@ describe('Roster sync routes', () => {
     expect(badYear.statusCode).toBe(400);
   });
 
-  it('GET /roster/export/dietary-csv returns restricted dietary CSV', async () => {
+  it('GET /roster/export/dietary-csv returns restricted dietary CSV and blocks TeamAdmin/TeamManager', async () => {
+    trace("FR-021-AC-3");
     mockService.exportDietaryCsv.mockResolvedValue('First Name,Allergies\r\nAlex,Peanuts\r\n');
     const res = await app.inject({
       method: 'GET',
@@ -120,5 +122,20 @@ describe('Roster sync routes', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-disposition']).toContain('dietary-allergies.csv');
     expect(res.body).toContain('Peanuts');
+
+    const teamAdminBlocked = await app.inject({
+      method: 'GET',
+      url: '/roster/export/dietary-csv',
+      headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-1', 'x-team-id': 'team-a' },
+    });
+    expect(teamAdminBlocked.statusCode).toBe(403);
+
+    const teamManagerBlocked = await app.inject({
+      method: 'POST',
+      url: '/roster/import/zeffy',
+      headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-1', 'x-team-id': 'team-a' },
+      payload: { csvText: 'First Name,Last Name\nAlex,Rider' },
+    });
+    expect(teamManagerBlocked.statusCode).toBe(403);
   });
 });

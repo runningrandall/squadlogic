@@ -1,4 +1,5 @@
 import { IntegrationsHubService } from '../integrations-hub-service.js';
+import { trace } from '../../test-utils/trace.js';
 import type { Athlete } from '../../domain/athlete.js';
 import type { Coach } from '../../domain/coach.js';
 import type { Group } from '../../domain/group.js';
@@ -467,7 +468,8 @@ describe('IntegrationsHubService', () => {
       }),
     );
 
-    // Test guardians_only and coaches_only modes (plus fallback when TeamMember list is empty)
+    // Test guardians_only and coaches_only modes (zero cross-team leak when team has no members)
+    trace("FR-017-AC-4");
     orgSecrets.getTeamIntegrationsConfig.mockResolvedValue({
       sesEmail: {
         enabled: true,
@@ -477,6 +479,19 @@ describe('IntegrationsHubService', () => {
     });
     vi.mocked(teamMemberRepo.listByTeam).mockResolvedValue({ items: [] });
 
+    await expect(
+      service.dispatchAnnouncement('org-1', 'team-1', {
+        channel: 'announcements',
+        title: 'Parent Notice',
+        message: 'Pickup at 7pm',
+        urgentEmail: true,
+        facts: [],
+      }),
+    ).rejects.toThrow('No enabled integration channel is configured');
+
+    vi.mocked(teamMemberRepo.listByTeam).mockResolvedValue({
+      items: [createTeamMember({ memberId: 'ath-1', memberType: 'athlete', status: 'active' })],
+    });
     await service.dispatchAnnouncement('org-1', 'team-1', {
       channel: 'announcements',
       title: 'Parent Notice',
@@ -486,7 +501,7 @@ describe('IntegrationsHubService', () => {
     });
     expect(emailGateway.sendUrgentEmail).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        bccRecipients: ['mom1@example.com', 'other@example.com'],
+        bccRecipients: ['mom1@example.com'],
       }),
     );
 
@@ -523,7 +538,7 @@ describe('IntegrationsHubService', () => {
   });
 
   it('handles partial/full delivery failures, skipped SES, and throws when nothing is configured', async () => {
-    const { service, orgSecrets, teamsGateway, slackGateway, emailGateway, athleteRepo } = setup();
+    const { service, orgSecrets, teamsGateway, slackGateway, emailGateway, teamMemberRepo, athleteRepo } = setup();
 
     // Nothing configured -> throws ValidationError
     await expect(
@@ -572,6 +587,9 @@ describe('IntegrationsHubService', () => {
     // All attempted fail -> error status (including non-Error rejection branches)
     teamsGateway.postWebhookCard.mockRejectedValueOnce('teams string err');
     vi.mocked(slackGateway.postWebhookMessage).mockRejectedValueOnce('slack string err');
+    vi.mocked(teamMemberRepo.listByTeam).mockResolvedValue({
+      items: [createTeamMember({ memberId: 'ath-1', memberType: 'athlete', status: 'active' })],
+    });
     vi.mocked(athleteRepo.listByOrganization).mockResolvedValue({
       items: [createAthlete({ email: 'r@example.com', guardians: [] })],
     });
@@ -589,7 +607,7 @@ describe('IntegrationsHubService', () => {
   });
 
   it('enforces the Two-Adult Rule and supports dry-run and live Slack ride-group channel sync', async () => {
-    const { service, orgSecrets, slackGateway, groupRepo, groupMemberRepo, athleteRepo } = setup();
+    const { service, orgSecrets, slackGateway, teamMemberRepo, groupRepo, groupMemberRepo, athleteRepo } = setup();
 
     // Missing Slack botToken
     await expect(
@@ -632,6 +650,12 @@ describe('IntegrationsHubService', () => {
 
     // Dry run with >=2 leaders
     vi.mocked(groupRepo.getById).mockResolvedValue(createGroup({ leaderCoachIds: ['c1', 'c2'] }));
+    vi.mocked(teamMemberRepo.listByTeam).mockResolvedValue({
+      items: [
+        createTeamMember({ memberId: 'ath-1', memberType: 'athlete', status: 'active' }),
+        createTeamMember({ memberId: 'ath-2', memberType: 'athlete', status: 'active' }),
+      ],
+    });
     vi.mocked(groupMemberRepo.listByGroup).mockResolvedValue({
       items: [
         {

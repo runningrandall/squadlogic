@@ -48,9 +48,9 @@ vi.mock('../../../lib/dynamodb.js', () => ({ tableConfig: { table: 'TestTable', 
 const { default: integrationsRoutes } = await import('../routes.js');
 
 const orgAdminHeaders = { 'x-user-role': 'OrgAdmin', 'x-organization-id': 'org-1' };
-const teamAdminHeaders = { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-1' };
-const teamManagerHeaders = { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-1' };
-const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1' };
+const teamAdminHeaders = { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-1', 'x-team-id': 't1' };
+const teamManagerHeaders = { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-1', 'x-team-id': 't1' };
+const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-team-id': 't1' };
 
 describe('Integrations routes', () => {
   let app: ReturnType<typeof Fastify>;

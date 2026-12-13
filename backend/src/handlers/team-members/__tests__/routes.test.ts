@@ -15,6 +15,14 @@ vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
   TeamMemberDynamoRepository: vi.fn(),
 }));
 
+vi.mock('../../../adapters/coach-dynamo-repository.js', () => ({
+  CoachDynamoRepository: vi.fn(),
+}));
+
+vi.mock('../../../adapters/user-team-access-dynamo-repository.js', () => ({
+  UserTeamAccessDynamoRepository: vi.fn(),
+}));
+
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
   EventBridgePublisher: vi.fn(),
 }));
@@ -115,12 +123,16 @@ describe('TeamMember routes', () => {
       expect(res.statusCode).toBe(403);
     });
 
-    it('allows TeamManager role', async () => {
+    it('allows TeamManager role on assigned team', async () => {
       mockService.addMember.mockResolvedValue(mockMember);
       const res = await app.inject({
         method: 'POST',
         url: '/teams/team-456/members',
-        headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-789' },
+        headers: {
+          'x-user-role': 'TeamManager',
+          'x-organization-id': 'org-789',
+          'x-team-id': 'team-456',
+        },
         payload: {
           memberId: 'athlete-002',
           memberType: 'athlete',
@@ -198,6 +210,7 @@ describe('TeamMember routes', () => {
   describe('PUT /team-members/:teamMemberId', () => {
     it('updates team member', async () => {
       const updated = { ...mockMember, role: 'captain' };
+      mockService.getMember.mockResolvedValue(mockMember);
       mockService.updateMember.mockResolvedValue(updated);
       const res = await app.inject({
         method: 'PUT',
@@ -227,6 +240,7 @@ describe('TeamMember routes', () => {
 
   describe('DELETE /team-members/:teamMemberId', () => {
     it('removes team member and returns 204', async () => {
+      mockService.getMember.mockResolvedValue(mockMember);
       mockService.removeMember.mockResolvedValue(undefined);
       const res = await app.inject({
         method: 'DELETE',
@@ -234,19 +248,46 @@ describe('TeamMember routes', () => {
         headers: orgAdminHeaders,
       });
       expect(res.statusCode).toBe(204);
-      expect(mockService.removeMember).toHaveBeenCalledWith('org-789', 'tm-123');
+      expect(mockService.removeMember).toHaveBeenCalledWith('org-789', 'tm-123', 'dev-user');
     });
 
-    it('rejects OrgManager with 403', async () => {
+    it('rejects RideLeader with 403', async () => {
       const res = await app.inject({
         method: 'DELETE',
         url: '/team-members/tm-123',
-        headers: { 'x-user-role': 'OrgManager', 'x-organization-id': 'org-789' },
+        headers: {
+          'x-user-role': 'RideLeader',
+          'x-organization-id': 'org-789',
+          'x-team-id': 'team-456',
+        },
       });
       expect(res.statusCode).toBe(403);
     });
 
+    it('allows OrgManager and TeamManager on assigned team', async () => {
+      mockService.getMember.mockResolvedValue(mockMember);
+      mockService.removeMember.mockResolvedValue(undefined);
+      const orgMgrRes = await app.inject({
+        method: 'DELETE',
+        url: '/team-members/tm-123',
+        headers: { 'x-user-role': 'OrgManager', 'x-organization-id': 'org-789' },
+      });
+      expect(orgMgrRes.statusCode).toBe(204);
+
+      const teamMgrRes = await app.inject({
+        method: 'DELETE',
+        url: '/team-members/tm-123',
+        headers: {
+          'x-user-role': 'TeamManager',
+          'x-organization-id': 'org-789',
+          'x-team-id': 'team-456',
+        },
+      });
+      expect(teamMgrRes.statusCode).toBe(204);
+    });
+
     it('allows SuperAdmin to delete', async () => {
+      mockService.getMember.mockResolvedValue(mockMember);
       mockService.removeMember.mockResolvedValue(undefined);
       const res = await app.inject({
         method: 'DELETE',
@@ -256,14 +297,30 @@ describe('TeamMember routes', () => {
       expect(res.statusCode).toBe(204);
     });
 
-    it('allows TeamAdmin to delete', async () => {
+    it('allows TeamAdmin on assigned team and rejects cross-team TeamAdmin', async () => {
+      mockService.getMember.mockResolvedValue(mockMember);
       mockService.removeMember.mockResolvedValue(undefined);
       const res = await app.inject({
         method: 'DELETE',
         url: '/team-members/tm-123',
-        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-789' },
+        headers: {
+          'x-user-role': 'TeamAdmin',
+          'x-organization-id': 'org-789',
+          'x-team-id': 'team-456',
+        },
       });
       expect(res.statusCode).toBe(204);
+
+      const crossTeam = await app.inject({
+        method: 'DELETE',
+        url: '/team-members/tm-123',
+        headers: {
+          'x-user-role': 'TeamAdmin',
+          'x-organization-id': 'org-789',
+          'x-team-id': 'team-other',
+        },
+      });
+      expect(crossTeam.statusCode).toBe(403);
     });
   });
 });
