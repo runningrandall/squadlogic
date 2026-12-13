@@ -1,9 +1,14 @@
 import Fastify from 'fastify';
+import { trace } from '../../test-utils/trace.js';
 import errorHandlerPlugin, {
   NotFoundError,
   ValidationError,
   ConflictError,
   ForbiddenError,
+  UnauthorizedError,
+  UnprocessableEntityError,
+  RateLimitExceededError,
+  TooManyRequestsError,
 } from '../errors.js';
 
 describe('Error classes', () => {
@@ -55,6 +60,25 @@ describe('Error classes', () => {
     const err = new ForbiddenError('No access');
     expect(err.message).toBe('No access');
   });
+
+  it('UnauthorizedError, UnprocessableEntityError, and RateLimitExceededError have expected defaults and properties', () => {
+    const unauth = new UnauthorizedError();
+    expect(unauth.statusCode).toBe(401);
+    expect(unauth.message).toBe('Unauthorized');
+    expect(unauth.name).toBe('UnauthorizedError');
+
+    const unproc = new UnprocessableEntityError('DOB required', 'DOB_REQUIRED_FOR_STRAVA');
+    expect(unproc.statusCode).toBe(422);
+    expect(unproc.code).toBe('DOB_REQUIRED_FOR_STRAVA');
+    expect(new UnprocessableEntityError().message).toBe('Unprocessable entity');
+
+    const rl = new RateLimitExceededError('Slow down', 42);
+    expect(rl.statusCode).toBe(429);
+    expect(rl.retryAfterSeconds).toBe(42);
+    expect(rl).toBeInstanceOf(TooManyRequestsError);
+    expect(new RateLimitExceededError().retryAfterSeconds).toBe(60);
+    expect(new RateLimitExceededError('Fast', 0).retryAfterSeconds).toBe(1);
+  });
 });
 
 describe('errorHandlerPlugin', () => {
@@ -98,6 +122,36 @@ describe('errorHandlerPlugin', () => {
     const res = await app.inject({ method: 'GET', url: '/test' });
     expect(res.statusCode).toBe(403);
     expect(res.json().error).toBe('ForbiddenError');
+  });
+
+  it('handles UnauthorizedError (401), UnprocessableEntityError (422), ConflictError with code (409), and RateLimitExceededError (429 + Retry-After)', async () => {
+    trace("FR-023-AC-5");
+    const app = await buildApp();
+    app.get('/401', async () => { throw new UnauthorizedError('Invalid token', 'INVALID_TOKEN'); });
+    app.get('/422', async () => { throw new UnprocessableEntityError('Missing DOB', 'DOB_REQUIRED_FOR_STRAVA'); });
+    app.get('/409', async () => { throw new ConflictError('Used', 'TOKEN_ALREADY_USED'); });
+    app.get('/429', async () => { throw new RateLimitExceededError('Too many requests', 37); });
+
+    const r401 = await app.inject({ method: 'GET', url: '/401' });
+    expect(r401.statusCode).toBe(401);
+    expect(r401.json()).toEqual({
+      error: 'UnauthorizedError',
+      message: 'Invalid token',
+      statusCode: 401,
+      code: 'INVALID_TOKEN',
+    });
+
+    const r422 = await app.inject({ method: 'GET', url: '/422' });
+    expect(r422.statusCode).toBe(422);
+    expect(r422.json().code).toBe('DOB_REQUIRED_FOR_STRAVA');
+
+    const r409 = await app.inject({ method: 'GET', url: '/409' });
+    expect(r409.statusCode).toBe(409);
+    expect(r409.json().code).toBe('TOKEN_ALREADY_USED');
+
+    const r429 = await app.inject({ method: 'GET', url: '/429' });
+    expect(r429.statusCode).toBe(429);
+    expect(r429.headers['retry-after']).toBe('37');
   });
 
   it('handles unknown errors with 500', async () => {

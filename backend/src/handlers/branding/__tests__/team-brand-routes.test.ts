@@ -1,6 +1,12 @@
 import Fastify from 'fastify';
 import authPlugin from '../../../lib/auth.js';
-import errorHandlerPlugin, { ConflictError, NotFoundError, ValidationError } from '../../../lib/errors.js';
+import errorHandlerPlugin, {
+  ConflictError,
+  NotFoundError,
+  RateLimitExceededError,
+  ValidationError,
+} from '../../../lib/errors.js';
+import { trace } from '../../../test-utils/trace.js';
 
 const mockService = {
   getBrandProfile: vi.fn(),
@@ -24,6 +30,10 @@ const mockLogoStorage = {
   deleteLogoByUrl: vi.fn().mockResolvedValue(undefined),
 };
 
+const mockRateLimiter = {
+  enforce: vi.fn(),
+};
+
 vi.mock('../../../adapters/team-brand-profile-dynamo-repository.js', () => ({
   TeamBrandProfileDynamoRepository: vi.fn(),
 }));
@@ -32,6 +42,12 @@ vi.mock('../../../adapters/practice-event-dynamo-repository.js', () => ({
 }));
 vi.mock('../../../adapters/team-dynamo-repository.js', () => ({
   TeamDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/calendar-token-dynamo-repository.js', () => ({
+  CalendarTokenDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/dynamo-rate-limiter-adapter.js', () => ({
+  DynamoRateLimiterAdapter: vi.fn(() => mockRateLimiter),
 }));
 vi.mock('../../../adapters/s3-logo-storage-adapter.js', () => ({
   S3LogoStorageAdapter: vi.fn(() => mockLogoStorage),
@@ -72,13 +88,15 @@ describe('Team brand profile routes', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockRateLimiter.enforce.mockResolvedValue(undefined);
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);
     await app.register(teamBrandRoutes);
   });
 
-  it('serves GET /public/teams/:slug without auth headers and returns 404 when disabled/missing', async () => {
+  it('serves GET /public/teams/:slug without auth headers, enforces 30/min rate limit, and returns 404 when disabled/missing', async () => {
+    trace("FR-023-AC-5");
     mockService.getPublicTeamHub.mockResolvedValueOnce({
       branding: {
         teamDisplayName: 'Lehi MTB',
@@ -92,7 +110,7 @@ describe('Team brand profile routes', () => {
         contactEmail: null,
         raceScheduleNote: null,
       },
-      calendarFeedPath: '/public/calendars/org-1/team-1.ics',
+      calendarFeedPath: '/public/calendars/opaque-tok.ics',
       upcomingEvents: [],
     });
 
@@ -100,10 +118,20 @@ describe('Team brand profile routes', () => {
     expect(ok.statusCode).toBe(200);
     expect(ok.headers['cache-control']).toContain('public');
     expect(ok.json().branding.teamDisplayName).toBe('Lehi MTB');
+    expect(mockRateLimiter.enforce).toHaveBeenCalledWith(
+      expect.stringMatching(/^public:teams:/),
+      30,
+      60,
+    );
 
     mockService.getPublicTeamHub.mockRejectedValueOnce(new NotFoundError('Team hub not found'));
     const missing = await app.inject({ method: 'GET', url: '/public/teams/unknown' });
     expect(missing.statusCode).toBe(404);
+
+    mockRateLimiter.enforce.mockRejectedValueOnce(new RateLimitExceededError('Rate limit', 30));
+    const limited = await app.inject({ method: 'GET', url: '/public/teams/lehi-mtb' });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.headers['retry-after']).toBe('30');
   });
 
   it('handles GET /teams/:teamId/brand-profile for configured and unconfigured teams', async () => {

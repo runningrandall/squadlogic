@@ -52,10 +52,22 @@ export type SaveAthleteGoalDto = z.output<typeof SaveAthleteGoalSchema>;
 
 export const CreateGoalIntakeLinkSchema = z.object({
   seasonYear: z.number().int().min(2020).max(2100).optional(),
-  teamId: z.string().max(120).optional(),
+  teamId: z.string().min(1).max(120).optional(),
   baseUrl: z.string().url().optional(),
 });
 export type CreateGoalIntakeLinkDto = z.output<typeof CreateGoalIntakeLinkSchema>;
+
+export const CreateLegacyGoalIntakeLinkSchema = z.object({
+  seasonYear: z.number().int().min(2020).max(2100).optional(),
+  teamId: z.string().trim().min(1, 'teamId is required').max(120),
+  baseUrl: z.string().url().optional(),
+});
+export type CreateLegacyGoalIntakeLinkDto = z.output<typeof CreateLegacyGoalIntakeLinkSchema>;
+
+export const RevokeGoalIntakeLinkSchema = z.object({
+  jti: z.string().min(1).max(128).optional(),
+});
+export type RevokeGoalIntakeLinkDto = z.output<typeof RevokeGoalIntakeLinkSchema>;
 
 export const PublicGoalIntakeSubmitSchema = z.object({
   organizationId: z.string().min(1),
@@ -139,11 +151,13 @@ export interface GoalProgress {
 }
 
 export interface GoalIntakeTokenPayload {
+  jti: string;
+  iat: number;
+  exp: number;
   organizationId: string;
   athleteId: string;
   teamId: string;
   seasonYear: number;
-  exp: number;
 }
 
 interface TierBenchmark {
@@ -229,10 +243,16 @@ export function verifyGoalIntakeToken(
       Buffer.from(encoded, 'base64url').toString('utf8'),
     ) as GoalIntakeTokenPayload;
     if (
+      typeof parsed.jti !== 'string' ||
+      parsed.jti.length === 0 ||
+      typeof parsed.iat !== 'number' ||
+      !Number.isFinite(parsed.iat) ||
       !parsed.organizationId ||
       !parsed.athleteId ||
+      !parsed.teamId ||
       typeof parsed.seasonYear !== 'number' ||
       typeof parsed.exp !== 'number' ||
+      !Number.isFinite(parsed.exp) ||
       parsed.exp < nowSeconds
     ) {
       return null;

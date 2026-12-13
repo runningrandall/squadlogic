@@ -7,6 +7,7 @@ export interface OrgSecretsPort {
   saveTeamsConfig(organizationId: string, config: TeamsSyncConfig): Promise<void>;
   getStravaConfig(organizationId: string): Promise<StravaOrgConfig | null>;
   saveStravaConfig(organizationId: string, config: StravaOrgConfig): Promise<void>;
+  getGoalSigningSecret(organizationId: string): Promise<string | null>;
   getOrCreateGoalSigningSecret(organizationId: string): Promise<string>;
   getTeamIntegrationsConfig(
     organizationId: string,

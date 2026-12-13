@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   computeGoalRequirements,
   signGoalIntakeToken,
@@ -13,13 +14,20 @@ import {
   toPublicTeamBrandSummary,
   type PublicTeamBrandSummary,
 } from '../domain/team-brand-profile.js';
-import { NotFoundError, ValidationError } from '../lib/errors.js';
-import type { AthleteGoalRepository } from '../ports/athlete-goal-repository.js';
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../lib/errors.js';
+import type { AthleteGoalRepository, UpsertAthleteGoalInput } from '../ports/athlete-goal-repository.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
+import type { PublicTokenStateRepository } from '../ports/public-token-state-repository.js';
 import type { RiderActivityRepository } from '../ports/rider-activity-repository.js';
 import type { SkillAssessmentRepository } from '../ports/skill-assessment-repository.js';
 import type { TeamBrandProfileRepository } from '../ports/team-brand-profile-repository.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 import type { TimeTrialRepository } from '../ports/time-trial-repository.js';
 
 export interface AthleteGoalWithRequirements {
@@ -31,6 +39,14 @@ export interface GoalIntakeLinkResult {
   token: string;
   intakeUrl: string;
   expiresAt: string;
+  jti: string;
+}
+
+export interface RevokeGoalIntakeLinkResult {
+  revoked: boolean;
+  jti?: string;
+  athleteId?: string;
+  revokedBefore?: number;
 }
 
 export interface PublicGoalIntakeInfo {
@@ -54,6 +70,7 @@ export interface PublicGoalIntakeInfo {
 }
 
 const FOURTEEN_DAYS_SECONDS = 14 * 24 * 60 * 60;
+const DAY_SECONDS = 24 * 60 * 60;
 
 export class AthleteGoalService {
   constructor(
@@ -62,9 +79,80 @@ export class AthleteGoalService {
     private readonly activityRepo: RiderActivityRepository,
     private readonly timeTrialRepo: TimeTrialRepository,
     private readonly skillRepo: SkillAssessmentRepository,
-    private readonly orgSecrets: Pick<OrgSecretsPort, 'getOrCreateGoalSigningSecret'>,
+    private readonly orgSecrets: Pick<
+      OrgSecretsPort,
+      'getGoalSigningSecret' | 'getOrCreateGoalSigningSecret'
+    >,
     private readonly brandProfileRepo?: Pick<TeamBrandProfileRepository, 'getByTeam'>,
+    private readonly teamMemberRepo?: Pick<TeamMemberRepository, 'listByTeam' | 'getByTeamAndMember'>,
+    private readonly tokenStateRepo?: Pick<
+      PublicTokenStateRepository,
+      'getTokenState' | 'revokeJti' | 'revokeAthleteTokens' | 'consumeGoalTokenAndSave'
+    >,
   ) {}
+
+  private async listActiveTeamAthleteIds(
+    organizationId: string,
+    teamId: string,
+  ): Promise<Set<string> | null> {
+    if (!this.teamMemberRepo) return null;
+    const ids = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = await this.teamMemberRepo.listByTeam(organizationId, teamId, {
+        limit: 200,
+        cursor,
+      });
+      for (const m of page.items) {
+        if (m.memberType === 'athlete' && m.status === 'active') {
+          ids.add(m.memberId);
+        }
+      }
+      cursor = page.cursor;
+    } while (cursor);
+    return ids;
+  }
+
+  private async assertActiveTeamAthlete(
+    organizationId: string,
+    teamId: string,
+    athleteId: string,
+  ): Promise<void> {
+    if (!this.teamMemberRepo) return;
+    const member = await this.teamMemberRepo.getByTeamAndMember(
+      organizationId,
+      teamId,
+      'athlete',
+      athleteId,
+    );
+    if (!member || member.status !== 'active') {
+      throw new NotFoundError(`Athlete ${athleteId} is not an active member of team ${teamId}`);
+    }
+  }
+
+  private async assertTokenNotUsedOrRevoked(
+    organizationId: string,
+    jti: string,
+    athleteId: string,
+    iat: number,
+  ): Promise<void> {
+    if (!this.tokenStateRepo) return;
+    const { jtiState, revokedBefore } = await this.tokenStateRepo.getTokenState(
+      organizationId,
+      'goal_intake',
+      jti,
+      athleteId,
+    );
+    if (jtiState?.status === 'consumed') {
+      throw new ConflictError('This athlete goal check-in link has already been used', 'TOKEN_ALREADY_USED');
+    }
+    if (jtiState?.status === 'revoked') {
+      throw new ConflictError('This athlete goal check-in link has been revoked', 'TOKEN_REVOKED');
+    }
+    if (revokedBefore !== null && iat <= revokedBefore) {
+      throw new ConflictError('This athlete goal check-in link has been revoked', 'TOKEN_REVOKED');
+    }
+  }
 
   private async captureBaseline(
     organizationId: string,
@@ -182,15 +270,23 @@ export class AthleteGoalService {
     baseUrl = 'https://squadlogic.io',
     now: Date = new Date(),
   ): Promise<GoalIntakeLinkResult> {
+    if (!teamId || !teamId.trim()) {
+      throw new ValidationError('teamId is required to generate an athlete goal check-in link');
+    }
+
     const athlete = await this.athleteRepo.getById(organizationId, athleteId);
     if (!athlete) {
       throw new NotFoundError(`Athlete ${athleteId} not found`);
     }
 
+    await this.assertActiveTeamAthlete(organizationId, teamId, athleteId);
+
     const secret = await this.orgSecrets.getOrCreateGoalSigningSecret(organizationId);
-    const exp = Math.floor(now.getTime() / 1000) + FOURTEEN_DAYS_SECONDS;
+    const jti = randomBytes(16).toString('hex');
+    const iat = Math.floor(now.getTime() / 1000);
+    const exp = iat + FOURTEEN_DAYS_SECONDS;
     const token = signGoalIntakeToken(
-      { organizationId, athleteId, teamId, seasonYear, exp },
+      { jti, iat, exp, organizationId, athleteId, teamId, seasonYear },
       secret,
     );
     const trimmedBase = baseUrl.replace(/\/+$/, '');
@@ -200,22 +296,68 @@ export class AthleteGoalService {
       token,
       intakeUrl,
       expiresAt: new Date(exp * 1000).toISOString(),
+      jti,
     };
+  }
+
+  async revokeIntakeLink(
+    organizationId: string,
+    teamId: string,
+    athleteId: string,
+    jti?: string,
+    now: Date = new Date(),
+  ): Promise<RevokeGoalIntakeLinkResult> {
+    await this.assertActiveTeamAthlete(organizationId, teamId, athleteId);
+
+    const nowEpoch = Math.floor(now.getTime() / 1000);
+    const ttl = nowEpoch + FOURTEEN_DAYS_SECONDS + DAY_SECONDS;
+
+    if (jti) {
+      await this.tokenStateRepo?.revokeJti({
+        organizationId,
+        tokenKind: 'goal_intake',
+        jti,
+        athleteId,
+        ttl,
+      });
+      return { revoked: true, jti };
+    }
+
+    await this.tokenStateRepo?.revokeAthleteTokens({
+      organizationId,
+      tokenKind: 'goal_intake',
+      athleteId,
+      revokedBefore: nowEpoch,
+      ttl,
+    });
+    return { revoked: true, athleteId, revokedBefore: nowEpoch };
   }
 
   async inspectIntakeToken(
     organizationId: string,
     token: string,
+    now: Date = new Date(),
   ): Promise<PublicGoalIntakeInfo> {
     if (!organizationId || !token) {
-      throw new ValidationError('Invalid or expired athlete goal check-in link');
+      throw new UnauthorizedError('Invalid or expired athlete goal check-in link');
     }
 
-    const secret = await this.orgSecrets.getOrCreateGoalSigningSecret(organizationId);
-    const payload = verifyGoalIntakeToken(token, secret);
-    if (!payload || payload.organizationId !== organizationId) {
-      throw new ValidationError('Invalid or expired athlete goal check-in link');
+    const secret = await this.orgSecrets.getGoalSigningSecret(organizationId);
+    if (!secret) {
+      throw new UnauthorizedError('Invalid or expired athlete goal check-in link');
     }
+
+    const payload = verifyGoalIntakeToken(token, secret, Math.floor(now.getTime() / 1000));
+    if (!payload || payload.organizationId !== organizationId) {
+      throw new UnauthorizedError('Invalid or expired athlete goal check-in link');
+    }
+
+    await this.assertTokenNotUsedOrRevoked(
+      organizationId,
+      payload.jti,
+      payload.athleteId,
+      payload.iat,
+    );
 
     const athlete = await this.athleteRepo.getById(organizationId, payload.athleteId);
     if (!athlete) {
@@ -259,11 +401,22 @@ export class AthleteGoalService {
     dto: PublicGoalIntakeSubmitDto,
     now: Date = new Date(),
   ): Promise<AthleteGoalWithRequirements> {
-    const secret = await this.orgSecrets.getOrCreateGoalSigningSecret(dto.organizationId);
-    const payload = verifyGoalIntakeToken(dto.token, secret);
-    if (!payload || payload.organizationId !== dto.organizationId) {
-      throw new ValidationError('Invalid or expired athlete goal check-in link');
+    const secret = await this.orgSecrets.getGoalSigningSecret(dto.organizationId);
+    if (!secret) {
+      throw new UnauthorizedError('Invalid or expired athlete goal check-in link');
     }
+
+    const payload = verifyGoalIntakeToken(dto.token, secret, Math.floor(now.getTime() / 1000));
+    if (!payload || payload.organizationId !== dto.organizationId) {
+      throw new UnauthorizedError('Invalid or expired athlete goal check-in link');
+    }
+
+    await this.assertTokenNotUsedOrRevoked(
+      dto.organizationId,
+      payload.jti,
+      payload.athleteId,
+      payload.iat,
+    );
 
     const athlete = await this.athleteRepo.getById(dto.organizationId, payload.athleteId);
     if (!athlete) {
@@ -280,7 +433,7 @@ export class AthleteGoalService {
       existing?.baseline ??
       (await this.captureBaseline(dto.organizationId, athlete.athleteId, payload.seasonYear, now));
 
-    const saved = await this.goalRepo.upsert({
+    const goalInput: UpsertAthleteGoalInput = {
       organizationId: dto.organizationId,
       seasonYear: payload.seasonYear,
       athleteId: athlete.athleteId,
@@ -301,7 +454,17 @@ export class AthleteGoalService {
       targetWeeklyElevationFeet: existing?.targetWeeklyElevationFeet ?? null,
       targetPeakCtl: existing?.targetPeakCtl ?? null,
       baseline,
-    });
+    };
+
+    const saved = this.tokenStateRepo
+      ? await this.tokenStateRepo.consumeGoalTokenAndSave({
+          organizationId: dto.organizationId,
+          jti: payload.jti,
+          athleteId: athlete.athleteId,
+          ttl: payload.exp + DAY_SECONDS,
+          goal: goalInput,
+        })
+      : await this.goalRepo.upsert(goalInput);
 
     return {
       goal: saved,
@@ -312,9 +475,16 @@ export class AthleteGoalService {
   async listSeasonGoals(
     organizationId: string,
     seasonYear: number,
+    teamId?: string,
   ): Promise<AthleteGoalWithRequirements[]> {
-    const { items } = await this.goalRepo.listBySeason(organizationId, seasonYear, { limit: 200 });
-    return items.map((goal) => ({
+    const [{ items }, teamAthleteIds] = await Promise.all([
+      this.goalRepo.listBySeason(organizationId, seasonYear, { limit: 200 }),
+      teamId ? this.listActiveTeamAthleteIds(organizationId, teamId) : Promise.resolve(null),
+    ]);
+    const filtered = teamAthleteIds
+      ? items.filter((goal) => teamAthleteIds.has(goal.athleteId))
+      : items;
+    return filtered.map((goal) => ({
       goal,
       requirements: computeGoalRequirements(goal),
     }));
