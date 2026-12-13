@@ -6,8 +6,13 @@ import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useOptionalNav } from '@/lib/nav-context';
+import { matchCoachToPendingInvite } from '@/lib/org-access';
 import { RoleGuard } from '@/components/role-guard';
-import { TeamInvitationsPanel } from '@/components/team-invitations-panel';
+import {
+  TeamInvitationsPanel,
+  type InvitationItem,
+  type TeamInvitationPrefill,
+} from '@/components/team-invitations-panel';
 
 interface TeamMember {
   teamMemberId: string;
@@ -20,6 +25,7 @@ interface TeamMember {
 
 interface CoachInfo {
   coachId: string;
+  userId?: string | null;
   firstName: string;
   lastName: string;
   email: string;
@@ -38,6 +44,9 @@ export default function TeamCoachesPage() {
   const [coaches, setCoaches] = useState<
     Array<TeamMember & { details: CoachInfo }>
   >([]);
+  const [invitations, setInvitations] = useState<InvitationItem[]>([]);
+  const [invitePrefill, setInvitePrefill] =
+    useState<TeamInvitationPrefill | null>(null);
   const [availableCoaches, setAvailableCoaches] = useState<CoachInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,9 +61,13 @@ export default function TeamCoachesPage() {
     try {
       setIsLoading(true);
       setError(null);
-      const { items: members } = await api.get<{ items: TeamMember[] }>(
-        `/teams/${teamId}/members`,
-      );
+      const [{ items: members }, invitationsRes] = await Promise.all([
+        api.get<{ items: TeamMember[] }>(`/teams/${teamId}/members`),
+        api
+          .get<{ items: InvitationItem[] }>('/invitations')
+          .catch(() => ({ items: [] as InvitationItem[] })),
+      ]);
+      setInvitations(invitationsRes.items ?? []);
       const coachMembers = (members ?? []).filter(
         (m) => m.memberType === 'coach' && m.status === 'active',
       );
@@ -167,6 +180,15 @@ export default function TeamCoachesPage() {
   function handleScrollToInvites() {
     const el = document.getElementById('invite-staff');
     el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
+
+  function handleQuickInviteCoach(coach: CoachInfo) {
+    setInvitePrefill({
+      email: coach.email,
+      teamIds: [teamId],
+      nonce: Date.now(),
+    });
+    handleScrollToInvites();
   }
 
   if (isLoading) {
@@ -320,6 +342,9 @@ export default function TeamCoachesPage() {
                 Team Role
               </th>
               <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+                Account / Invite
+              </th>
+              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
                 Certifications
               </th>
               <th className="px-6 py-3 text-right text-sm font-medium text-gray-500">
@@ -331,66 +356,114 @@ export default function TeamCoachesPage() {
             {coaches.length === 0 ? (
               <tr>
                 <td
-                  colSpan={5}
+                  colSpan={6}
                   className="px-6 py-12 text-center text-sm text-gray-500"
                 >
                   No active coaches assigned to this team yet.
                 </td>
               </tr>
             ) : (
-              coaches.map((coach) => (
-                <tr
-                  key={coach.teamMemberId}
-                  className="border-b border-gray-100 hover:bg-gray-50"
-                >
-                  <td className="px-6 py-4 text-sm font-medium text-gray-900">
-                    <Link
-                      href={`/coaches/${coach.memberId}`}
-                      className="text-blue-600 hover:underline"
-                    >
-                      {coach.details.firstName} {coach.details.lastName}
-                    </Link>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-600">
-                    {coach.details.email || '—'}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-purple-100 text-purple-800">
-                      {coach.role}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex flex-wrap gap-1">
-                      {(coach.details.certifications || []).map((cert) => (
-                        <span
-                          key={cert}
-                          className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
-                        >
-                          {cert}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <RoleGuard allowedRoles={TEAM_MANAGER_ROLES} teamId={teamId}>
-                      <button
-                        type="button"
-                        onClick={() => handleRemove(coach.teamMemberId)}
-                        className="text-sm text-red-600 hover:underline"
+              coaches.map((coach) => {
+                const pendingInvite = matchCoachToPendingInvite(
+                  coach.details.email,
+                  invitations,
+                );
+                const isAccountActive = Boolean(coach.details.userId);
+
+                return (
+                  <tr
+                    key={coach.teamMemberId}
+                    className="border-b border-gray-100 hover:bg-gray-50"
+                  >
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                      <Link
+                        href={`/coaches/${coach.memberId}`}
+                        className="text-blue-600 hover:underline"
                       >
-                        Remove
-                      </button>
-                    </RoleGuard>
-                  </td>
-                </tr>
-              ))
+                        {coach.details.firstName} {coach.details.lastName}
+                      </Link>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-600">
+                      {coach.details.email || '—'}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-purple-100 text-purple-800">
+                        {coach.role}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isAccountActive ? (
+                          <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-medium">
+                            Account Active
+                          </span>
+                        ) : pendingInvite ? (
+                          <span className="inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2.5 py-0.5 text-xs font-medium">
+                            Invite Pending
+                          </span>
+                        ) : (
+                          <>
+                            <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-medium">
+                              Not Invited
+                            </span>
+                            <RoleGuard
+                              allowedRoles={TEAM_MANAGER_ROLES}
+                              teamId={teamId}
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleQuickInviteCoach(coach.details)
+                                }
+                                className="rounded-md border border-blue-200 px-2 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                              >
+                                Invite
+                              </button>
+                            </RoleGuard>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-wrap gap-1">
+                        {(coach.details.certifications || []).map((cert) => (
+                          <span
+                            key={cert}
+                            className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
+                          >
+                            {cert}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <RoleGuard
+                        allowedRoles={TEAM_MANAGER_ROLES}
+                        teamId={teamId}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleRemove(coach.teamMemberId)}
+                          className="text-sm text-red-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </RoleGuard>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
 
       <RoleGuard allowedRoles={TEAM_MANAGER_ROLES} teamId={teamId}>
-        <TeamInvitationsPanel defaultTeamId={teamId} />
+        <TeamInvitationsPanel
+          defaultTeamId={teamId}
+          prefill={invitePrefill}
+          onInvitationsChange={setInvitations}
+        />
       </RoleGuard>
     </div>
   );

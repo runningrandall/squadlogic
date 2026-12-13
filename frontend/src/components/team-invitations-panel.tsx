@@ -43,10 +43,20 @@ export interface InvitationItem {
   maxUses: number;
   useCount: number;
   expiresAt: string;
+  emailSent?: boolean;
+  emailError?: string;
+}
+
+export interface TeamInvitationPrefill {
+  email?: string;
+  teamIds?: string[];
+  nonce: number;
 }
 
 export interface TeamInvitationsPanelProps {
   defaultTeamId?: string;
+  prefill?: TeamInvitationPrefill | null;
+  onInvitationsChange?: (invitations: InvitationItem[]) => void;
 }
 
 const MAX_TEAM_ASSIGNMENTS = 25;
@@ -174,6 +184,8 @@ function statusBadgeClass(status: string): string {
 
 export function TeamInvitationsPanel({
   defaultTeamId,
+  prefill,
+  onInvitationsChange,
 }: TeamInvitationsPanelProps = {}) {
   const nav = useOptionalNav();
   const { orgRole, getEffectiveRole } = useAuth();
@@ -188,8 +200,20 @@ export function TeamInvitationsPanel({
   const [maxUses, setMaxUses] = useState(10);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [reinvitingId, setReinvitingId] = useState<string | null>(null);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState<{
+    tone: 'success' | 'warning';
+    message: string;
+  } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const lastPrefillNonceRef = useRef<number | null>(null);
+  const hasLoadedInvitationsRef = useRef(false);
+  const onInvitationsChangeRef = useRef(onInvitationsChange);
+  onInvitationsChangeRef.current = onInvitationsChange;
 
   const allTeams = nav ? nav.teams : fallbackTeams;
 
@@ -272,6 +296,7 @@ export function TeamInvitationsPanel({
   const loadInvitations = useCallback(async () => {
     try {
       const res = await api.get<{ items: InvitationItem[] }>('/invitations');
+      hasLoadedInvitationsRef.current = true;
       setInvitations(res.items ?? []);
     } catch {
       // Silently ignore if user lacks permission
@@ -283,6 +308,41 @@ export function TeamInvitationsPanel({
   useEffect(() => {
     void loadInvitations();
   }, [loadInvitations]);
+
+  useEffect(() => {
+    if (!hasLoadedInvitationsRef.current) return;
+    onInvitationsChangeRef.current?.(invitations);
+  }, [invitations]);
+
+  // Apply external prefill request (e.g. from coach directory "Invite" button)
+  useEffect(() => {
+    if (!prefill || prefill.nonce === lastPrefillNonceRef.current) return;
+    lastPrefillNonceRef.current = prefill.nonce;
+
+    setEmail(prefill.email ?? '');
+    setError('');
+    setNotice(null);
+
+    const requestedTeamIds =
+      prefill.teamIds && prefill.teamIds.length > 0
+        ? prefill.teamIds
+        : defaultTeamId
+          ? [defaultTeamId]
+          : [];
+    if (prefill.teamIds !== undefined || defaultTeamId) {
+      const nextTeamRoles: Record<string, StaffTeamRole> = {};
+      for (const teamId of requestedTeamIds) {
+        const entry = authorizedTeams.find((e) => e.team.teamId === teamId);
+        if (entry) {
+          nextTeamRoles[teamId] = getDefaultStaffRole(entry.allowedRoles);
+        }
+      }
+      setSelectedTeamRoles(nextTeamRoles);
+    }
+
+    emailInputRef.current?.focus();
+    sectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [authorizedTeams, defaultTeamId, prefill]);
 
   function handleToggleTeam(
     teamId: string,
@@ -329,6 +389,7 @@ export function TeamInvitationsPanel({
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
     setError('');
+    setNotice(null);
 
     if (orderedSelectedAssignments.length === 0 && !selectedOrgRole) {
       setError('Select at least one team or an organization role.');
@@ -359,7 +420,19 @@ export function TeamInvitationsPanel({
       }
 
       const created = await api.post<InvitationItem>('/invitations', payload);
+      hasLoadedInvitationsRef.current = true;
       setInvitations((prev) => [created, ...prev]);
+      if (created.email && created.emailSent === true) {
+        setNotice({
+          tone: 'success',
+          message: `Invitation created and email sent to ${created.email}.`,
+        });
+      } else if (created.email && created.emailSent === false) {
+        setNotice({
+          tone: 'warning',
+          message: `Invitation created. Email was not delivered (${created.emailError || 'SES not configured'}) — copy and share the link below.`,
+        });
+      }
       setEmail('');
       setSelectedOrgRole('');
       if (defaultTeamId) {
@@ -387,8 +460,10 @@ export function TeamInvitationsPanel({
 
   async function handleRevoke(invitationId: string) {
     setError('');
+    setNotice(null);
     try {
       await api.delete(`/invitations/${invitationId}`);
+      hasLoadedInvitationsRef.current = true;
       setInvitations((prev) =>
         prev.map((inv) =>
           inv.invitationId === invitationId
@@ -403,8 +478,43 @@ export function TeamInvitationsPanel({
     }
   }
 
+  async function handleResendEmail(inv: InvitationItem) {
+    setError('');
+    setNotice(null);
+    setResendingId(inv.invitationId);
+    try {
+      const res = await api.post<{
+        invitationId: string;
+        email: string;
+        emailSent: boolean;
+        messageId?: string;
+        emailError?: string;
+      }>(`/invitations/${inv.invitationId}/resend`);
+      if (res.emailSent) {
+        setNotice({
+          tone: 'success',
+          message: `Invite email resent to ${res.email}.`,
+        });
+      } else {
+        setNotice({
+          tone: 'warning',
+          message: `Could not resend invite email to ${res.email} (${res.emailError || 'SES not configured'}) — copy and share the link below.`,
+        });
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to resend invitation email',
+      );
+    } finally {
+      setResendingId(null);
+    }
+  }
+
   async function handleReinvite(inv: InvitationItem) {
     setError('');
+    setNotice(null);
     const normalizedOrgRole = getNormalizedOrgRole(inv);
     const allowedOrgRole =
       normalizedOrgRole &&
@@ -451,7 +561,19 @@ export function TeamInvitationsPanel({
       }
 
       const created = await api.post<InvitationItem>('/invitations', payload);
+      hasLoadedInvitationsRef.current = true;
       setInvitations((prev) => [created, ...prev]);
+      if (created.email && created.emailSent === true) {
+        setNotice({
+          tone: 'success',
+          message: `Invitation created and email sent to ${created.email}.`,
+        });
+      } else if (created.email && created.emailSent === false) {
+        setNotice({
+          tone: 'warning',
+          message: `Invitation created. Email was not delivered (${created.emailError || 'SES not configured'}) — copy and share the link below.`,
+        });
+      }
       handleCopyLink(created);
     } catch (err) {
       setError(
@@ -472,6 +594,7 @@ export function TeamInvitationsPanel({
 
   return (
     <section
+      ref={sectionRef}
       id="invite-staff"
       className="mt-8 rounded-xl bg-white shadow-sm border border-gray-200 p-6"
     >
@@ -494,6 +617,19 @@ export function TeamInvitationsPanel({
         </div>
       )}
 
+      {notice && (
+        <div
+          role="status"
+          className={`mb-4 p-3 rounded-lg text-sm border ${
+            notice.tone === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-amber-50 border-amber-200 text-amber-800'
+          }`}
+        >
+          {notice.message}
+        </div>
+      )}
+
       <form onSubmit={handleCreate} className="space-y-4 mb-6">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-5">
@@ -504,6 +640,7 @@ export function TeamInvitationsPanel({
               Staff Email (optional — leave blank for shareable code)
             </label>
             <input
+              ref={emailInputRef}
               id="invite-email"
               type="email"
               spellCheck={false}
@@ -733,7 +870,7 @@ export function TeamInvitationsPanel({
                     </td>
                     <td className="px-4 py-3 align-top text-right">
                       {isPending ? (
-                        <div className="inline-flex items-center gap-2">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => handleCopyLink(inv)}
@@ -743,6 +880,18 @@ export function TeamInvitationsPanel({
                               ? 'Copied!'
                               : 'Copy Invite Link'}
                           </button>
+                          {Boolean(inv.email) && (
+                            <button
+                              type="button"
+                              disabled={resendingId === inv.invitationId}
+                              onClick={() => handleResendEmail(inv)}
+                              className="rounded-md border border-blue-200 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                            >
+                              {resendingId === inv.invitationId
+                                ? 'Sending...'
+                                : 'Resend Email'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleRevoke(inv.invitationId)}

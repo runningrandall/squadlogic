@@ -8,15 +8,7 @@ import {
 import type { TeamIntegrationsConfig } from '../domain/integrations.js';
 import type { StravaOrgConfig } from '../domain/strava-sync.js';
 import type { TeamsSyncConfig } from '../domain/teams-sync.js';
-import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
-
-interface OrgSecretBlob {
-  msTeams?: TeamsSyncConfig;
-  strava?: StravaOrgConfig;
-  goalSigningSecret?: string;
-  teamsById?: Record<string, TeamIntegrationsConfig>;
-  [key: string]: unknown;
-}
+import type { OrgSecretBlob, OrgSecretsPort } from '../ports/org-secrets-port.js';
 
 export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
   constructor(
@@ -76,6 +68,10 @@ export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
     const existing = await this.readBlob(organizationId);
     const updated: OrgSecretBlob = { ...(existing ?? {}), [key]: value };
     await this.persistBlob(organizationId, existing, updated);
+  }
+
+  async getSecrets(organizationId: string): Promise<OrgSecretBlob | null> {
+    return this.readBlob(organizationId);
   }
 
   async getTeamsConfig(organizationId: string): Promise<TeamsSyncConfig | null> {

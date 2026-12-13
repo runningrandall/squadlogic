@@ -4,6 +4,8 @@ import { CognitoIdentityAdapter } from '../../adapters/cognito-identity-adapter.
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { InvitationDynamoRepository } from '../../adapters/invitation-dynamo-repository.js';
 import { OrganizationDynamoRepository } from '../../adapters/organization-dynamo-repository.js';
+import { SecretsManagerOrgSecretsAdapter } from '../../adapters/secrets-manager-org-secrets-adapter.js';
+import { SesEmailAdapter } from '../../adapters/ses-email-adapter.js';
 import { TeamDynamoRepository } from '../../adapters/team-dynamo-repository.js';
 import { TeamMemberDynamoRepository } from '../../adapters/team-member-dynamo-repository.js';
 import { UserTeamAccessDynamoRepository } from '../../adapters/user-team-access-dynamo-repository.js';
@@ -76,6 +78,8 @@ function createOnboardingService(
     new CoachDynamoRepository(),
     new TeamMemberDynamoRepository(),
     new UserTeamAccessDynamoRepository(),
+    new SesEmailAdapter(),
+    new SecretsManagerOrgSecretsAdapter(),
   );
 }
 
@@ -189,6 +193,20 @@ export default async function onboardingRoutes(
         teamAccess,
       );
       return success(reply, invitation);
+    },
+  );
+
+  fastify.post<{ Params: { id: string } }>(
+    '/invitations/:id/resend',
+    { preHandler: adminPreHandlers },
+    async (request, reply) => {
+      const teamAccess = await request.resolveTeamAccess();
+      const result = await service.resendInvitationEmail(
+        request.organizationId,
+        request.params.id,
+        teamAccess,
+      );
+      return success(reply, result);
     },
   );
 }

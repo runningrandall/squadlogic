@@ -11,6 +11,7 @@ const mockService = {
   listInvitations: vi.fn(),
   createInvitation: vi.fn(),
   revokeInvitation: vi.fn(),
+  resendInvitationEmail: vi.fn(),
 };
 
 vi.mock('../../../adapters/invitation-dynamo-repository.js', () => ({
@@ -36,6 +37,12 @@ vi.mock('../../../adapters/cognito-identity-adapter.js', () => ({
 }));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
   EventBridgePublisher: vi.fn(),
+}));
+vi.mock('../../../adapters/ses-email-adapter.js', () => ({
+  SesEmailAdapter: vi.fn(),
+}));
+vi.mock('../../../adapters/secrets-manager-org-secrets-adapter.js', () => ({
+  SecretsManagerOrgSecretsAdapter: vi.fn(),
 }));
 vi.mock('../../../application/onboarding-service.js', () => ({
   OnboardingService: vi.fn(() => mockService),
@@ -354,5 +361,46 @@ describe('Onboarding & Invitations routes', () => {
     });
     expect(res.statusCode).toBe(200);
     await hybridApp.close();
+  });
+
+  it('POST /invitations/:id/resend enforces admin role and delegates to resendInvitationEmail (FR-024-AC-5)', async () => {
+    trace("FR-024-AC-5");
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/invitations/inv-1/resend',
+      headers: {
+        'x-organization-id': 'org-1',
+        'x-user-role': 'RideLeader',
+      },
+    });
+    expect(denied.statusCode).toBe(403);
+
+    mockService.resendInvitationEmail.mockResolvedValueOnce({
+      invitationId: 'inv-1',
+      email: 'maya@example.com',
+      emailSent: true,
+      messageId: 'ses-msg-42',
+    });
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/invitations/inv-1/resend',
+      headers: {
+        'x-organization-id': 'org-1',
+        'x-user-role': 'OrgAdmin',
+      },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({
+      invitationId: 'inv-1',
+      email: 'maya@example.com',
+      emailSent: true,
+      messageId: 'ses-msg-42',
+    });
+    expect(mockService.resendInvitationEmail).toHaveBeenCalledWith(
+      'org-1',
+      'inv-1',
+      expect.objectContaining({ orgRole: 'OrgAdmin' }),
+    );
   });
 });

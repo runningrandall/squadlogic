@@ -248,7 +248,7 @@ describe('InfraStack', () => {
     expect(Object.keys(policies).length).toBeGreaterThanOrEqual(2);
   });
 
-  test('grants BackendFn all Cognito group and attribute reconciliation permissions', () => {
+  test('grants BackendFn all Cognito group, attribute reconciliation, and global sign-out permissions', () => {
     template.hasResourceProperties('AWS::IAM::Policy', {
       PolicyDocument: {
         Statement: Match.arrayWith([
@@ -262,11 +262,49 @@ describe('InfraStack', () => {
               'cognito-idp:AdminListGroupsForUser',
               'cognito-idp:AdminGetUser',
               'cognito-idp:ListUsers',
+              'cognito-idp:AdminUserGlobalSignOut',
             ]),
             Resource:
               'arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_TestPool',
           }),
         ]),
+      },
+    });
+  });
+
+  test('configures APP_URL and SES_FROM_EMAIL on BackendFn for non-prod and prod stages', () => {
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'TeamManager-API-test',
+      Environment: {
+        Variables: Match.objectLike({
+          APP_URL: 'https://test.squadlogic.io',
+          SES_FROM_EMAIL: 'noreply@squadlogic.io',
+        }),
+      },
+    });
+
+    const prodApp = new cdk.App();
+    const prodStack = new InfraStack(prodApp, 'ProdInfraStack', {
+      stageName: 'prod',
+      userPoolArn:
+        'arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_ProdPool',
+      userPoolId: 'us-east-1_ProdPool',
+      userPoolClientId: 'prod-client-id',
+      policyStoreId: 'prod-policy-store-id',
+      domainName: 'squadlogic.io',
+      apiDomainName: 'api.squadlogic.io',
+      certificateArn: '',
+      hostedZoneId: '',
+    });
+    const prodTemplate = Template.fromStack(prodStack);
+
+    prodTemplate.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'TeamManager-API-prod',
+      Environment: {
+        Variables: Match.objectLike({
+          APP_URL: 'https://squadlogic.io',
+          SES_FROM_EMAIL: 'noreply@squadlogic.io',
+        }),
       },
     });
   });

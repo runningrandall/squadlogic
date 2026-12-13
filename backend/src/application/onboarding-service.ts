@@ -47,6 +47,7 @@ import {
 } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import type { CoachRepository } from '../ports/coach-repository.js';
+import type { EmailGatewayPort } from '../ports/email-gateway-port.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
 import type { IdentityProviderPort } from '../ports/identity-provider.js';
 import type {
@@ -55,6 +56,7 @@ import type {
   AtomicUserTeamAccessUpsert,
   InvitationRepository,
 } from '../ports/invitation-repository.js';
+import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
 import type { OrganizationRepository } from '../ports/organization-repository.js';
 import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 import type { TeamRepository } from '../ports/team-repository.js';
@@ -236,6 +238,91 @@ export interface JoinOrgResult {
   teamAssignments: InvitationTeamAssignment[];
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function buildInvitationEmailContent(
+  invitation: NormalizedInvitation,
+  appUrl: string,
+): { subject: string; html: string; text: string } {
+  const baseUrl = appUrl.replace(/\/+$/, '');
+  const inviteUrl = `${baseUrl}/login?invite=${encodeURIComponent(invitation.code)}`;
+  const subject = `You're invited to join ${invitation.organizationName} on SquadLogic`;
+
+  const assignmentLines: string[] = [];
+  if (invitation.orgRole) {
+    assignmentLines.push(`Organization role: ${invitation.orgRole}`);
+  }
+  for (const assignment of invitation.teamAssignments) {
+    assignmentLines.push(`Team "${assignment.teamName}": ${assignment.role}`);
+  }
+  if (assignmentLines.length === 0) {
+    assignmentLines.push(`Role: ${invitation.role}`);
+  }
+
+  const safeOrg = escapeHtml(invitation.organizationName);
+  const safeCode = escapeHtml(invitation.code);
+  const safeUrl = escapeHtml(inviteUrl);
+  const safeExpires = escapeHtml(invitation.expiresAt.slice(0, 10));
+  const assignmentsHtml = assignmentLines
+    .map((line) => `<li style="margin:4px 0;">${escapeHtml(line)}</li>`)
+    .join('');
+
+  const html = [
+    '<!DOCTYPE html>',
+    '<html lang="en">',
+    '<body style="margin:0;padding:24px;background-color:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;color:#111827;">',
+    '<div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">',
+    '<div style="background:#1d4ed8;padding:20px 24px;color:#ffffff;">',
+    '<div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;opacity:0.9;">SquadLogic Invitation</div>',
+    `<h1 style="margin:6px 0 0;font-size:20px;line-height:1.3;">Join ${safeOrg}</h1>`,
+    '</div>',
+    '<div style="padding:24px;font-size:15px;line-height:1.6;color:#1f2937;">',
+    `<p style="margin-top:0;">You have been invited to join <strong>${safeOrg}</strong> on SquadLogic with the following access:</p>`,
+    `<ul style="padding-left:20px;margin:12px 0;">${assignmentsHtml}</ul>`,
+    `<p style="margin:24px 0;"><a href="${safeUrl}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px;">Accept Invitation</a></p>`,
+    `<p style="margin:12px 0 4px;font-size:13px;color:#4b5563;">Or enter invite code: <strong style="font-family:monospace;">${safeCode}</strong></p>`,
+    `<p style="margin:4px 0 0;font-size:13px;color:#4b5563;word-break:break-all;">Direct link: <a href="${safeUrl}" style="color:#1d4ed8;">${safeUrl}</a></p>`,
+    `<p style="margin:16px 0 0;font-size:12px;color:#6b7280;">This invitation expires on ${safeExpires}.</p>`,
+    '</div>',
+    '</div>',
+    '</body>',
+    '</html>',
+  ].join('');
+
+  const text = [
+    `You're invited to join ${invitation.organizationName} on SquadLogic.`,
+    '',
+    'Assigned access:',
+    ...assignmentLines.map((line) => `- ${line}`),
+    '',
+    `Accept invitation: ${inviteUrl}`,
+    `Invite code: ${invitation.code}`,
+    `Expires: ${invitation.expiresAt.slice(0, 10)}`,
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+export interface CreateInvitationResult extends NormalizedInvitation {
+  emailSent: boolean;
+  emailError?: string;
+}
+
+export interface ResendInvitationEmailResult {
+  invitationId: string;
+  email: string;
+  emailSent: boolean;
+  messageId?: string;
+  emailError?: string;
+}
+
 export class OnboardingService {
   constructor(
     private readonly invitationRepository: InvitationRepository,
@@ -247,6 +334,8 @@ export class OnboardingService {
     private readonly coachRepository?: CoachRepository,
     private readonly teamMemberRepository?: TeamMemberRepository,
     private readonly userTeamAccessRepository?: UserTeamAccessRepository,
+    private readonly emailGateway?: EmailGatewayPort,
+    private readonly orgSecretsPort?: Pick<OrgSecretsPort, 'getSecrets'>,
   ) {}
 
   async getStatus(ctx: OnboardingUserContext): Promise<OnboardingStatus> {
@@ -561,7 +650,7 @@ export class OnboardingService {
     inviterRole: string,
     dto: CreateInvitationDto,
     callerAccess?: TeamAccessContext,
-  ): Promise<NormalizedInvitation> {
+  ): Promise<CreateInvitationResult> {
     const access =
       callerAccess ??
       createTeamAccessContext({
@@ -673,7 +762,71 @@ export class OnboardingService {
       teamAssignments: normalized.teamAssignments,
     });
 
-    return normalized;
+    if (normalized.email) {
+      const delivery = await this.trySendInvitationEmail(
+        organizationId,
+        normalized,
+      );
+      return {
+        ...normalized,
+        emailSent: delivery.emailSent,
+        ...(delivery.emailError ? { emailError: delivery.emailError } : {}),
+      };
+    }
+
+    return {
+      ...normalized,
+      emailSent: false,
+    };
+  }
+
+  async resendInvitationEmail(
+    organizationId: string,
+    invitationId: string,
+    callerAccess?: TeamAccessContext,
+  ): Promise<ResendInvitationEmailResult> {
+    const existing = await this.invitationRepository.getById(
+      organizationId,
+      invitationId,
+    );
+    if (!existing) {
+      throw new NotFoundError(`Invitation ${invitationId} not found`);
+    }
+
+    if (callerAccess && !canManageInvitation(existing, callerAccess)) {
+      throw new ForbiddenError(
+        'You do not have permission to resend this invitation',
+      );
+    }
+
+    if (existing.status !== 'pending') {
+      throw new ValidationError('Only pending invitations can be resent');
+    }
+
+    if (new Date(existing.expiresAt).getTime() <= Date.now()) {
+      throw new ValidationError('This invitation has expired');
+    }
+
+    if (!existing.email) {
+      throw new ValidationError(
+        'Only email-bound invitations can be resent by email',
+      );
+    }
+
+    const normalized = normalizeInvitation(existing);
+    const delivery = await this.trySendInvitationEmail(
+      organizationId,
+      normalized,
+      { reportUnconfiguredAsError: true },
+    );
+
+    return {
+      invitationId: existing.invitationId,
+      email: existing.email,
+      emailSent: delivery.emailSent,
+      ...(delivery.messageId ? { messageId: delivery.messageId } : {}),
+      ...(delivery.emailError ? { emailError: delivery.emailError } : {}),
+    };
   }
 
   async listInvitations(
@@ -1026,6 +1179,122 @@ export class OnboardingService {
       removeTeamIdAttribute: shouldRemoveTeamId,
       reconcileGroups: true,
     });
+  }
+
+  private async resolveEmailSender(
+    organizationId: string,
+    invitation: NormalizedInvitation,
+  ): Promise<{ fromEmail?: string; fromName: string }> {
+    const defaultFromName = invitation.organizationName || 'SquadLogic';
+
+    if (this.orgSecretsPort) {
+      try {
+        const secrets = await this.orgSecretsPort.getSecrets(organizationId);
+        if (secrets) {
+          const orgSender = secrets.sesEmail?.senderEmail?.trim();
+          if (orgSender) {
+            return {
+              fromEmail: orgSender,
+              fromName: secrets.sesEmail?.senderName?.trim() || defaultFromName,
+            };
+          }
+
+          if (secrets.teamsById) {
+            for (const assignment of invitation.teamAssignments) {
+              const teamSes = secrets.teamsById[assignment.teamId]?.sesEmail;
+              const teamSender = teamSes?.senderEmail?.trim();
+              if (teamSender) {
+                return {
+                  fromEmail: teamSender,
+                  fromName: teamSes?.senderName?.trim() || defaultFromName,
+                };
+              }
+            }
+
+            for (const teamCfg of Object.values(secrets.teamsById)) {
+              const teamSender = teamCfg.sesEmail?.senderEmail?.trim();
+              if (teamSender) {
+                return {
+                  fromEmail: teamSender,
+                  fromName: teamCfg.sesEmail?.senderName?.trim() || defaultFromName,
+                };
+              }
+            }
+          }
+        }
+      } catch (error) {
+        logger.warn('Failed to load org secrets for invitation email sender', {
+          organizationId,
+          error,
+        });
+      }
+    }
+
+    const envFromEmail = process.env.SES_FROM_EMAIL?.trim();
+    return {
+      fromEmail: envFromEmail || undefined,
+      fromName: defaultFromName,
+    };
+  }
+
+  private async trySendInvitationEmail(
+    organizationId: string,
+    invitation: NormalizedInvitation,
+    options?: { reportUnconfiguredAsError?: boolean },
+  ): Promise<{ emailSent: boolean; messageId?: string; emailError?: string }> {
+    if (!invitation.email || !this.emailGateway?.sendDirectEmail) {
+      return {
+        emailSent: false,
+        ...(options?.reportUnconfiguredAsError
+          ? { emailError: 'Email delivery is not configured' }
+          : {}),
+      };
+    }
+
+    const { fromEmail, fromName } = await this.resolveEmailSender(
+      organizationId,
+      invitation,
+    );
+    if (!fromEmail) {
+      return {
+        emailSent: false,
+        ...(options?.reportUnconfiguredAsError
+          ? { emailError: 'Sender email is not configured' }
+          : {}),
+      };
+    }
+
+    const appUrl = process.env.APP_URL?.trim() || 'https://squadlogic.io';
+    const { subject, html, text } = buildInvitationEmailContent(
+      invitation,
+      appUrl,
+    );
+
+    try {
+      const result = await this.emailGateway.sendDirectEmail({
+        fromEmail,
+        fromName,
+        toEmail: invitation.email,
+        subject,
+        html,
+        text,
+      });
+      return {
+        emailSent: true,
+        ...(result.messageId ? { messageId: result.messageId } : {}),
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn('Failed to send invitation email via SES', {
+        organizationId,
+        invitationId: invitation.invitationId,
+        error,
+      });
+      return {
+        emailSent: false,
+        emailError: message,
+      };
+    }
   }
 
   private buildJoinResult(normalized: NormalizedInvitation): JoinOrgResult {

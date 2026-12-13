@@ -5,6 +5,7 @@ import {
   chunkRecipients,
   SesEmailAdapter,
 } from '../ses-email-adapter.js';
+import { trace } from '../../test-utils/trace.js';
 
 describe('SesEmailAdapter', () => {
   it('constructs with default SESv2Client', () => {
@@ -119,5 +120,29 @@ describe('SesEmailAdapter', () => {
     expect(firstCmd.Destination.ToAddresses).toBeUndefined();
     const secondCmd = send.mock.calls[1][0].input;
     expect(secondCmd.Destination.BccAddresses).toHaveLength(15);
+  });
+
+  it('sendDirectEmail sends a single ToAddresses SESv2 email and returns messageId', async () => {
+    trace("FR-024-AC-5");
+    const send = vi.fn().mockResolvedValueOnce({ MessageId: 'ses-invite-123' });
+    const adapter = new SesEmailAdapter({ send } as unknown as SESv2Client);
+
+    const result = await adapter.sendDirectEmail({
+      fromEmail: 'noreply@squadlogic.io',
+      fromName: 'Lehi MTB',
+      toEmail: 'coach@example.com',
+      subject: 'Join Lehi MTB',
+      html: '<p>Hello</p>',
+      text: 'Hello',
+    });
+
+    expect(result).toEqual({ messageId: 'ses-invite-123' });
+    expect(send).toHaveBeenCalledTimes(1);
+    const input = send.mock.calls[0][0].input;
+    expect(input.FromEmailAddress).toBe('"Lehi MTB" <noreply@squadlogic.io>');
+    expect(input.Destination).toEqual({ ToAddresses: ['coach@example.com'] });
+    expect(input.Content.Simple.Subject.Data).toBe('Join Lehi MTB');
+    expect(input.Content.Simple.Body.Html.Data).toBe('<p>Hello</p>');
+    expect(input.Content.Simple.Body.Text.Data).toBe('Hello');
   });
 });

@@ -17,6 +17,16 @@ export interface UrgentEmailSendResult {
   messageIds: string[];
 }
 
+export interface DirectEmailRequest {
+  fromEmail: string;
+  fromName?: string;
+  toEmail: string;
+  subject: string;
+  html: string;
+  text: string;
+}
+
 export interface EmailGatewayPort {
   sendUrgentEmail(request: UrgentEmailRequest): Promise<UrgentEmailSendResult>;
+  sendDirectEmail?(request: DirectEmailRequest): Promise<{ messageId?: string }>;
 }

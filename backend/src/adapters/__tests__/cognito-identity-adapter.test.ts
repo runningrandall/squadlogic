@@ -4,6 +4,8 @@ import {
   AdminListGroupsForUserCommand,
   AdminRemoveUserFromGroupCommand,
   AdminUpdateUserAttributesCommand,
+  AdminUserGlobalSignOutCommand,
+  ListUsersCommand,
   type CognitoIdentityProviderClient,
 } from '@aws-sdk/client-cognito-identity-provider';
 import { CognitoIdentityAdapter } from '../cognito-identity-adapter.js';
@@ -236,5 +238,202 @@ describe('CognitoIdentityAdapter', () => {
     expect(send.mock.calls[2]?.[0].input).toMatchObject({
       UserAttributes: [{ Name: 'custom:teamId', Value: 'team-1' }],
     });
+  });
+
+  it('listOrganizationUsers returns empty array when userPoolId is empty', async () => {
+    const send = vi.fn();
+    const adapter = new CognitoIdentityAdapter(
+      { send } as unknown as CognitoIdentityProviderClient,
+      '',
+    );
+
+    expect(await adapter.listOrganizationUsers('org-1')).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('listOrganizationUsers paginates, filters strictly by custom:organizationId, and resolves orgRole', async () => {
+    trace("FR-024-AC-1");
+    const send = vi
+      .fn()
+      // Page 1
+      .mockResolvedValueOnce({
+        Users: [
+          {
+            Username: 'u-admin',
+            Enabled: true,
+            Attributes: [
+              { Name: 'sub', Value: 'sub-admin' },
+              { Name: 'email', Value: 'Admin@Example.com' },
+              { Name: 'custom:organizationId', Value: 'org-1' },
+            ],
+          },
+          {
+            Username: 'u-other-org',
+            Enabled: true,
+            Attributes: [
+              { Name: 'sub', Value: 'sub-other' },
+              { Name: 'email', Value: 'other@example.com' },
+              { Name: 'custom:organizationId', Value: 'org-2' },
+            ],
+          },
+          {
+            // Missing Username -> skipped
+            Enabled: true,
+            Attributes: [{ Name: 'custom:organizationId', Value: 'org-1' }],
+          },
+        ],
+        PaginationToken: 'page-2-token',
+      })
+      // AdminListGroupsForUser for u-admin
+      .mockResolvedValueOnce({
+        Groups: [
+          { GroupName: 'OrgManager' },
+          { GroupName: 'OrgAdmin' },
+          { GroupName: undefined },
+        ],
+      })
+      // Page 2
+      .mockResolvedValueOnce({
+        Users: [
+          {
+            Username: 'u-team-only',
+            Attributes: [
+              { Name: 'custom:organizationId', Value: 'org-1' },
+            ],
+          },
+        ],
+      })
+      // AdminListGroupsForUser for u-team-only
+      .mockResolvedValueOnce({
+        Groups: [{ GroupName: 'TeamAdmin' }],
+      });
+
+    const adapter = new CognitoIdentityAdapter(
+      { send } as unknown as CognitoIdentityProviderClient,
+      'us-east-1_TestPool',
+    );
+
+    const users = await adapter.listOrganizationUsers('org-1');
+    expect(users).toEqual([
+      {
+        userId: 'sub-admin',
+        username: 'u-admin',
+        email: 'admin@example.com',
+        enabled: true,
+        groups: ['OrgManager', 'OrgAdmin'],
+        orgRole: 'OrgAdmin',
+      },
+      {
+        userId: 'u-team-only',
+        username: 'u-team-only',
+        email: '',
+        enabled: true,
+        groups: ['TeamAdmin'],
+        orgRole: null,
+      },
+    ]);
+    expect(send.mock.calls[0]?.[0]).toBeInstanceOf(ListUsersCommand);
+    expect(send.mock.calls[2]?.[0]).toBeInstanceOf(ListUsersCommand);
+    expect(send.mock.calls[2]?.[0].input).toMatchObject({
+      PaginationToken: 'page-2-token',
+    });
+  });
+
+  it('updateUserOrgRole no-ops cleanly when userPoolId is empty', async () => {
+    const send = vi.fn();
+    const adapter = new CognitoIdentityAdapter(
+      { send } as unknown as CognitoIdentityProviderClient,
+      '',
+    );
+
+    await adapter.updateUserOrgRole({
+      username: 'u-1',
+      orgRole: 'OrgManager',
+      revokeSessions: true,
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('updateUserOrgRole replaces org groups, adds fallbackTeamRole on revoke, and calls AdminUserGlobalSignOut', async () => {
+    trace("FR-024-AC-2", "FR-024-AC-4");
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({
+        Groups: [
+          { GroupName: 'OrgAdmin' },
+          { GroupName: 'SuperAdmin' },
+          { GroupName: undefined },
+        ],
+      })
+      .mockResolvedValue({});
+
+    const adapter = new CognitoIdentityAdapter(
+      { send } as unknown as CognitoIdentityProviderClient,
+      'us-east-1_TestPool',
+    );
+
+    await adapter.updateUserOrgRole({
+      username: 'u-revoke',
+      orgRole: null,
+      fallbackTeamRole: 'TeamAdmin',
+      revokeSessions: true,
+    });
+
+    expect(send.mock.calls[0]?.[0]).toBeInstanceOf(AdminListGroupsForUserCommand);
+    expect(send.mock.calls[1]?.[0]).toBeInstanceOf(AdminRemoveUserFromGroupCommand);
+    expect(send.mock.calls[1]?.[0].input).toMatchObject({ GroupName: 'OrgAdmin' });
+    expect(send.mock.calls[2]?.[0]).toBeInstanceOf(AdminAddUserToGroupCommand);
+    expect(send.mock.calls[2]?.[0].input).toMatchObject({ GroupName: 'TeamAdmin' });
+    expect(send.mock.calls[3]?.[0]).toBeInstanceOf(AdminUserGlobalSignOutCommand);
+    expect(send.mock.calls[3]?.[0].input).toEqual({
+      UserPoolId: 'us-east-1_TestPool',
+      Username: 'u-revoke',
+    });
+  });
+
+  it('updateUserOrgRole promotes org role without global sign-out and swallows sign-out failures', async () => {
+    trace("FR-024-AC-4");
+    const sendPromote = vi
+      .fn()
+      .mockResolvedValueOnce({ Groups: [{ GroupName: 'OrgUser' }] })
+      .mockResolvedValue({});
+
+    const promoteAdapter = new CognitoIdentityAdapter(
+      { send: sendPromote } as unknown as CognitoIdentityProviderClient,
+      'us-east-1_TestPool',
+    );
+
+    await promoteAdapter.updateUserOrgRole({
+      username: 'u-promote',
+      orgRole: 'OrgManager',
+      revokeSessions: false,
+    });
+
+    expect(sendPromote).toHaveBeenCalledTimes(3);
+    expect(sendPromote.mock.calls[1]?.[0]).toBeInstanceOf(AdminRemoveUserFromGroupCommand);
+    expect(sendPromote.mock.calls[2]?.[0]).toBeInstanceOf(AdminAddUserToGroupCommand);
+    expect(sendPromote.mock.calls[2]?.[0].input).toMatchObject({ GroupName: 'OrgManager' });
+
+    // Demotion where AdminUserGlobalSignOut fails should log warning and still resolve
+    const sendDemote = vi
+      .fn()
+      .mockResolvedValueOnce({ Groups: [{ GroupName: 'OrgManager' }] })
+      .mockResolvedValueOnce({}) // remove OrgManager
+      .mockResolvedValueOnce({}) // add OrgUser
+      .mockRejectedValueOnce(new Error('Cognito throttling'));
+
+    const demoteAdapter = new CognitoIdentityAdapter(
+      { send: sendDemote } as unknown as CognitoIdentityProviderClient,
+      'us-east-1_TestPool',
+    );
+
+    await expect(
+      demoteAdapter.updateUserOrgRole({
+        username: 'u-demote',
+        orgRole: 'OrgUser',
+        revokeSessions: true,
+      }),
+    ).resolves.toBeUndefined();
+    expect(sendDemote.mock.calls[3]?.[0]).toBeInstanceOf(AdminUserGlobalSignOutCommand);
   });
 });

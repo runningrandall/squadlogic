@@ -285,4 +285,172 @@ describe('TeamInvitationsPanel multi-team assignment builder (FR-019-AC-7)', () 
     });
     expect(await screen.findByText('REIN-9999')).toBeInTheDocument();
   });
+
+  it('shows email delivery notices on create, resends pending email-bound invitations, and applies prefill + onInvitationsChange (FR-024-AC-6)', async () => {
+    trace("FR-024-AC-6");
+
+    const onInvitationsChange = vi.fn();
+    mockApiGet.mockResolvedValue({
+      items: [
+        {
+          invitationId: 'inv-email-pending',
+          code: 'MAIL-1234',
+          email: 'pending@example.com',
+          teamAssignments: [
+            { teamId: 'team-a', teamName: 'Team Alpha', role: 'RideLeader' },
+          ],
+          role: 'RideLeader',
+          status: 'pending',
+          maxUses: 1,
+          useCount: 0,
+          expiresAt: '2027-06-01T00:00:00.000Z',
+        },
+        {
+          invitationId: 'inv-shareable-pending',
+          code: 'OPEN-5678',
+          teamAssignments: [
+            { teamId: 'team-a', teamName: 'Team Alpha', role: 'TeamUser' },
+          ],
+          role: 'TeamUser',
+          status: 'pending',
+          maxUses: 5,
+          useCount: 0,
+          expiresAt: '2027-06-01T00:00:00.000Z',
+        },
+      ],
+    });
+
+    const { rerender } = render(
+      <TeamInvitationsPanel onInvitationsChange={onInvitationsChange} />,
+    );
+
+    const emailRow = (await screen.findByText('MAIL-1234')).closest('tr')!;
+    const shareableRow = screen.getByText('OPEN-5678').closest('tr')!;
+
+    await waitFor(() => {
+      expect(onInvitationsChange).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ invitationId: 'inv-email-pending' }),
+        ]),
+      );
+    });
+
+    // Pending email-bound invitation has Resend Email; shareable code without email does not
+    expect(
+      within(emailRow).getByRole('button', { name: 'Resend Email' }),
+    ).toBeInTheDocument();
+    expect(
+      within(shareableRow).queryByRole('button', { name: 'Resend Email' }),
+    ).not.toBeInTheDocument();
+
+    // Resend email succeeds
+    mockApiPost.mockResolvedValueOnce({
+      invitationId: 'inv-email-pending',
+      email: 'pending@example.com',
+      emailSent: true,
+      messageId: 'ses-msg-1',
+    });
+    fireEvent.click(
+      within(emailRow).getByRole('button', { name: 'Resend Email' }),
+    );
+
+    await waitFor(() => {
+      expect(mockApiPost).toHaveBeenCalledWith(
+        '/invitations/inv-email-pending/resend',
+      );
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Invite email resent to pending@example.com.',
+    );
+
+    // Apply prefill prop: sets email and checks matching authorized teamIds (ignores unauthorized team-c)
+    rerender(
+      <TeamInvitationsPanel
+        prefill={{
+          email: 'coach.new@example.com',
+          teamIds: ['team-a', 'team-c'],
+          nonce: 101,
+        }}
+        onInvitationsChange={onInvitationsChange}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        (screen.getByLabelText(/Staff Email/i) as HTMLInputElement).value,
+      ).toBe('coach.new@example.com');
+    });
+    expect(
+      (screen.getByLabelText('Team Alpha') as HTMLInputElement).checked,
+    ).toBe(true);
+    expect(
+      (screen.getByLabelText('Team Beta') as HTMLInputElement).checked,
+    ).toBe(false);
+
+    // Creating invite with emailSent: true shows success notice
+    mockApiPost.mockResolvedValueOnce({
+      invitationId: 'inv-created-sent',
+      code: 'SENT-1111',
+      email: 'coach.new@example.com',
+      role: 'RideLeader',
+      status: 'pending',
+      maxUses: 1,
+      useCount: 0,
+      expiresAt: '2027-06-01T00:00:00.000Z',
+      teamAssignments: [
+        { teamId: 'team-a', teamName: 'Team Alpha', role: 'RideLeader' },
+      ],
+      emailSent: true,
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create Invitation' }),
+    );
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Invitation created and email sent to coach.new@example.com.',
+    );
+
+    // Creating invite with emailSent: false shows warning notice with emailError
+    rerender(
+      <TeamInvitationsPanel
+        prefill={{
+          email: 'fallback@example.com',
+          teamIds: ['team-b'],
+          nonce: 102,
+        }}
+        onInvitationsChange={onInvitationsChange}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        (screen.getByLabelText(/Staff Email/i) as HTMLInputElement).value,
+      ).toBe('fallback@example.com');
+    });
+
+    mockApiPost.mockResolvedValueOnce({
+      invitationId: 'inv-created-unsent',
+      code: 'WARN-2222',
+      email: 'fallback@example.com',
+      role: 'RideLeader',
+      status: 'pending',
+      maxUses: 1,
+      useCount: 0,
+      expiresAt: '2027-06-01T00:00:00.000Z',
+      teamAssignments: [
+        { teamId: 'team-b', teamName: 'Team Beta', role: 'RideLeader' },
+      ],
+      emailSent: false,
+      emailError: 'SES identity not verified',
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create Invitation' }),
+    );
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Invitation created. Email was not delivered (SES identity not verified) — copy and share the link below.',
+    );
+  });
 });

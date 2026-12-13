@@ -1,4 +1,5 @@
-import type { UserRole } from '../domain/auth.js';
+import type { StaffTeamRole, UserRole } from '../domain/auth.js';
+import type { InvitableOrgRole } from '../domain/invitation.js';
 
 export interface AssignUserOrganizationParams {
   username: string;
@@ -17,7 +18,25 @@ export interface ReconcileUserGroupsParams {
   removeTeamIdAttribute?: boolean;
 }
 
+export interface CognitoOrgUser {
+  userId: string;
+  username: string;
+  email: string;
+  enabled: boolean;
+  groups: string[];
+  orgRole: InvitableOrgRole | null;
+}
+
+export interface UpdateUserOrgRoleParams {
+  username: string;
+  orgRole: InvitableOrgRole | null;
+  fallbackTeamRole?: StaffTeamRole;
+  revokeSessions?: boolean;
+}
+
 export interface IdentityProviderPort {
   assignUserOrganization(params: AssignUserOrganizationParams): Promise<void>;
   reconcileUserGroups?(params: ReconcileUserGroupsParams): Promise<void>;
+  listOrganizationUsers?(organizationId: string): Promise<CognitoOrgUser[]>;
+  updateUserOrgRole?(params: UpdateUserOrgRoleParams): Promise<void>;
 }

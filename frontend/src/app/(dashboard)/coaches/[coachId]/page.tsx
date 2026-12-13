@@ -4,11 +4,21 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import {
+  buildInviteLinkUrl,
+  matchCoachToOrgMember,
+  matchCoachToPendingInvite,
+  type ManageableOrgRole,
+  type OrgAccessMember,
+  type ResendInvitationResponse,
+} from '@/lib/org-access';
 import { RoleGuard } from '@/components/role-guard';
 import { PersonTeamMembershipsManager } from '@/components/person-team-memberships';
+import type { InvitationItem } from '@/components/team-invitations-panel';
 
 interface Coach {
   coachId: string;
+  userId?: string | null;
   firstName: string;
   lastName: string;
   email: string;
@@ -18,11 +28,40 @@ interface Coach {
   status: string;
 }
 
+const ORG_ACCESS_VIEWER_ROLES: ReadonlySet<string> = new Set([
+  'SuperAdmin',
+  'OrgAdmin',
+  'OrgManager',
+]);
+
+const INVITE_VIEWER_ROLES: ReadonlySet<string> = new Set([
+  'SuperAdmin',
+  'OrgAdmin',
+  'OrgManager',
+  'TeamAdmin',
+  'TeamManager',
+]);
+
 export default function CoachDetailPage() {
   const { coachId } = useParams() as { coachId: string };
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, orgRole, getEffectiveRole } = useAuth();
   const [coach, setCoach] = useState<Coach | null>(null);
+  const [orgMember, setOrgMember] = useState<OrgAccessMember | null>(null);
+  const [pendingInvite, setPendingInvite] = useState<InvitationItem | null>(
+    null,
+  );
+  const [selectedOrgRole, setSelectedOrgRole] = useState<
+    ManageableOrgRole | ''
+  >('');
+  const [isUpdatingOrgRole, setIsUpdatingOrgRole] = useState(false);
+  const [isResendingInvite, setIsResendingInvite] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [accessError, setAccessError] = useState<string | null>(null);
+  const [accessNotice, setAccessNotice] = useState<{
+    tone: 'success' | 'warning';
+    message: string;
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -41,23 +80,53 @@ export default function CoachDetailPage() {
     status: '',
   });
 
+  const canViewOrgAccess = Boolean(
+    orgRole && ORG_ACCESS_VIEWER_ROLES.has(orgRole),
+  );
+  const effectiveRole = getEffectiveRole();
+  const canViewInvitations =
+    canViewOrgAccess ||
+    Boolean(effectiveRole && INVITE_VIEWER_ROLES.has(effectiveRole));
+
   const fetchCoach = useCallback(async () => {
     try {
       setIsLoading(true);
-      const coachData = await api.get<Coach>(`/coaches/${coachId}`);
+      const [coachData, orgAccessRes, invitationsRes] = await Promise.all([
+        api.get<Coach>(`/coaches/${coachId}`),
+        canViewOrgAccess
+          ? api
+              .get<{ items: OrgAccessMember[] }>('/org-access')
+              .catch(() => ({ items: [] as OrgAccessMember[] }))
+          : Promise.resolve({ items: [] as OrgAccessMember[] }),
+        canViewInvitations
+          ? api
+              .get<{ items: InvitationItem[] }>('/invitations')
+              .catch(() => ({ items: [] as InvitationItem[] }))
+          : Promise.resolve({ items: [] as InvitationItem[] }),
+      ]);
       setCoach(coachData);
+
+      const matchedOrgMember =
+        matchCoachToOrgMember(coachData, orgAccessRes.items ?? []) ?? null;
+      setOrgMember(matchedOrgMember);
+      setSelectedOrgRole(matchedOrgMember?.orgRole ?? '');
+
+      const matchedInvite =
+        matchCoachToPendingInvite(coachData.email, invitationsRes.items ?? []) ??
+        null;
+      setPendingInvite(matchedInvite);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load coach');
     } finally {
       setIsLoading(false);
     }
-  }, [coachId]);
+  }, [coachId, canViewOrgAccess, canViewInvitations]);
 
   useEffect(() => {
-    if (user && coachId) {
-      fetchCoach();
+    if (user?.userId && coachId) {
+      void fetchCoach();
     }
-  }, [user, coachId, fetchCoach]);
+  }, [user?.userId, coachId, fetchCoach]);
 
   const startEditing = () => {
     if (!coach) return;
@@ -145,6 +214,76 @@ export default function CoachDetailPage() {
       setConfirmingDelete(false);
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleUpdateOrgRole = async (nextOrgRole: ManageableOrgRole | null) => {
+    if (!orgMember) return;
+    setAccessError(null);
+    setAccessNotice(null);
+    setIsUpdatingOrgRole(true);
+    try {
+      const updated = await api.put<OrgAccessMember>(
+        `/org-access/${orgMember.userId}`,
+        { orgRole: nextOrgRole },
+      );
+      setOrgMember(updated);
+      setSelectedOrgRole(updated.orgRole ?? '');
+      setAccessNotice({
+        tone: 'success',
+        message:
+          nextOrgRole === null
+            ? 'Organization access revoked. Active team memberships are preserved.'
+            : `Organization role updated to ${nextOrgRole}.`,
+      });
+    } catch (err) {
+      setAccessError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to update organization access',
+      );
+    } finally {
+      setIsUpdatingOrgRole(false);
+    }
+  };
+
+  const handleCopyInviteLink = () => {
+    if (!pendingInvite || typeof window === 'undefined') return;
+    navigator.clipboard
+      ?.writeText(buildInviteLinkUrl(pendingInvite.code))
+      .catch(() => undefined);
+    setCopiedInvite(true);
+    window.setTimeout(() => setCopiedInvite(false), 2000);
+  };
+
+  const handleResendInviteEmail = async () => {
+    if (!pendingInvite) return;
+    setAccessError(null);
+    setAccessNotice(null);
+    setIsResendingInvite(true);
+    try {
+      const res = await api.post<ResendInvitationResponse>(
+        `/invitations/${pendingInvite.invitationId}/resend`,
+      );
+      if (res.emailSent) {
+        setAccessNotice({
+          tone: 'success',
+          message: `Invite email resent to ${res.email}.`,
+        });
+      } else {
+        setAccessNotice({
+          tone: 'warning',
+          message: `Could not resend invite email to ${res.email} (${res.emailError || 'SES not configured'}) — copy and share the invite link instead.`,
+        });
+      }
+    } catch (err) {
+      setAccessError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to resend invitation email',
+      );
+    } finally {
+      setIsResendingInvite(false);
     }
   };
 
@@ -431,6 +570,193 @@ export default function CoachDetailPage() {
             memberType="coach"
             personName={`${coach.firstName} ${coach.lastName}`}
           />
+        </div>
+
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">
+            Account &amp; Organization Access
+          </h2>
+
+          {accessError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800"
+            >
+              {accessError}
+            </div>
+          )}
+
+          {accessNotice && (
+            <div
+              role="status"
+              className={`mb-4 rounded-lg border p-3 text-sm ${
+                accessNotice.tone === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-amber-50 border-amber-200 text-amber-800'
+              }`}
+            >
+              {accessNotice.message}
+            </div>
+          )}
+
+          {(() => {
+            const isAccountActive = Boolean(orgMember || coach.userId);
+            const isSelf = Boolean(
+              orgMember && user?.userId && orgMember.userId === user.userId,
+            );
+            const isSelfOrgAdmin = Boolean(
+              isSelf && orgMember?.orgRole === 'OrgAdmin',
+            );
+
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAccountActive ? (
+                    <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-medium">
+                      Account Active
+                    </span>
+                  ) : pendingInvite ? (
+                    <span className="inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2.5 py-0.5 text-xs font-medium">
+                      Invite Pending
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-medium">
+                      Not Invited
+                    </span>
+                  )}
+
+                  {orgMember && (
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        orgMember.orgRole
+                          ? 'bg-purple-50 border border-purple-200 text-purple-800'
+                          : 'bg-gray-100 text-gray-700'
+                      }`}
+                    >
+                      {orgMember.orgRole ?? 'Team-Only'}
+                    </span>
+                  )}
+
+                  {isSelf && (
+                    <span className="text-xs font-medium text-gray-500">
+                      (You)
+                    </span>
+                  )}
+                </div>
+
+                {orgMember && (
+                  <RoleGuard allowedRoles={['SuperAdmin', 'OrgAdmin']}>
+                    <div className="space-y-3 pt-2 border-t border-gray-100">
+                      <div>
+                        <label
+                          htmlFor="coach-org-role"
+                          className="block text-xs font-medium text-gray-700 mb-1"
+                        >
+                          Organization Role
+                        </label>
+                        <select
+                          id="coach-org-role"
+                          aria-label="Organization Role"
+                          value={selectedOrgRole}
+                          disabled={isUpdatingOrgRole || isSelfOrgAdmin}
+                          onChange={(e) =>
+                            setSelectedOrgRole(
+                              e.target.value as ManageableOrgRole | '',
+                            )
+                          }
+                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 disabled:bg-gray-50 disabled:text-gray-500"
+                        >
+                          <option value="OrgAdmin">OrgAdmin</option>
+                          <option value="OrgManager">OrgManager</option>
+                          <option value="OrgUser">OrgUser</option>
+                          <option value="">None (Team-Only)</option>
+                        </select>
+                      </div>
+
+                      {isSelfOrgAdmin && (
+                        <p className="text-xs text-gray-500">
+                          You cannot demote or revoke your own OrgAdmin role.
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isUpdatingOrgRole || isSelfOrgAdmin}
+                          onClick={() =>
+                            handleUpdateOrgRole(
+                              (selectedOrgRole || null) as
+                                | ManageableOrgRole
+                                | null,
+                            )
+                          }
+                          className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                        >
+                          {isUpdatingOrgRole
+                            ? 'Updating...'
+                            : 'Update Org Role'}
+                        </button>
+                        {orgMember.orgRole !== null && (
+                          <button
+                            type="button"
+                            disabled={isUpdatingOrgRole || isSelfOrgAdmin}
+                            onClick={() => handleUpdateOrgRole(null)}
+                            className="rounded-lg border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Revoke Org Access
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </RoleGuard>
+                )}
+
+                {!isAccountActive && pendingInvite && (
+                  <div className="space-y-3 pt-2 border-t border-gray-100">
+                    <div className="text-sm text-gray-700">
+                      Invite Code:{' '}
+                      <span className="font-mono font-semibold text-gray-900">
+                        {pendingInvite.code}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopyInviteLink}
+                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                      >
+                        {copiedInvite ? 'Copied!' : 'Copy Invite Link'}
+                      </button>
+                      {Boolean(pendingInvite.email) && (
+                        <button
+                          type="button"
+                          disabled={isResendingInvite}
+                          onClick={handleResendInviteEmail}
+                          className="rounded-lg border border-blue-200 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                        >
+                          {isResendingInvite ? 'Sending...' : 'Resend Email'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {!isAccountActive && !pendingInvite && (
+                  <p className="text-sm text-gray-500">
+                    This coach has not accepted an invitation yet. Send an
+                    invitation from{' '}
+                    <Link
+                      href="/coaches#invite-staff"
+                      className="text-blue-600 hover:underline font-medium"
+                    >
+                      All Coaches &amp; Invites
+                    </Link>
+                    .
+                  </p>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>
