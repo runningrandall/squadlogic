@@ -12,7 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-async function getAuthHeaders(): Promise<Record<string, string>> {
+async function getAuthHeaders(hasBody: boolean): Promise<Record<string, string>> {
   let token: string | undefined;
   let organizationId: string | undefined;
   let email: string | undefined;
@@ -32,9 +32,11 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
     // Unauthenticated or SSR
   }
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
+  const headers: Record<string, string> = {};
+
+  if (hasBody) {
+    headers["Content-Type"] = "application/json";
+  }
 
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
@@ -56,12 +58,13 @@ async function request<T>(
   path: string,
   body?: unknown
 ): Promise<T> {
-  const headers = await getAuthHeaders();
+  const hasBody = body !== undefined;
+  const headers = await getAuthHeaders(hasBody);
 
   const response = await fetch(`${BASE_URL}${path}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: hasBody ? JSON.stringify(body) : undefined,
   });
 
   if (response.status === 401) {
@@ -91,12 +94,13 @@ async function requestBlob(
   path: string,
   body?: unknown
 ): Promise<Blob> {
-  const headers = await getAuthHeaders();
+  const hasBody = body !== undefined;
+  const headers = await getAuthHeaders(hasBody);
 
   const response = await fetch(`${BASE_URL}${path}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: hasBody ? JSON.stringify(body) : undefined,
   });
 
   if (response.status === 401) {

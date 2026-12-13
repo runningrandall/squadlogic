@@ -30,6 +30,10 @@ vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
   TeamMemberDynamoRepository: vi.fn(() => mockTeamMemberRepo),
 }));
 
+vi.mock('../../../adapters/user-team-access-dynamo-repository.js', () => ({
+  UserTeamAccessDynamoRepository: vi.fn(),
+}));
+
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
   EventBridgePublisher: vi.fn(),
 }));
@@ -349,7 +353,11 @@ describe('Coach routes', () => {
         headers: orgAdminHeaders,
       });
       expect(res.statusCode).toBe(204);
-      expect(mockService.deleteCoach).toHaveBeenCalledWith('org-123', 'coach-123');
+      expect(mockService.deleteCoach).toHaveBeenCalledWith(
+        'org-123',
+        'coach-123',
+        'dev-user',
+      );
     });
 
     it('allows SuperAdmin to delete', async () => {
