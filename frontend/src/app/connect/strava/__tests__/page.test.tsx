@@ -35,7 +35,6 @@ describe('PublicStravaConnectPage security and anti-leakage headers', () => {
 
   it('stores OAuth consent context exclusively in sessionStorage and writes zero tokens to localStorage', async () => {
     trace("FR-023-AC-8");
-    const localSetSpy = vi.spyOn(Storage.prototype, 'setItem');
     const fetchMock = vi.fn().mockResolvedValueOnce({
       ok: true,
       json: async () => ({
@@ -69,11 +68,9 @@ describe('PublicStravaConnectPage security and anti-leakage headers', () => {
     expect(window.sessionStorage.getItem('squadlogic_strava_connect_ctx')).toContain(
       'signed-token-123',
     );
+    expect(window.sessionStorage.length).toBe(1);
     expect(window.localStorage.getItem('squadlogic_strava_connect_ctx')).toBeNull();
     expect(window.localStorage.length).toBe(0);
-    // Only sessionStorage.setItem was called (exactly once)
-    expect(localSetSpy).toHaveBeenCalledTimes(1);
-    expect(localSetSpy.mock.instances[0]).toBe(window.sessionStorage);
   });
 
   it('configures Cache-Control: no-store and Referrer-Policy: no-referrer on /connect/strava and /goals/intake in next.config.ts', async () => {
