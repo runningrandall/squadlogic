@@ -2,7 +2,7 @@
 id: Task-005
 title: "FR-020 — Atomic POST /onboarding/join auto-provisioning and Cognito reconciliation"
 type: Task
-status: todo
+status: done
 track: B
 priority: P0
 relationships:
@@ -24,12 +24,12 @@ Upgrade `POST /onboarding/join` (`OnboardingService.acceptInvitation`, supportin
 
 ## Subtasks
 
-- [ ] Enforce exact validation errors on `POST /onboarding/join`: `404` missing invite, `403` email mismatch or missing verified JWT email, `409 Conflict` when `caller.organizationId` belongs to a different org, `400` expired/revoked/exhausted (`FR-020-AC-3`, `FR-020-AC-4`, `FR-020-AC-5`).
-- [ ] Add per-user acceptance receipt `(invitationId, userId)` so repeated acceptance by the same user never re-increments `useCount` and allows idempotent Cognito retry (`FR-020-AC-6`).
-- [ ] Execute conditional invitation claim (`status = 'pending' AND useCount = :prev AND useCount < maxUses AND expiresAt > :now`), receipt write, `Coach` create/link (`userId` first, then unique non-empty email match), `TeamMember` upserts (`TeamUser -> role_lead`, never counted as ride leader), and `UserTeamAccess` upserts (preserving higher existing role on same team and preserving unrelated teams) inside DynamoDB `TransactWriteItems` (`FR-020-AC-1`, `FR-020-AC-2`, `FR-020-AC-6`, `FR-020-AC-7`).
-- [ ] Update `CognitoIdentityAdapter` to delete stale `custom:teamId` via `AdminDeleteUserAttributesCommand` when transitioning to multi-team/org-wide and remove superseded Cognito groups (`FR-020-AC-2`).
-- [ ] Make `EventPublisher.publish('InvitationAccepted', ...)` resilient (log errors without rolling back provisioned access) and include full `teamAssignments`.
-- [ ] Write service, adapter, and route tests tagged with `trace("FR-020-AC-1")` through `trace("FR-020-AC-7")`.
+- [x] Enforce exact validation errors on `POST /onboarding/join`: `404` missing invite, `403` email mismatch or missing verified JWT email, `409 Conflict` when `caller.organizationId` belongs to a different org, `400` expired/revoked/exhausted (`FR-020-AC-3`, `FR-020-AC-4`, `FR-020-AC-5`).
+- [x] Add per-user acceptance receipt `(invitationId, userId)` so repeated acceptance by the same user never re-increments `useCount` and allows idempotent Cognito retry (`FR-020-AC-6`).
+- [x] Execute conditional invitation claim (`status = 'pending' AND useCount = :prev AND useCount < maxUses AND expiresAt > :now`), receipt write, `Coach` create/link (`userId` first, then unique non-empty email match), `TeamMember` upserts (`TeamUser -> role_lead`, never counted as ride leader), and `UserTeamAccess` upserts (preserving higher existing role on same team and preserving unrelated teams) inside DynamoDB `TransactWriteItems` (`FR-020-AC-1`, `FR-020-AC-2`, `FR-020-AC-6`, `FR-020-AC-7`).
+- [x] Update `CognitoIdentityAdapter` to delete stale `custom:teamId` via `AdminDeleteUserAttributesCommand` when transitioning to multi-team/org-wide and remove superseded Cognito groups (`FR-020-AC-2`).
+- [x] Make `EventPublisher.publish('InvitationAccepted', ...)` resilient (log errors without rolling back provisioned access) and include full `teamAssignments`.
+- [x] Write service, adapter, and route tests tagged with `trace("FR-020-AC-1")` through `trace("FR-020-AC-7")`.
 
 ## Deliverables
 

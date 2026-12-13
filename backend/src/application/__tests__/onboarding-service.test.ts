@@ -1,4 +1,7 @@
-import { OnboardingService } from '../onboarding-service.js';
+import {
+  canManageInvitation,
+  OnboardingService,
+} from '../onboarding-service.js';
 import {
   createTeamAccessContext,
   TeamAuthorizationService,
@@ -9,12 +12,22 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../lib/errors.js';
-import type { Invitation } from '../../domain/invitation.js';
+import { isAdultRideLeaderRoleType, type Invitation } from '../../domain/invitation.js';
+import type { Coach } from '../../domain/coach.js';
+import type { TeamMember } from '../../domain/team-member.js';
+import type { UserTeamAccess } from '../../domain/user-team-access.js';
+import type { CoachRepository } from '../../ports/coach-repository.js';
 import type { EventPublisher } from '../../ports/event-publisher.js';
 import type { IdentityProviderPort } from '../../ports/identity-provider.js';
-import type { InvitationRepository } from '../../ports/invitation-repository.js';
+import type {
+  AtomicInvitationAcceptanceParams,
+  InvitationRepository,
+} from '../../ports/invitation-repository.js';
 import type { OrganizationRepository } from '../../ports/organization-repository.js';
+import type { TeamMemberRepository } from '../../ports/team-member-repository.js';
 import type { TeamRepository } from '../../ports/team-repository.js';
+import type { UserTeamAccessRepository } from '../../ports/user-team-access-repository.js';
+import { logger } from '../../lib/logger.js';
 import { trace } from '../../test-utils/trace.js';
 
 const futureIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -26,6 +39,9 @@ const baseInvite: Invitation = {
   organizationName: 'Lehi MTB',
   teamId: 'team-1',
   teamName: 'Lehi Pioneers',
+  teamAssignments: [
+    { teamId: 'team-1', teamName: 'Lehi Pioneers', role: 'RideLeader' },
+  ],
   email: 'coach@example.com',
   code: 'LEHI-4K9M',
   role: 'RideLeader',
@@ -38,22 +54,96 @@ const baseInvite: Invitation = {
   updatedAt: '2026-12-01T00:00:00.000Z',
 };
 
+const twoTeamInvite: Invitation = {
+  invitationId: 'inv-multi',
+  organizationId: 'org-1',
+  organizationName: 'Lehi MTB',
+  teamAssignments: [
+    { teamId: 'team-a', teamName: 'Team Alpha', role: 'TeamAdmin' },
+    { teamId: 'team-b', teamName: 'Team Beta', role: 'RideLeader' },
+  ],
+  email: 'maya@example.com',
+  code: 'MAYA-2T88',
+  role: 'TeamAdmin',
+  status: 'pending',
+  maxUses: 1,
+  useCount: 0,
+  invitedByUserId: 'org-admin-1',
+  expiresAt: futureIso,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+};
+
+function makeCoach(overrides: Partial<Coach> = {}): Coach {
+  return {
+    coachId: 'coach-1',
+    organizationId: 'org-1',
+    firstName: 'Alex',
+    lastName: 'Rider',
+    email: 'alex@example.com',
+    phone: '',
+    roleType: 'ride_leader',
+    certifications: [],
+    specialties: [],
+    status: 'active',
+    notes: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function makeAccess(overrides: Partial<UserTeamAccess> = {}): UserTeamAccess {
+  return {
+    organizationId: 'org-1',
+    userId: 'u-alex',
+    teamId: 'team-a',
+    role: 'RideLeader',
+    status: 'active',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function makeTeamMember(overrides: Partial<TeamMember> = {}): TeamMember {
+  return {
+    teamMemberId: 'tm-1',
+    organizationId: 'org-1',
+    teamId: 'team-a',
+    memberId: 'coach-1',
+    memberType: 'coach',
+    role: 'assistant_coach',
+    jerseyNumber: null,
+    status: 'active',
+    joinedAt: '2026-12-01T00:00:00.000Z',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
 describe('OnboardingService', () => {
   let invitationRepo: { [K in keyof InvitationRepository]: ReturnType<typeof vi.fn> };
   let orgRepo: { [K in keyof OrganizationRepository]: ReturnType<typeof vi.fn> };
   let teamRepo: { [K in keyof TeamRepository]: ReturnType<typeof vi.fn> };
   let identityProvider: { [K in keyof IdentityProviderPort]: ReturnType<typeof vi.fn> };
   let eventPublisher: { [K in keyof EventPublisher]: ReturnType<typeof vi.fn> };
+  let coachRepo: { [K in keyof CoachRepository]: ReturnType<typeof vi.fn> };
+  let teamMemberRepo: { [K in keyof TeamMemberRepository]: ReturnType<typeof vi.fn> };
+  let userTeamAccessRepo: { [K in keyof UserTeamAccessRepository]: ReturnType<typeof vi.fn> };
   let service: OnboardingService;
 
   beforeEach(() => {
     invitationRepo = {
       create: vi.fn(),
       getById: vi.fn(),
-      getByCode: vi.fn(),
-      listByEmail: vi.fn(),
-      listByOrganization: vi.fn(),
+      getByCode: vi.fn().mockResolvedValue(null),
+      listByEmail: vi.fn().mockResolvedValue([]),
+      listByOrganization: vi.fn().mockResolvedValue([]),
       recordAcceptance: vi.fn(),
+      getAcceptanceReceipt: vi.fn().mockResolvedValue(null),
+      acceptAtomically: vi.fn().mockResolvedValue(undefined),
       revoke: vi.fn(),
     };
     orgRepo = {
@@ -73,9 +163,33 @@ describe('OnboardingService', () => {
     };
     identityProvider = {
       assignUserOrganization: vi.fn().mockResolvedValue(undefined),
+      reconcileUserGroups: vi.fn().mockResolvedValue(undefined),
     };
     eventPublisher = {
       publish: vi.fn().mockResolvedValue(undefined),
+    };
+    coachRepo = {
+      create: vi.fn(),
+      getById: vi.fn(),
+      listByOrganization: vi.fn().mockResolvedValue({ items: [] }),
+      update: vi.fn(),
+      delete: vi.fn(),
+    };
+    teamMemberRepo = {
+      add: vi.fn(),
+      getById: vi.fn(),
+      getByTeamAndMember: vi.fn(),
+      listByTeam: vi.fn(),
+      listByMember: vi.fn().mockResolvedValue({ items: [] }),
+      update: vi.fn(),
+      remove: vi.fn(),
+    };
+    userTeamAccessRepo = {
+      listByUser: vi.fn().mockResolvedValue([]),
+      listByTeam: vi.fn().mockResolvedValue([]),
+      getByUserAndTeam: vi.fn().mockResolvedValue(null),
+      upsert: vi.fn(),
+      softRevoke: vi.fn(),
     };
     service = new OnboardingService(
       invitationRepo,
@@ -83,6 +197,10 @@ describe('OnboardingService', () => {
       teamRepo,
       identityProvider,
       eventPublisher,
+      undefined,
+      coachRepo,
+      teamMemberRepo,
+      userTeamAccessRepo,
     );
   });
 
@@ -116,24 +234,8 @@ describe('OnboardingService', () => {
       trace("FR-021-AC-6");
       const teamAuthService = new TeamAuthorizationService({
         listByUser: vi.fn().mockResolvedValueOnce([
-          {
-            organizationId: 'org-1',
-            userId: 'u-multi',
-            teamId: 'team-a',
-            role: 'TeamAdmin',
-            status: 'active',
-            createdAt: '2026-12-12T00:00:00.000Z',
-            updatedAt: '2026-12-12T00:00:00.000Z',
-          },
-          {
-            organizationId: 'org-1',
-            userId: 'u-multi',
-            teamId: 'team-b',
-            role: 'RideLeader',
-            status: 'active',
-            createdAt: '2026-12-12T00:00:00.000Z',
-            updatedAt: '2026-12-12T00:00:00.000Z',
-          },
+          makeAccess({ userId: 'u-multi', teamId: 'team-a', role: 'TeamAdmin' }),
+          makeAccess({ userId: 'u-multi', teamId: 'team-b', role: 'RideLeader' }),
         ]),
         listByTeam: vi.fn(),
         getByUserAndTeam: vi.fn(),
@@ -335,211 +437,943 @@ describe('OnboardingService', () => {
     });
   });
 
-  describe('acceptInvitation', () => {
-    const newUserCtx = {
-      userId: 'u-2',
-      username: 'Google_2',
-      email: 'coach@example.com',
-      organizationId: '',
-      role: 'Athlete',
-    };
-
-    it('accepts invite by code and marks accepted when maxUses reached', async () => {
-      invitationRepo.getByCode.mockResolvedValueOnce(baseInvite);
-      invitationRepo.recordAcceptance.mockResolvedValueOnce({
-        ...baseInvite,
-        useCount: 1,
-        status: 'accepted',
-      });
-
-      const res = await service.acceptInvitation(newUserCtx, { code: 'LEHI-4K9M' });
-
-      expect(res).toEqual({
-        organizationId: 'org-1',
-        organizationName: 'Lehi MTB',
-        teamId: 'team-1',
-        teamName: 'Lehi Pioneers',
-        role: 'RideLeader',
-      });
-      expect(invitationRepo.recordAcceptance).toHaveBeenCalledWith(
-        'org-1',
-        'inv-1',
-        'u-2',
-        1,
-        'accepted',
-      );
-      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith({
-        username: 'Google_2',
-        organizationId: 'org-1',
-        teamId: 'team-1',
-        role: 'RideLeader',
-      });
-    });
-
-    it('keeps status pending for reusable invite codes with remaining uses', async () => {
-      const reusableInvite: Invitation = {
-        ...baseInvite,
-        email: undefined,
-        maxUses: 10,
-        useCount: 2,
-      };
-      invitationRepo.getByCode.mockResolvedValueOnce(reusableInvite);
-      invitationRepo.recordAcceptance.mockResolvedValueOnce({
-        ...reusableInvite,
-        useCount: 3,
-      });
-
-      await service.acceptInvitation(newUserCtx, { code: 'LEHI-4K9M' });
-
-      expect(invitationRepo.recordAcceptance).toHaveBeenCalledWith(
-        'org-1',
-        'inv-1',
-        'u-2',
-        3,
-        'pending',
-      );
-    });
-
-    it('accepts invite by invitationId matched to user email', async () => {
-      invitationRepo.listByEmail.mockResolvedValueOnce([baseInvite]);
-      invitationRepo.recordAcceptance.mockResolvedValueOnce({
-        ...baseInvite,
-        useCount: 1,
-        status: 'accepted',
-      });
-
-      const res = await service.acceptInvitation(newUserCtx, { invitationId: 'inv-1' });
-      expect(res.organizationId).toBe('org-1');
-    });
-
-    it('throws ConflictError if user already has an org', async () => {
-      await expect(
-        service.acceptInvitation(
-          { ...newUserCtx, organizationId: 'org-existing' },
-          { code: 'LEHI-4K9M' },
-        ),
-      ).rejects.toThrow(ConflictError);
-    });
-
-    it('throws NotFoundError for unknown code or invitationId', async () => {
-      invitationRepo.getByCode.mockResolvedValueOnce(null);
-      await expect(
-        service.acceptInvitation(newUserCtx, { code: 'NOPE-0000' }),
-      ).rejects.toThrow(NotFoundError);
-
-      invitationRepo.listByEmail.mockResolvedValueOnce([]);
-      await expect(
-        service.acceptInvitation(newUserCtx, { invitationId: 'missing' }),
-      ).rejects.toThrow(NotFoundError);
-    });
-
-    it('throws ValidationError for non-pending, expired, or exhausted invites', async () => {
-      invitationRepo.getByCode.mockResolvedValueOnce({ ...baseInvite, status: 'revoked' });
-      await expect(
-        service.acceptInvitation(newUserCtx, { code: 'LEHI-4K9M' }),
-      ).rejects.toThrow(ValidationError);
-
-      invitationRepo.getByCode.mockResolvedValueOnce({ ...baseInvite, expiresAt: pastIso });
-      await expect(
-        service.acceptInvitation(newUserCtx, { code: 'LEHI-4K9M' }),
-      ).rejects.toThrow(ValidationError);
-
-      invitationRepo.getByCode.mockResolvedValueOnce({ ...baseInvite, useCount: 1, maxUses: 1 });
-      await expect(
-        service.acceptInvitation(newUserCtx, { code: 'LEHI-4K9M' }),
-      ).rejects.toThrow(ValidationError);
-    });
-
-    it('throws ForbiddenError if email-locked invite belongs to someone else', async () => {
-      invitationRepo.getByCode.mockResolvedValueOnce(baseInvite);
-      await expect(
-        service.acceptInvitation(
-          { ...newUserCtx, email: 'other@example.com' },
-          { code: 'LEHI-4K9M' },
-        ),
-      ).rejects.toThrow(ForbiddenError);
-    });
-  });
-
-  describe('createInvitation / listInvitations / revokeInvitation', () => {
-    it('creates an email invitation with team lookup', async () => {
+  describe('createInvitation (FR-019)', () => {
+    it('creates a multi-team email invitation with resolved teamNames and forces maxUses to 1', async () => {
+      trace("FR-019-AC-1");
       orgRepo.getById.mockResolvedValueOnce({ organizationId: 'org-1', name: 'Lehi MTB' });
-      teamRepo.getById.mockResolvedValueOnce({ teamId: 'team-1', name: 'Lehi Pioneers' });
+      teamRepo.getById
+        .mockResolvedValueOnce({ teamId: 'team-a', name: 'Team Alpha' })
+        .mockResolvedValueOnce({ teamId: 'team-b', name: 'Team Beta' });
+      invitationRepo.getByCode.mockResolvedValueOnce(null);
       invitationRepo.create.mockImplementation(async (rec) => rec);
 
       const inv = await service.createInvitation('org-1', 'admin-1', 'OrgAdmin', {
-        email: 'newcoach@example.com',
-        teamId: 'team-1',
-        role: 'RideLeader',
-        maxUses: 10, // forced to 1 for email-locked invites
+        email: 'maya@example.com',
+        maxUses: 10,
         expiresInDays: 14,
+        teamAssignments: [
+          { teamId: 'team-a', role: 'TeamAdmin' },
+          { teamId: 'team-b', role: 'RideLeader' },
+        ],
       });
 
       expect(inv.organizationName).toBe('Lehi MTB');
-      expect(inv.teamName).toBe('Lehi Pioneers');
       expect(inv.maxUses).toBe(1);
+      expect(inv.role).toBe('TeamAdmin');
+      expect(inv.teamId).toBeUndefined();
+      expect(inv.teamAssignments).toEqual([
+        { teamId: 'team-a', teamName: 'Team Alpha', role: 'TeamAdmin' },
+        { teamId: 'team-b', teamName: 'Team Beta', role: 'RideLeader' },
+      ]);
       expect(inv.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+      expect(eventPublisher.publish).toHaveBeenCalledWith(
+        'InvitationCreated',
+        expect.objectContaining({
+          organizationId: 'org-1',
+          teamAssignments: inv.teamAssignments,
+        }),
+      );
     });
 
-    it('creates reusable org-wide code when org lookup returns null', async () => {
-      orgRepo.getById.mockResolvedValueOnce(null);
+    it('retries up to 3 times on invite code collision and throws ConflictError after 4 collisions', async () => {
+      orgRepo.getById.mockResolvedValue({ organizationId: 'org-1', name: 'Lehi MTB' });
       invitationRepo.create.mockImplementation(async (rec) => rec);
 
+      // 2 collisions then free on 3rd attempt
+      invitationRepo.getByCode
+        .mockResolvedValueOnce(baseInvite)
+        .mockResolvedValueOnce(baseInvite)
+        .mockResolvedValueOnce(null);
+
       const inv = await service.createInvitation('org-1', 'admin-1', 'OrgAdmin', {
-        role: 'RideLeader',
-        maxUses: 20,
+        orgRole: 'OrgManager',
+        maxUses: 5,
         expiresInDays: 7,
       });
+      expect(inv.orgRole).toBe('OrgManager');
+      expect(inv.maxUses).toBe(5);
+      expect(invitationRepo.getByCode).toHaveBeenCalledTimes(3);
 
-      expect(inv.organizationName).toBe('SquadLogic Organization');
-      expect(inv.maxUses).toBe(20);
-    });
-
-    it('prevents privilege escalation when inviter role is lower than target role', async () => {
+      // 4 consecutive collisions -> ConflictError
+      invitationRepo.getByCode.mockResolvedValue(baseInvite);
       await expect(
-        service.createInvitation('org-1', 'admin-2', 'TeamAdmin', {
-          role: 'OrgAdmin',
+        service.createInvitation('org-1', 'admin-1', 'OrgAdmin', {
+          orgRole: 'OrgUser',
           maxUses: 1,
           expiresInDays: 14,
         }),
-      ).rejects.toThrow(ForbiddenError);
-
-      await expect(
-        service.createInvitation('org-1', 'admin-2', 'UnknownRole', {
-          role: 'Athlete',
-          maxUses: 1,
-          expiresInDays: 14,
-        }),
-      ).rejects.toThrow(ForbiddenError);
+      ).rejects.toThrow(ConflictError);
     });
 
-    it('throws NotFoundError when specified teamId does not exist', async () => {
+    it('supports legacy single-team and org-wide shorthands and falls back to default org name', async () => {
+      orgRepo.getById.mockResolvedValueOnce(null);
+      teamRepo.getById.mockResolvedValueOnce({ teamId: 'team-1', name: 'Lehi Pioneers' });
+      invitationRepo.create.mockImplementation(async (rec) => rec);
+
+      const legacyTeamInv = await service.createInvitation(
+        'org-1',
+        'admin-1',
+        'OrgAdmin',
+        {
+          teamId: 'team-1',
+          role: 'RideLeader',
+          maxUses: 20,
+          expiresInDays: 7,
+        },
+      );
+      expect(legacyTeamInv.organizationName).toBe('SquadLogic Organization');
+      expect(legacyTeamInv.teamId).toBe('team-1');
+      expect(legacyTeamInv.teamAssignments).toEqual([
+        { teamId: 'team-1', teamName: 'Lehi Pioneers', role: 'RideLeader' },
+      ]);
+
       orgRepo.getById.mockResolvedValueOnce({ organizationId: 'org-1', name: 'Lehi MTB' });
-      teamRepo.getById.mockResolvedValueOnce(null);
+      const legacyOrgInv = await service.createInvitation(
+        'org-1',
+        'admin-1',
+        'OrgAdmin',
+        {
+          role: 'OrgUser',
+          maxUses: 3,
+          expiresInDays: 14,
+        },
+      );
+      expect(legacyOrgInv.orgRole).toBe('OrgUser');
+      expect(legacyOrgInv.teamAssignments).toEqual([]);
+
+      // Invalid direct DTO without targets -> ValidationError
+      await expect(
+        service.createInvitation('org-1', 'admin-1', 'OrgAdmin', {
+          maxUses: 1,
+          expiresInDays: 14,
+        }),
+      ).rejects.toThrow(ValidationError);
+    });
+
+    it('throws NotFoundError (404) when any teamId does not exist in caller organization and persists nothing', async () => {
+      trace("FR-019-AC-3");
+      teamRepo.getById
+        .mockResolvedValueOnce({ teamId: 'team-a', name: 'Team Alpha' })
+        .mockResolvedValueOnce(null);
 
       await expect(
         service.createInvitation('org-1', 'admin-1', 'OrgAdmin', {
-          teamId: 'missing-team',
-          role: 'RideLeader',
           maxUses: 1,
           expiresInDays: 14,
+          teamAssignments: [
+            { teamId: 'team-a', role: 'RideLeader' },
+            { teamId: 'team-other-org', role: 'RideLeader' },
+          ],
         }),
       ).rejects.toThrow(NotFoundError);
+
+      expect(invitationRepo.create).not.toHaveBeenCalled();
     });
 
-    it('lists and revokes invitations', async () => {
-      invitationRepo.listByOrganization.mockResolvedValueOnce([baseInvite]);
-      expect(await service.listInvitations('org-1')).toEqual([baseInvite]);
+    it('enforces per-team anti-escalation and rejects unauthorized teams or orgRole with 403 Forbidden', async () => {
+      trace("FR-019-AC-4");
+      const callerAccess = createTeamAccessContext({
+        teamRoles: {
+          'team-a': 'TeamAdmin',
+          'team-b': 'RideLeader',
+        },
+        usedLegacyFallback: false,
+      });
 
-      invitationRepo.getById.mockResolvedValueOnce(baseInvite);
-      invitationRepo.revoke.mockResolvedValueOnce({ ...baseInvite, status: 'revoked' });
-      const revoked = await service.revokeInvitation('org-1', 'inv-1');
+      // Attempting TeamManager on team-b (where caller is RideLeader) -> 403
+      await expect(
+        service.createInvitation(
+          'org-1',
+          'coach-1',
+          'TeamAdmin',
+          {
+            maxUses: 1,
+            expiresInDays: 14,
+            teamAssignments: [{ teamId: 'team-b', role: 'TeamManager' }],
+          },
+          callerAccess,
+        ),
+      ).rejects.toThrow(ForbiddenError);
+
+      // Attempting unauthorized team-c -> 403
+      await expect(
+        service.createInvitation(
+          'org-1',
+          'coach-1',
+          'TeamAdmin',
+          {
+            maxUses: 1,
+            expiresInDays: 14,
+            teamAssignments: [{ teamId: 'team-c', role: 'RideLeader' }],
+          },
+          callerAccess,
+        ),
+      ).rejects.toThrow(ForbiddenError);
+
+      // Attempting orgRole as team-scoped caller -> 403
+      await expect(
+        service.createInvitation(
+          'org-1',
+          'coach-1',
+          'TeamAdmin',
+          {
+            maxUses: 1,
+            expiresInDays: 14,
+            orgRole: 'OrgUser',
+          },
+          callerAccess,
+        ),
+      ).rejects.toThrow(ForbiddenError);
+
+      // TeamManager trying to invite TeamAdmin on their own team -> 403
+      const tmAccess = createTeamAccessContext({
+        teamRoles: { 'team-a': 'TeamManager' },
+        usedLegacyFallback: false,
+      });
+      await expect(
+        service.createInvitation(
+          'org-1',
+          'mgr-1',
+          'TeamManager',
+          {
+            maxUses: 1,
+            expiresInDays: 14,
+            teamAssignments: [{ teamId: 'team-a', role: 'TeamAdmin' }],
+          },
+          tmAccess,
+        ),
+      ).rejects.toThrow(ForbiddenError);
+
+      // OrgManager trying to invite OrgAdmin -> 403
+      await expect(
+        service.createInvitation('org-1', 'om-1', 'OrgManager', {
+          maxUses: 1,
+          expiresInDays: 14,
+          orgRole: 'OrgAdmin',
+        }),
+      ).rejects.toThrow(ForbiddenError);
+
+      expect(invitationRepo.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listInvitations and revokeInvitation strict subset enforcement (FR-019-AC-5)', () => {
+    it('omits invitations outside TeamManager/TeamAdmin strict subset on GET and returns 403 on DELETE', async () => {
+      trace("FR-019-AC-5");
+      const crossTeamInvite: Invitation = {
+        ...twoTeamInvite,
+        invitationId: 'inv-cross',
+        teamAssignments: [
+          { teamId: 'team-a', teamName: 'Team A', role: 'RideLeader' },
+          { teamId: 'team-b', teamName: 'Team B', role: 'TeamAdmin' },
+        ],
+      };
+      const higherRoleSameTeamInvite: Invitation = {
+        ...twoTeamInvite,
+        invitationId: 'inv-higher',
+        teamAssignments: [
+          { teamId: 'team-a', teamName: 'Team A', role: 'TeamAdmin' },
+        ],
+      };
+      const orgRoleInvite: Invitation = {
+        ...twoTeamInvite,
+        invitationId: 'inv-org',
+        orgRole: 'OrgUser',
+        teamAssignments: [
+          { teamId: 'team-a', teamName: 'Team A', role: 'RideLeader' },
+        ],
+      };
+      const emptyLegacyInvite: Invitation = {
+        ...baseInvite,
+        invitationId: 'inv-empty',
+        teamId: undefined,
+        teamName: undefined,
+        teamAssignments: [],
+        role: 'Athlete',
+      };
+      const allowedInvite: Invitation = {
+        ...twoTeamInvite,
+        invitationId: 'inv-allowed',
+        teamAssignments: [
+          { teamId: 'team-a', teamName: 'Team A', role: 'RideLeader' },
+        ],
+        role: 'RideLeader',
+      };
+
+      const teamManagerOnA = createTeamAccessContext({
+        teamRoles: { 'team-a': 'TeamManager' },
+        usedLegacyFallback: false,
+      });
+
+      invitationRepo.listByOrganization.mockResolvedValueOnce([
+        crossTeamInvite,
+        higherRoleSameTeamInvite,
+        orgRoleInvite,
+        emptyLegacyInvite,
+        allowedInvite,
+      ]);
+
+      const visible = await service.listInvitations('org-1', teamManagerOnA);
+      expect(visible.map((i) => i.invitationId)).toEqual(['inv-allowed']);
+
+      // DELETE on cross-team invite -> 403 Forbidden (unchanged)
+      invitationRepo.getById.mockResolvedValueOnce(crossTeamInvite);
+      await expect(
+        service.revokeInvitation('org-1', 'inv-cross', teamManagerOnA),
+      ).rejects.toThrow(ForbiddenError);
+      expect(invitationRepo.revoke).not.toHaveBeenCalled();
+
+      // DELETE on orgRole invite -> 403 Forbidden
+      invitationRepo.getById.mockResolvedValueOnce(orgRoleInvite);
+      await expect(
+        service.revokeInvitation('org-1', 'inv-org', teamManagerOnA),
+      ).rejects.toThrow(ForbiddenError);
+
+      // DELETE on allowed subset invite -> succeeds
+      invitationRepo.getById.mockResolvedValueOnce(allowedInvite);
+      invitationRepo.revoke.mockResolvedValueOnce({
+        ...allowedInvite,
+        status: 'revoked',
+      });
+      const revoked = await service.revokeInvitation(
+        'org-1',
+        'inv-allowed',
+        teamManagerOnA,
+      );
       expect(revoked.status).toBe('revoked');
+
+      // OrgAdmin sees all invitations
+      const orgAdminAccess = createTeamAccessContext({
+        orgRole: 'OrgAdmin',
+        teamRoles: {},
+        usedLegacyFallback: false,
+      });
+      invitationRepo.listByOrganization.mockResolvedValueOnce([
+        crossTeamInvite,
+        orgRoleInvite,
+        allowedInvite,
+      ]);
+      const allForOrgAdmin = await service.listInvitations('org-1', orgAdminAccess);
+      expect(allForOrgAdmin).toHaveLength(3);
+
+      // Direct call without callerAccess still returns all and handles NotFound on revoke
+      invitationRepo.listByOrganization.mockResolvedValueOnce([baseInvite]);
+      expect(await service.listInvitations('org-1')).toHaveLength(1);
 
       invitationRepo.getById.mockResolvedValueOnce(null);
       await expect(service.revokeInvitation('org-1', 'missing')).rejects.toThrow(
         NotFoundError,
       );
+
+      // Check canManageInvitation returns false when caller is RideLeader on the team
+      const rideLeaderOnA = createTeamAccessContext({
+        teamRoles: { 'team-a': 'RideLeader' },
+        usedLegacyFallback: false,
+      });
+      expect(canManageInvitation(allowedInvite, rideLeaderOnA)).toBe(false);
+    });
+  });
+
+  describe('acceptInvitation (FR-020)', () => {
+    const mayaCtx = {
+      userId: 'u-maya',
+      username: 'Google_maya',
+      email: 'maya.chen@example.com',
+      organizationId: '',
+      role: 'Athlete',
+    };
+
+    it('atomically provisions Coach (userId linked), 2 TeamMembers, 2 UserTeamAccess, receipt, Cognito sync, and InvitationAccepted event', async () => {
+      trace("FR-020-AC-1");
+      const invite = { ...twoTeamInvite, email: 'maya.chen@example.com' };
+      invitationRepo.getByCode.mockResolvedValueOnce(invite);
+      coachRepo.listByOrganization.mockResolvedValueOnce({ items: [] });
+      userTeamAccessRepo.listByUser.mockResolvedValueOnce([]);
+
+      const res = await service.acceptInvitation(mayaCtx, { code: 'MAYA-2T88' });
+
+      expect(res).toEqual({
+        organizationId: 'org-1',
+        organizationName: 'Lehi MTB',
+        role: 'TeamAdmin',
+        teamAssignments: invite.teamAssignments,
+      });
+
+      expect(invitationRepo.acceptAtomically).toHaveBeenCalledTimes(1);
+      const txParams = invitationRepo.acceptAtomically.mock
+        .calls[0]![0] as AtomicInvitationAcceptanceParams;
+
+      expect(txParams.expectedUseCount).toBe(0);
+      expect(txParams.newUseCount).toBe(1);
+      expect(txParams.newStatus).toBe('accepted');
+      expect(txParams.coachAction).toMatchObject({
+        mode: 'create',
+        organizationId: 'org-1',
+        userId: 'u-maya',
+        firstName: 'Maya',
+        lastName: 'Chen',
+        email: 'maya.chen@example.com',
+        roleType: 'head_coach',
+      });
+      expect(txParams.teamMembers).toHaveLength(2);
+      expect(txParams.teamMembers[0]).toMatchObject({
+        mode: 'create',
+        teamId: 'team-a',
+        role: 'head_coach',
+      });
+      expect(txParams.teamMembers[1]).toMatchObject({
+        mode: 'create',
+        teamId: 'team-b',
+        role: 'assistant_coach',
+      });
+      expect(txParams.teamAccesses).toEqual([
+        {
+          organizationId: 'org-1',
+          userId: 'u-maya',
+          teamId: 'team-a',
+          role: 'TeamAdmin',
+          linkedCoachId: txParams.coachAction.coachId,
+        },
+        {
+          organizationId: 'org-1',
+          userId: 'u-maya',
+          teamId: 'team-b',
+          role: 'RideLeader',
+          linkedCoachId: txParams.coachAction.coachId,
+        },
+      ]);
+
+      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith({
+        username: 'Google_maya',
+        organizationId: 'org-1',
+        teamId: undefined,
+        role: 'TeamAdmin',
+        removeTeamIdAttribute: true,
+        reconcileGroups: true,
+      });
+
+      expect(eventPublisher.publish).toHaveBeenCalledWith(
+        'InvitationAccepted',
+        expect.objectContaining({
+          organizationId: 'org-1',
+          invitationId: 'inv-multi',
+          userId: 'u-maya',
+          teamAssignments: invite.teamAssignments,
+        }),
+      );
+    });
+
+    it('accepts invitation by invitationId via email lookup and same-org getById fallback', async () => {
+      trace("FR-020-AC-1");
+      invitationRepo.listByEmail.mockResolvedValueOnce([baseInvite]);
+      const res = await service.acceptInvitation(
+        { ...mayaCtx, email: 'coach@example.com' },
+        { invitationId: 'inv-1' },
+      );
+      expect(res.organizationId).toBe('org-1');
+      expect(res.teamId).toBe('team-1');
+      expect(res.teamName).toBe('Lehi Pioneers');
+
+      // Non-email invite accepted by invitationId by a same-org user (falls back to getById)
+      const openInvite: Invitation = {
+        ...baseInvite,
+        invitationId: 'inv-open',
+        email: undefined,
+        maxUses: 5,
+        useCount: 1,
+      };
+      invitationRepo.listByEmail.mockResolvedValueOnce([]);
+      invitationRepo.getById.mockResolvedValueOnce(openInvite);
+
+      const res2 = await service.acceptInvitation(
+        {
+          ...mayaCtx,
+          email: '',
+          organizationId: 'org-1',
+          role: 'RideLeader',
+        },
+        { invitationId: 'inv-open' },
+      );
+      expect(res2.organizationId).toBe('org-1');
+      const txParams = invitationRepo.acceptAtomically.mock
+        .calls[1]![0] as AtomicInvitationAcceptanceParams;
+      expect(txParams.newUseCount).toBe(2);
+      expect(txParams.newStatus).toBe('pending');
+      expect(txParams.coachAction).toMatchObject({
+        mode: 'create',
+        firstName: 'Google_maya',
+        lastName: 'Coach',
+        email: 'u-maya@squadlogic.local',
+      });
+    });
+
+    it('allows existing same-org coach on team-a to accept team-b invite without duplicating Coach, preserves team-a, and deletes custom:teamId', async () => {
+      trace("FR-020-AC-2");
+      const teamBInvite: Invitation = {
+        ...baseInvite,
+        invitationId: 'inv-team-b',
+        email: 'alex@example.com',
+        teamId: 'team-b',
+        teamName: 'Team Beta',
+        teamAssignments: [
+          { teamId: 'team-b', teamName: 'Team Beta', role: 'TeamManager' },
+        ],
+        role: 'TeamManager',
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(teamBInvite);
+
+      // Existing coach matched by userId across paginated pages
+      coachRepo.listByOrganization
+        .mockResolvedValueOnce({ items: [makeCoach({ coachId: 'other', email: 'x@x.com' })], cursor: 'p2' })
+        .mockResolvedValueOnce({ items: [makeCoach({ coachId: 'coach-alex', userId: 'u-alex', email: 'alex@example.com' })] });
+
+      // Existing active UserTeamAccess on team-a
+      userTeamAccessRepo.listByUser.mockResolvedValueOnce([
+        makeAccess({ userId: 'u-alex', teamId: 'team-a', role: 'RideLeader', status: 'active' }),
+      ]);
+      // Existing TeamMember on team-a (paginated)
+      teamMemberRepo.listByMember
+        .mockResolvedValueOnce({ items: [makeTeamMember({ teamMemberId: 'tm-a', teamId: 'team-a', memberId: 'coach-alex' })], cursor: 'tm-p2' })
+        .mockResolvedValueOnce({ items: [] });
+
+      const res = await service.acceptInvitation(
+        {
+          userId: 'u-alex',
+          username: 'alex',
+          email: 'alex@example.com',
+          organizationId: 'org-1',
+          teamId: 'team-a',
+          role: 'RideLeader',
+          userGroups: ['RideLeader'],
+        },
+        { code: 'LEHI-4K9M' },
+      );
+
+      expect(res.teamAssignments).toEqual([
+        { teamId: 'team-b', teamName: 'Team Beta', role: 'TeamManager' },
+      ]);
+
+      const txParams = invitationRepo.acceptAtomically.mock
+        .calls[0]![0] as AtomicInvitationAcceptanceParams;
+      // Zero duplicate coach created
+      expect(txParams.coachAction).toEqual({
+        mode: 'existing',
+        coachId: 'coach-alex',
+      });
+      // Only team-b added; team-a left untouched
+      expect(txParams.teamAccesses).toEqual([
+        {
+          organizationId: 'org-1',
+          userId: 'u-alex',
+          teamId: 'team-b',
+          role: 'TeamManager',
+          linkedCoachId: 'coach-alex',
+        },
+      ]);
+      // Cognito deletes custom:teamId (now 2 active teams: team-a + team-b) and upgrades group to TeamManager
+      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith({
+        username: 'alex',
+        organizationId: 'org-1',
+        teamId: undefined,
+        role: 'TeamManager',
+        removeTeamIdAttribute: true,
+        reconcileGroups: true,
+      });
+    });
+
+    it('links unique unlinked Coach by email, avoids ambiguous email matches, updates existing TeamMember, and preserves higher existing role on re-invite', async () => {
+      trace("FR-020-AC-2");
+      const lowerRoleInvite: Invitation = {
+        ...baseInvite,
+        email: 'alex@example.com',
+        teamId: 'team-a',
+        teamName: 'Team Alpha',
+        teamAssignments: [
+          { teamId: 'team-a', teamName: 'Team Alpha', role: 'RideLeader' },
+        ],
+        role: 'RideLeader',
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(lowerRoleInvite);
+      coachRepo.listByOrganization.mockResolvedValueOnce({
+        items: [makeCoach({ coachId: 'coach-unlinked', userId: undefined, email: 'ALEX@EXAMPLE.COM' })],
+      });
+      // Alex is ALREADY TeamAdmin on team-a!
+      userTeamAccessRepo.listByUser.mockResolvedValueOnce([
+        makeAccess({ userId: 'u-alex', teamId: 'team-a', role: 'TeamAdmin', status: 'active' }),
+      ]);
+      teamMemberRepo.listByMember.mockResolvedValueOnce({
+        items: [makeTeamMember({ teamMemberId: 'tm-a', teamId: 'team-a', memberId: 'coach-unlinked', role: 'assistant_coach' })],
+      });
+
+      await service.acceptInvitation(
+        {
+          userId: 'u-alex',
+          username: 'alex',
+          email: 'alex@example.com',
+          organizationId: 'org-1',
+          role: 'TeamAdmin',
+        },
+        { code: 'LEHI-4K9M' },
+      );
+
+      const txParams = invitationRepo.acceptAtomically.mock
+        .calls[0]![0] as AtomicInvitationAcceptanceParams;
+      expect(txParams.coachAction).toEqual({
+        mode: 'link',
+        coachId: 'coach-unlinked',
+        organizationId: 'org-1',
+        userId: 'u-alex',
+      });
+      // Preserves higher existing role TeamAdmin (never downgrades to RideLeader)
+      expect(txParams.teamAccesses[0]?.role).toBe('TeamAdmin');
+      // Updates existing TeamMember row instead of creating duplicate
+      expect(txParams.teamMembers[0]).toMatchObject({
+        mode: 'update',
+        teamMemberId: 'tm-a',
+        role: 'head_coach',
+      });
+
+      // Single active team keeps custom:teamId set
+      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith({
+        username: 'alex',
+        organizationId: 'org-1',
+        teamId: 'team-a',
+        role: 'TeamAdmin',
+        removeTeamIdAttribute: false,
+        reconcileGroups: true,
+      });
+
+      // Ambiguous duplicate unlinked email matches -> creates new Coach instead of guessing
+      vi.clearAllMocks();
+      invitationRepo.getByCode.mockResolvedValueOnce(lowerRoleInvite);
+      invitationRepo.getAcceptanceReceipt.mockResolvedValueOnce(null);
+      coachRepo.listByOrganization.mockResolvedValueOnce({
+        items: [
+          makeCoach({ coachId: 'c-dup-1', userId: undefined, email: 'alex@example.com' }),
+          makeCoach({ coachId: 'c-dup-2', userId: undefined, email: 'alex@example.com' }),
+        ],
+      });
+      userTeamAccessRepo.listByUser.mockResolvedValueOnce([]);
+
+      await service.acceptInvitation(
+        {
+          userId: 'u-alex-2',
+          username: 'alex2',
+          email: 'alex@example.com',
+          organizationId: '',
+          role: 'Athlete',
+        },
+        { code: 'LEHI-4K9M' },
+      );
+      const dupParams = invitationRepo.acceptAtomically.mock
+        .calls[0]![0] as AtomicInvitationAcceptanceParams;
+      expect(dupParams.coachAction.mode).toBe('create');
+    });
+
+    it('preserves legacy single-team membership when a pre-migration same-org user accepts a second team', async () => {
+      trace("FR-020-AC-2");
+      const teamBInvite: Invitation = {
+        ...baseInvite,
+        email: undefined,
+        teamId: 'team-b',
+        teamName: 'Team Beta',
+        teamAssignments: [
+          { teamId: 'team-b', teamName: 'Team Beta', role: 'TeamManager' },
+        ],
+        role: 'TeamManager',
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(teamBInvite);
+      userTeamAccessRepo.listByUser.mockResolvedValueOnce([]); // zero rows yet!
+
+      await service.acceptInvitation(
+        {
+          userId: 'u-legacy',
+          username: 'legacy-coach',
+          email: 'legacy@example.com',
+          organizationId: 'org-1',
+          teamId: 'team-a',
+          role: 'RideLeader',
+        },
+        { code: 'LEHI-4K9M' },
+      );
+
+      const txParams = invitationRepo.acceptAtomically.mock
+        .calls[0]![0] as AtomicInvitationAcceptanceParams;
+      expect(txParams.teamAccesses.map((a) => `${a.teamId}:${a.role}`)).toEqual([
+        'team-b:TeamManager',
+        'team-a:RideLeader',
+      ]);
+      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith(
+        expect.objectContaining({
+          removeTeamIdAttribute: true,
+          teamId: undefined,
+          role: 'TeamManager',
+        }),
+      );
+    });
+
+    it('rejects cross-organization invitation acceptance with 409 Conflict and mutates zero records', async () => {
+      trace("FR-020-AC-3");
+      const org2Invite: Invitation = {
+        ...baseInvite,
+        organizationId: 'org-2',
+        email: 'alex@example.com',
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(org2Invite);
+
+      await expect(
+        service.acceptInvitation(
+          {
+            userId: 'u-alex',
+            username: 'alex',
+            email: 'alex@example.com',
+            organizationId: 'org-1',
+            role: 'RideLeader',
+          },
+          { code: 'LEHI-4K9M' },
+        ),
+      ).rejects.toThrow(ConflictError);
+
+      expect(invitationRepo.acceptAtomically).not.toHaveBeenCalled();
+      expect(identityProvider.assignUserOrganization).not.toHaveBeenCalled();
+    });
+
+    it('rejects email mismatch or missing verified JWT email on email-bound invite with 403 Forbidden', async () => {
+      trace("FR-020-AC-4");
+      invitationRepo.getByCode.mockResolvedValueOnce(twoTeamInvite);
+      await expect(
+        service.acceptInvitation(
+          { ...mayaCtx, email: 'other@example.com' },
+          { code: 'MAYA-2T88' },
+        ),
+      ).rejects.toThrow(ForbiddenError);
+
+      // Missing verified JWT email (e.g., production request with only untrusted x-user-email header stripped by auth.ts)
+      invitationRepo.getByCode.mockResolvedValueOnce(twoTeamInvite);
+      await expect(
+        service.acceptInvitation(
+          { ...mayaCtx, email: '' },
+          { code: 'MAYA-2T88' },
+        ),
+      ).rejects.toThrow(ForbiddenError);
+
+      expect(invitationRepo.acceptAtomically).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 for unknown code/id and 400 for revoked, expired, or exhausted invites without mutating records', async () => {
+      trace("FR-020-AC-5");
+      invitationRepo.getByCode.mockResolvedValueOnce(null);
+      await expect(
+        service.acceptInvitation(mayaCtx, { code: 'NOPE-0000' }),
+      ).rejects.toThrow(NotFoundError);
+
+      invitationRepo.listByEmail.mockResolvedValueOnce([]);
+      await expect(
+        service.acceptInvitation(mayaCtx, { invitationId: 'missing' }),
+      ).rejects.toThrow(NotFoundError);
+
+      invitationRepo.getByCode.mockResolvedValueOnce({
+        ...baseInvite,
+        email: undefined,
+        status: 'revoked',
+      });
+      await expect(
+        service.acceptInvitation(mayaCtx, { code: 'LEHI-4K9M' }),
+      ).rejects.toThrow(ValidationError);
+
+      invitationRepo.getByCode.mockResolvedValueOnce({
+        ...baseInvite,
+        email: undefined,
+        expiresAt: pastIso,
+      });
+      await expect(
+        service.acceptInvitation(mayaCtx, { code: 'LEHI-4K9M' }),
+      ).rejects.toThrow(ValidationError);
+
+      invitationRepo.getByCode.mockResolvedValueOnce({
+        ...baseInvite,
+        email: undefined,
+        useCount: 1,
+        maxUses: 1,
+      });
+      await expect(
+        service.acceptInvitation(mayaCtx, { code: 'LEHI-4K9M' }),
+      ).rejects.toThrow(ValidationError);
+
+      expect(invitationRepo.acceptAtomically).not.toHaveBeenCalled();
+    });
+
+    it('handles concurrent TransactionCanceledException and idempotent per-user receipt replay without re-incrementing useCount', async () => {
+      trace("FR-020-AC-6");
+      // Concurrent second claimant hits conditional failure
+      invitationRepo.getByCode.mockResolvedValueOnce({
+        ...baseInvite,
+        email: undefined,
+        maxUses: 1,
+        useCount: 0,
+      });
+      invitationRepo.acceptAtomically.mockRejectedValueOnce(
+        new ValidationError(
+          'This invitation is no longer available or has already been claimed',
+        ),
+      );
+
+      await expect(
+        service.acceptInvitation(mayaCtx, { code: 'LEHI-4K9M' }),
+      ).rejects.toThrow(ValidationError);
+
+      // Replay by same user on maxUses: 5 invite (receipt already exists) -> skips transaction, retries Cognito
+      const multiUseInvite: Invitation = {
+        ...twoTeamInvite,
+        email: undefined,
+        maxUses: 5,
+        useCount: 1,
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(multiUseInvite);
+      invitationRepo.getAcceptanceReceipt.mockResolvedValueOnce({
+        organizationId: 'org-1',
+        invitationId: 'inv-multi',
+        userId: 'u-maya',
+        coachId: 'coach-maya',
+        acceptedAt: '2026-12-13T00:00:00.000Z',
+      });
+      userTeamAccessRepo.listByUser.mockResolvedValueOnce([
+        makeAccess({ userId: 'u-maya', teamId: 'team-a', role: 'TeamAdmin' }),
+        makeAccess({ userId: 'u-maya', teamId: 'team-b', role: 'RideLeader' }),
+      ]);
+
+      const replayRes = await service.acceptInvitation(mayaCtx, {
+        code: 'MAYA-2T88',
+      });
+      expect(replayRes.organizationId).toBe('org-1');
+      expect(replayRes.teamAssignments).toHaveLength(2);
+      // acceptAtomically was NOT called a second time -> useCount stays 1
+      expect(invitationRepo.acceptAtomically).toHaveBeenCalledTimes(1);
+      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith({
+        username: 'Google_maya',
+        organizationId: 'org-1',
+        teamId: undefined,
+        role: 'TeamAdmin',
+        removeTeamIdAttribute: true,
+        reconcileGroups: true,
+      });
+    });
+
+    it('provisions TeamUser with roleType role_lead and manager TeamMember role, excluded from Two-Adult counts', async () => {
+      trace("FR-020-AC-7");
+      const teamUserInvite: Invitation = {
+        ...baseInvite,
+        invitationId: 'inv-tu',
+        email: 'volunteer@example.com',
+        teamId: 'team-a',
+        teamName: 'Team Alpha',
+        teamAssignments: [
+          { teamId: 'team-a', teamName: 'Team Alpha', role: 'TeamUser' },
+        ],
+        role: 'TeamUser',
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(teamUserInvite);
+
+      await service.acceptInvitation(
+        {
+          userId: 'u-vol',
+          username: 'volunteer',
+          email: 'volunteer@example.com',
+          organizationId: '',
+          role: 'Athlete',
+        },
+        { code: 'LEHI-4K9M' },
+      );
+
+      const txParams = invitationRepo.acceptAtomically.mock
+        .calls[0]![0] as AtomicInvitationAcceptanceParams;
+      expect(txParams.coachAction.mode).toBe('create');
+      if (txParams.coachAction.mode === 'create') {
+        expect(txParams.coachAction.roleType).toBe('role_lead');
+        expect(isAdultRideLeaderRoleType(txParams.coachAction.roleType)).toBe(false);
+      }
+      expect(txParams.teamMembers[0]?.role).toBe('manager');
+      expect(txParams.teamAccesses[0]?.role).toBe('TeamUser');
+    });
+
+    it('logs EventPublisher failure without rolling back provisioned access and handles orgRole-only invites', async () => {
+      const logErrorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      const orgOnlyInvite: Invitation = {
+        ...baseInvite,
+        invitationId: 'inv-org-only',
+        teamId: undefined,
+        teamName: undefined,
+        orgRole: 'OrgAdmin',
+        teamAssignments: [],
+        email: undefined,
+        role: 'OrgAdmin',
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(orgOnlyInvite);
+      eventPublisher.publish.mockRejectedValueOnce(new Error('EventBridge down'));
+
+      const res = await service.acceptInvitation(
+        {
+          userId: 'u-org',
+          username: 'org-user',
+          email: 'director@example.com',
+          organizationId: 'org-1',
+          role: 'OrgUser',
+          userGroups: ['OrgUser'],
+        },
+        { code: 'LEHI-4K9M' },
+      );
+
+      expect(res.orgRole).toBe('OrgAdmin');
+      expect(res.teamAssignments).toEqual([]);
+      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith({
+        username: 'org-user',
+        organizationId: 'org-1',
+        teamId: undefined,
+        role: 'OrgAdmin',
+        removeTeamIdAttribute: true,
+        reconcileGroups: true,
+      });
+      expect(logErrorSpy).toHaveBeenCalledWith(
+        'Failed to publish InvitationAccepted event',
+        expect.objectContaining({
+          organizationId: 'org-1',
+          invitationId: 'inv-org-only',
+        }),
+      );
+      logErrorSpy.mockRestore();
+    });
+
+    it('supports minimal repository fallback without acceptAtomically/receipt/optional repos', async () => {
+      const minimalRepo: InvitationRepository = {
+        create: vi.fn(),
+        getById: vi.fn(),
+        getByCode: vi.fn().mockResolvedValueOnce({
+          ...baseInvite,
+          email: undefined,
+          role: 'Athlete',
+          teamId: undefined,
+          teamName: undefined,
+          teamAssignments: [],
+        }),
+        listByEmail: vi.fn(),
+        listByOrganization: vi.fn(),
+        recordAcceptance: vi.fn().mockResolvedValueOnce({ ...baseInvite, status: 'accepted' }),
+        revoke: vi.fn(),
+      };
+      const minimalService = new OnboardingService(
+        minimalRepo,
+        orgRepo,
+        teamRepo,
+        identityProvider,
+        eventPublisher,
+      );
+
+      const res = await minimalService.acceptInvitation(
+        { ...mayaCtx, email: '', username: '' },
+        { code: 'LEHI-4K9M' },
+      );
+      expect(res.organizationId).toBe('org-1');
+      expect(minimalRepo.recordAcceptance).toHaveBeenCalledTimes(1);
     });
   });
 });

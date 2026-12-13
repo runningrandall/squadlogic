@@ -5,9 +5,11 @@ vi.mock('../../lib/dynamodb.js', () => ({
 const { InvitationEntity } = await import('../invitation.js');
 
 describe('InvitationEntity', () => {
-  it('defines expected model and indexes', () => {
+  it('defines expected model, multi-team attributes, and indexes', () => {
     expect(InvitationEntity.schema.model.entity).toBe('invitation');
     expect(InvitationEntity.schema.model.service).toBe('squadlogic');
+    expect(InvitationEntity.schema.attributes).toHaveProperty('orgRole');
+    expect(InvitationEntity.schema.attributes).toHaveProperty('teamAssignments');
     expect(InvitationEntity.schema.indexes).toHaveProperty('primary');
     expect(InvitationEntity.schema.indexes).toHaveProperty('byCode');
     expect(InvitationEntity.schema.indexes).toHaveProperty('byEmail');

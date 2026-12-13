@@ -1,12 +1,36 @@
-import type { Invitation, InvitationStatus } from '../domain/invitation.js';
+import {
+  TransactWriteCommand,
+  type DynamoDBDocumentClient,
+  type TransactWriteCommandInput,
+} from '@aws-sdk/lib-dynamodb';
+import {
+  normalizeInvitation,
+  type Invitation,
+  type InvitationReceipt,
+  type InvitationStatus,
+} from '../domain/invitation.js';
+import { CoachEntity } from '../entities/coach.js';
 import { InvitationEntity } from '../entities/invitation.js';
-import { NotFoundError } from '../lib/errors.js';
+import { InvitationReceiptEntity } from '../entities/invitation-receipt.js';
+import { TeamMemberEntity } from '../entities/team-member.js';
+import { UserTeamAccessEntity } from '../entities/user-team-access.js';
+import { tableConfig } from '../lib/dynamodb.js';
+import { NotFoundError, ValidationError } from '../lib/errors.js';
 import type {
+  AtomicInvitationAcceptanceParams,
   CreateInvitationRecord,
   InvitationRepository,
 } from '../ports/invitation-repository.js';
 
+type TransactItem = NonNullable<TransactWriteCommandInput['TransactItems']>[number];
+
 export class InvitationDynamoRepository implements InvitationRepository {
+  private readonly docClient: Pick<DynamoDBDocumentClient, 'send'>;
+
+  constructor(docClient?: Pick<DynamoDBDocumentClient, 'send'>) {
+    this.docClient = docClient ?? tableConfig.client;
+  }
+
   async create(record: CreateInvitationRecord): Promise<Invitation> {
     const result = await InvitationEntity.create({
       invitationId: record.invitationId,
@@ -14,6 +38,10 @@ export class InvitationDynamoRepository implements InvitationRepository {
       organizationName: record.organizationName,
       ...(record.teamId ? { teamId: record.teamId } : {}),
       ...(record.teamName ? { teamName: record.teamName } : {}),
+      ...(record.orgRole ? { orgRole: record.orgRole } : {}),
+      ...(record.teamAssignments && record.teamAssignments.length > 0
+        ? { teamAssignments: record.teamAssignments }
+        : {}),
       ...(record.email ? { email: record.email.toLowerCase() } : {}),
       code: record.code.toUpperCase(),
       role: record.role,
@@ -24,7 +52,7 @@ export class InvitationDynamoRepository implements InvitationRepository {
       expiresAt: record.expiresAt,
     }).go();
 
-    return result.data as unknown as Invitation;
+    return normalizeInvitation(result.data as unknown as Invitation);
   }
 
   async getById(
@@ -36,7 +64,11 @@ export class InvitationDynamoRepository implements InvitationRepository {
       invitationId,
     }).go();
 
-    return (result.data as unknown as Invitation) ?? null;
+    if (!result.data) {
+      return null;
+    }
+
+    return normalizeInvitation(result.data as unknown as Invitation);
   }
 
   async getByCode(code: string): Promise<Invitation | null> {
@@ -48,7 +80,7 @@ export class InvitationDynamoRepository implements InvitationRepository {
       return null;
     }
 
-    return result.data[0] as unknown as Invitation;
+    return normalizeInvitation(result.data[0] as unknown as Invitation);
   }
 
   async listByEmail(email: string): Promise<Invitation[]> {
@@ -59,7 +91,7 @@ export class InvitationDynamoRepository implements InvitationRepository {
       .byEmail({ email: normalized })
       .go();
 
-    return result.data as unknown as Invitation[];
+    return (result.data as unknown as Invitation[]).map(normalizeInvitation);
   }
 
   async listByOrganization(organizationId: string): Promise<Invitation[]> {
@@ -67,7 +99,7 @@ export class InvitationDynamoRepository implements InvitationRepository {
       .primary({ organizationId })
       .go();
 
-    return result.data as unknown as Invitation[];
+    return (result.data as unknown as Invitation[]).map(normalizeInvitation);
   }
 
   async recordAcceptance(
@@ -93,7 +125,157 @@ export class InvitationDynamoRepository implements InvitationRepository {
       throw new NotFoundError(`Invitation ${invitationId} not found`);
     }
 
-    return result.data as unknown as Invitation;
+    return normalizeInvitation(result.data as unknown as Invitation);
+  }
+
+  async getAcceptanceReceipt(
+    organizationId: string,
+    invitationId: string,
+    userId: string,
+  ): Promise<InvitationReceipt | null> {
+    const result = await InvitationReceiptEntity.get({
+      organizationId,
+      invitationId,
+      userId,
+    }).go();
+
+    return (result.data as unknown as InvitationReceipt) ?? null;
+  }
+
+  async acceptAtomically(
+    params: AtomicInvitationAcceptanceParams,
+  ): Promise<void> {
+    const transactItems: TransactItem[] = [];
+
+    // 1. Conditional invitation claim: status = 'pending' AND useCount = :prev AND useCount < maxUses AND expiresAt > :now
+    const invitationUpdateParams = InvitationEntity.patch({
+      organizationId: params.organizationId,
+      invitationId: params.invitationId,
+    })
+      .set({
+        useCount: params.newUseCount,
+        status: params.newStatus,
+        acceptedByUserId: params.userId,
+        acceptedAt: params.nowIso,
+      })
+      .where(
+        (attr, op) =>
+          `${op.eq(attr.status, 'pending')} AND ${op.eq(attr.useCount, params.expectedUseCount)} AND ${op.name(attr.useCount)} < ${op.name(attr.maxUses)} AND ${op.gt(attr.expiresAt, params.nowIso)}`,
+      )
+      .params();
+
+    transactItems.push({
+      Update: invitationUpdateParams as TransactItem['Update'],
+    });
+
+    // 2. Per-user acceptance receipt (invitationId, userId) with attribute_not_exists guard
+    const receiptCreateParams = InvitationReceiptEntity.create({
+      organizationId: params.organizationId,
+      invitationId: params.invitationId,
+      userId: params.userId,
+      coachId: params.coachAction.coachId,
+      acceptedAt: params.nowIso,
+    }).params();
+
+    transactItems.push({
+      Put: receiptCreateParams as TransactItem['Put'],
+    });
+
+    // 3. Coach create or link (no-op if coach is already linked by userId)
+    if (params.coachAction.mode === 'create') {
+      const coachCreateParams = CoachEntity.create({
+        coachId: params.coachAction.coachId,
+        organizationId: params.coachAction.organizationId,
+        firstName: params.coachAction.firstName,
+        lastName: params.coachAction.lastName,
+        email: params.coachAction.email,
+        phone: '',
+        roleType: params.coachAction.roleType,
+        userId: params.coachAction.userId,
+        status: 'active',
+        certifications: [],
+        specialties: [],
+      }).params();
+      transactItems.push({
+        Put: coachCreateParams as TransactItem['Put'],
+      });
+    } else if (params.coachAction.mode === 'link') {
+      const coachLinkParams = CoachEntity.patch({
+        organizationId: params.coachAction.organizationId,
+        coachId: params.coachAction.coachId,
+      })
+        .set({ userId: params.coachAction.userId })
+        .where((attr, op) => op.notExists(attr.userId))
+        .params();
+      transactItems.push({
+        Update: coachLinkParams as TransactItem['Update'],
+      });
+    }
+
+    // 4. TeamMember upserts for each invited team
+    for (const tm of params.teamMembers) {
+      if (tm.mode === 'create') {
+        const tmCreateParams = TeamMemberEntity.create({
+          teamMemberId: tm.teamMemberId,
+          organizationId: tm.organizationId,
+          teamId: tm.teamId,
+          memberId: tm.memberId,
+          memberType: 'coach',
+          role: tm.role,
+          status: 'active',
+          joinedAt: tm.joinedAt,
+        }).params();
+        transactItems.push({
+          Put: tmCreateParams as TransactItem['Put'],
+        });
+      } else {
+        const tmUpdateParams = TeamMemberEntity.patch({
+          organizationId: tm.organizationId,
+          teamMemberId: tm.teamMemberId,
+        })
+          .set({
+            role: tm.role,
+            status: 'active',
+          })
+          .params();
+        transactItems.push({
+          Update: tmUpdateParams as TransactItem['Update'],
+        });
+      }
+    }
+
+    // 5. UserTeamAccess upserts for each invited team (preserving higher role computed by service)
+    for (const uta of params.teamAccesses) {
+      const utaPutParams = UserTeamAccessEntity.put({
+        organizationId: uta.organizationId,
+        userId: uta.userId,
+        teamId: uta.teamId,
+        role: uta.role,
+        status: 'active',
+        linkedCoachId: uta.linkedCoachId,
+      }).params();
+      transactItems.push({
+        Put: utaPutParams as TransactItem['Put'],
+      });
+    }
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: transactItems,
+        }),
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.name === 'TransactionCanceledException'
+      ) {
+        throw new ValidationError(
+          'This invitation is no longer available or has already been claimed',
+        );
+      }
+      throw error;
+    }
   }
 
   async revoke(
@@ -111,6 +293,6 @@ export class InvitationDynamoRepository implements InvitationRepository {
       throw new NotFoundError(`Invitation ${invitationId} not found`);
     }
 
-    return result.data as unknown as Invitation;
+    return normalizeInvitation(result.data as unknown as Invitation);
   }
 }

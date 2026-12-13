@@ -18,6 +18,14 @@ const MANAGED_TEAM_GROUPS: ReadonlySet<string> = new Set([
   'Athlete',
 ]);
 
+const MANAGED_ROLE_GROUPS: ReadonlySet<string> = new Set([
+  'OrgAdmin',
+  'OrgManager',
+  'OrgUser',
+  ...STAFF_TEAM_ROLES,
+  'Athlete',
+]);
+
 export class CognitoIdentityAdapter implements IdentityProviderPort {
   private readonly client: CognitoIdentityProviderClient;
   private readonly userPoolId: string;
@@ -41,7 +49,7 @@ export class CognitoIdentityAdapter implements IdentityProviderPort {
       { Name: 'custom:organizationId', Value: params.organizationId },
     ];
 
-    if (params.teamId) {
+    if (params.teamId && !params.removeTeamIdAttribute) {
       userAttributes.push({ Name: 'custom:teamId', Value: params.teamId });
     }
 
@@ -52,6 +60,52 @@ export class CognitoIdentityAdapter implements IdentityProviderPort {
         UserAttributes: userAttributes,
       }),
     );
+
+    if (params.removeTeamIdAttribute) {
+      await this.client.send(
+        new AdminDeleteUserAttributesCommand({
+          UserPoolId: this.userPoolId,
+          Username: params.username,
+          UserAttributeNames: ['custom:teamId'],
+        }),
+      );
+    }
+
+    if (params.reconcileGroups) {
+      const listed = await this.client.send(
+        new AdminListGroupsForUserCommand({
+          UserPoolId: this.userPoolId,
+          Username: params.username,
+        }),
+      );
+
+      const currentGroups = (listed.Groups ?? [])
+        .map((g) => g.GroupName)
+        .filter((name): name is string => Boolean(name));
+
+      for (const groupName of currentGroups) {
+        if (MANAGED_ROLE_GROUPS.has(groupName) && groupName !== params.role) {
+          await this.client.send(
+            new AdminRemoveUserFromGroupCommand({
+              UserPoolId: this.userPoolId,
+              Username: params.username,
+              GroupName: groupName,
+            }),
+          );
+        }
+      }
+
+      if (!currentGroups.includes(params.role)) {
+        await this.client.send(
+          new AdminAddUserToGroupCommand({
+            UserPoolId: this.userPoolId,
+            Username: params.username,
+            GroupName: params.role,
+          }),
+        );
+      }
+      return;
+    }
 
     await this.client.send(
       new AdminAddUserToGroupCommand({

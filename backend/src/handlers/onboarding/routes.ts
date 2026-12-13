@@ -1,9 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { CoachDynamoRepository } from '../../adapters/coach-dynamo-repository.js';
 import { CognitoIdentityAdapter } from '../../adapters/cognito-identity-adapter.js';
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { InvitationDynamoRepository } from '../../adapters/invitation-dynamo-repository.js';
 import { OrganizationDynamoRepository } from '../../adapters/organization-dynamo-repository.js';
 import { TeamDynamoRepository } from '../../adapters/team-dynamo-repository.js';
+import { TeamMemberDynamoRepository } from '../../adapters/team-member-dynamo-repository.js';
+import { UserTeamAccessDynamoRepository } from '../../adapters/user-team-access-dynamo-repository.js';
 import { OnboardingService } from '../../application/onboarding-service.js';
 import type { TeamAuthorizationService } from '../../application/team-authorization-service.js';
 import {
@@ -11,12 +14,53 @@ import {
   CreateOnboardingOrgSchema,
   JoinOnboardingSchema,
 } from '../../domain/invitation.js';
-import { requireOrgContext, requireRole } from '../../lib/middleware.js';
+import { ForbiddenError } from '../../lib/errors.js';
+import { requireOrgContext } from '../../lib/middleware.js';
 import { created, success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
 
 export interface OnboardingRoutesOptions {
   teamAuthorizationService?: TeamAuthorizationService;
+}
+
+const INVITATION_ADMIN_ROLES: ReadonlySet<string> = new Set([
+  'SuperAdmin',
+  'OrgAdmin',
+  'OrgManager',
+  'TeamAdmin',
+  'TeamManager',
+]);
+
+const ORG_INVITATION_ADMIN_ROLES: ReadonlySet<string> = new Set([
+  'SuperAdmin',
+  'OrgAdmin',
+  'OrgManager',
+]);
+
+const TEAM_INVITATION_ADMIN_ROLES: ReadonlySet<string> = new Set([
+  'TeamAdmin',
+  'TeamManager',
+]);
+
+function requireInvitationAdmin() {
+  return async (request: FastifyRequest) => {
+    const access = request.teamAccess ?? (await request.resolveTeamAccess());
+    const hasOrgAuthority =
+      access.orgRole !== undefined &&
+      ORG_INVITATION_ADMIN_ROLES.has(access.orgRole);
+    const hasTeamAuthority = Object.values(access.teamRoles).some((role) =>
+      TEAM_INVITATION_ADMIN_ROLES.has(role),
+    );
+    const hasFallbackRole =
+      !request.hasTeamAccessService &&
+      INVITATION_ADMIN_ROLES.has(request.userRole);
+
+    if (!hasOrgAuthority && !hasTeamAuthority && !hasFallbackRole) {
+      throw new ForbiddenError(
+        'One of [SuperAdmin, OrgAdmin, OrgManager, TeamAdmin, TeamManager] role required',
+      );
+    }
+  };
 }
 
 function createOnboardingService(
@@ -29,6 +73,9 @@ function createOnboardingService(
     new CognitoIdentityAdapter(),
     new EventBridgePublisher(),
     teamAuthorizationService,
+    new CoachDynamoRepository(),
+    new TeamMemberDynamoRepository(),
+    new UserTeamAccessDynamoRepository(),
   );
 }
 
@@ -69,6 +116,7 @@ export default async function onboardingRoutes(
           organizationId: request.organizationId,
           teamId: request.teamId,
           role: request.userRole,
+          userGroups: request.userGroups,
         },
         dto,
       );
@@ -88,6 +136,7 @@ export default async function onboardingRoutes(
           organizationId: request.organizationId,
           teamId: request.teamId,
           role: request.userRole,
+          userGroups: request.userGroups,
         },
         dto,
       );
@@ -95,18 +144,19 @@ export default async function onboardingRoutes(
     },
   );
 
-  // ── Admin invitation management routes (require org context + admin role) ──
+  // ── Admin invitation management routes (require org context + admin/manager role) ──
 
-  const adminPreHandlers = [
-    requireOrgContext(),
-    requireRole('SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin'),
-  ];
+  const adminPreHandlers = [requireOrgContext(), requireInvitationAdmin()];
 
   fastify.get(
     '/invitations',
     { preHandler: adminPreHandlers },
     async (request, reply) => {
-      const items = await service.listInvitations(request.organizationId);
+      const teamAccess = await request.resolveTeamAccess();
+      const items = await service.listInvitations(
+        request.organizationId,
+        teamAccess,
+      );
       return success(reply, { items });
     },
   );
@@ -116,11 +166,13 @@ export default async function onboardingRoutes(
     { preHandler: adminPreHandlers },
     async (request, reply) => {
       const dto = validate(CreateInvitationSchema, request.body);
+      const teamAccess = await request.resolveTeamAccess();
       const invitation = await service.createInvitation(
         request.organizationId,
         request.userId,
         request.userRole,
         dto,
+        teamAccess,
       );
       return created(reply, invitation);
     },
@@ -130,9 +182,11 @@ export default async function onboardingRoutes(
     '/invitations/:id',
     { preHandler: adminPreHandlers },
     async (request, reply) => {
+      const teamAccess = await request.resolveTeamAccess();
       const invitation = await service.revokeInvitation(
         request.organizationId,
         request.params.id,
+        teamAccess,
       );
       return success(reply, invitation);
     },
