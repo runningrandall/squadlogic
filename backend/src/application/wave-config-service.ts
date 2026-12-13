@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  CreateWaveConfigDto,
-  UpdateWaveConfigDto,
-  WaveConfig,
+import {
+  ORG_DEFAULT_WAVE_TEAM_ID,
+  type CreateWaveConfigDto,
+  type UpdateWaveConfigDto,
+  type WaveConfig,
 } from '../domain/wave-config.js';
 import { NotFoundError } from '../lib/errors.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
 import type { WaveConfigRepository } from '../ports/wave-config-repository.js';
-
-const GLOBAL_ORG_ID = 'GLOBAL';
 
 const DEFAULT_WAVES: CreateWaveConfigDto[] = [
   {
@@ -87,39 +86,119 @@ export class WaveConfigService {
     private readonly eventPublisher: EventPublisher,
   ) {}
 
-  async getConfig(): Promise<WaveConfig[]> {
-    const result = await this.repository.listByOrganization(GLOBAL_ORG_ID, {
-      limit: 100,
-    });
-
-    if (result.items.length === 0) {
-      return this.seedDefaults();
+  private async listScope(
+    organizationId: string,
+    teamId: string,
+  ): Promise<WaveConfig[]> {
+    if (this.repository.listByTeam) {
+      const result = await this.repository.listByTeam(organizationId, teamId, {
+        limit: 100,
+      });
+      return result.items;
     }
 
-    return result.items;
+    const result = await this.repository.listByOrganization(organizationId, {
+      limit: 100,
+    });
+    return result.items.filter(
+      (item) => (item.teamId ?? ORG_DEFAULT_WAVE_TEAM_ID) === teamId,
+    );
+  }
+
+  async getConfig(
+    organizationId: string,
+    teamId?: string,
+  ): Promise<WaveConfig[]> {
+    if (teamId && teamId !== ORG_DEFAULT_WAVE_TEAM_ID) {
+      const teamItems = await this.listScope(organizationId, teamId);
+      if (teamItems.length > 0) {
+        return teamItems;
+      }
+    }
+
+    const orgItems = await this.listScope(
+      organizationId,
+      ORG_DEFAULT_WAVE_TEAM_ID,
+    );
+    if (orgItems.length > 0) {
+      return orgItems;
+    }
+
+    return this.seedDefaults(organizationId, ORG_DEFAULT_WAVE_TEAM_ID);
   }
 
   async updateWave(
+    organizationId: string,
     configId: string,
     dto: UpdateWaveConfigDto,
+    teamId: string = ORG_DEFAULT_WAVE_TEAM_ID,
   ): Promise<WaveConfig> {
-    const existing = await this.repository.getById(GLOBAL_ORG_ID, configId);
-    if (!existing) {
-      throw new NotFoundError(`WaveConfig ${configId} not found`);
+    const existing = await this.repository.getById(
+      organizationId,
+      configId,
+      teamId,
+    );
+
+    if (existing) {
+      const updated = await this.repository.update(
+        organizationId,
+        configId,
+        dto,
+        teamId,
+      );
+
+      await this.eventPublisher.publish('WaveConfigUpdated', {
+        configId,
+        organizationId,
+        teamId,
+        changes: Object.keys(dto),
+      });
+
+      return updated;
     }
 
-    const updated = await this.repository.update(GLOBAL_ORG_ID, configId, dto);
+    if (teamId !== ORG_DEFAULT_WAVE_TEAM_ID) {
+      const orgDefaults = await this.listScope(
+        organizationId,
+        ORG_DEFAULT_WAVE_TEAM_ID,
+      );
+      const targetOrgWave = orgDefaults.find((w) => w.configId === configId);
 
-    await this.eventPublisher.publish('WaveConfigUpdated', {
-      configId,
-      organizationId: GLOBAL_ORG_ID,
-      changes: Object.keys(dto),
-    });
+      if (targetOrgWave) {
+        let updatedTarget: WaveConfig | undefined;
 
-    return updated;
+        for (const wave of orgDefaults) {
+          const isTarget = wave.configId === configId;
+          const created = await this.repository.create({
+            configId: wave.configId,
+            organizationId,
+            teamId,
+            waveName: isTarget && dto.waveName !== undefined ? dto.waveName : wave.waveName,
+            entries: isTarget && dto.entries !== undefined ? dto.entries : wave.entries,
+          });
+          if (isTarget) {
+            updatedTarget = created;
+          }
+        }
+
+        await this.eventPublisher.publish('WaveConfigUpdated', {
+          configId,
+          organizationId,
+          teamId,
+          changes: Object.keys(dto),
+        });
+
+        return updatedTarget!;
+      }
+    }
+
+    throw new NotFoundError(`WaveConfig ${configId} not found`);
   }
 
-  async seedDefaults(): Promise<WaveConfig[]> {
+  async seedDefaults(
+    organizationId: string,
+    teamId: string = ORG_DEFAULT_WAVE_TEAM_ID,
+  ): Promise<WaveConfig[]> {
     const configs: WaveConfig[] = [];
 
     for (const wave of DEFAULT_WAVES) {
@@ -127,13 +206,15 @@ export class WaveConfigService {
       const config = await this.repository.create({
         ...wave,
         configId,
-        organizationId: GLOBAL_ORG_ID,
+        organizationId,
+        teamId,
       });
       configs.push(config);
     }
 
     await this.eventPublisher.publish('WaveConfigSeeded', {
-      organizationId: GLOBAL_ORG_ID,
+      organizationId,
+      teamId,
       count: configs.length,
     });
 

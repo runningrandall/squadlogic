@@ -6,6 +6,8 @@ import {
 } from '../../domain/league-ruleset.js';
 import type { ObligationRecord } from '../../domain/obligation.js';
 import type { LeagueRulesetRepository } from '../../ports/league-ruleset-repository.js';
+import type { TeamMemberRepository } from '../../ports/team-member-repository.js';
+import { trace } from '../../test-utils/trace.js';
 import { RaceEligibilityService } from '../race-eligibility-service.js';
 
 function makeAthlete(overrides: Partial<Athlete> = {}): Athlete {
@@ -239,5 +241,118 @@ describe('RaceEligibilityService', () => {
       athletes: [],
     });
     expect(fallbackReport.summary.total).toBe(0);
+  });
+
+  it('intersects athlete reads with active TeamMemberRepository memberships when teamId is provided', async () => {
+    trace("FR-017-AC-4");
+    const teamMemberRepo = {
+      listByTeam: vi.fn(),
+    } as unknown as TeamMemberRepository & { listByTeam: ReturnType<typeof vi.fn> };
+
+    const scopedService = new RaceEligibilityService(
+      athleteRepo,
+      obligationRepo,
+      undefined,
+      teamMemberRepo,
+    );
+
+    athleteRepo.listByOrganization.mockResolvedValueOnce({
+      items: [
+        makeAthlete({
+          athleteId: 'ath-a',
+          firstName: 'Alice',
+          lastName: 'TeamA',
+          pitzoneStatus: 'verified',
+          duesStatus: 'paid',
+        }),
+        makeAthlete({
+          athleteId: 'ath-b',
+          firstName: 'Bob',
+          lastName: 'TeamB',
+          pitzoneStatus: 'pending',
+          duesStatus: 'unpaid',
+        }),
+        makeAthlete({
+          athleteId: 'ath-inactive-member',
+          firstName: 'Carol',
+          lastName: 'FormerA',
+          pitzoneStatus: 'pending',
+          duesStatus: 'unpaid',
+        }),
+      ],
+    });
+    obligationRepo.listBySeason.mockResolvedValueOnce({
+      items: [
+        makeObligation({ athleteId: 'ath-a', teamId: 'team-a' }),
+        makeObligation({ athleteId: 'ath-b', teamId: 'team-b', pitzoneVerified: false }),
+      ],
+    });
+    teamMemberRepo.listByTeam
+      .mockResolvedValueOnce({
+        items: [
+          {
+            teamMemberId: 'tm-1',
+            organizationId: 'org-1',
+            teamId: 'team-a',
+            memberId: 'ath-a',
+            memberType: 'athlete',
+            status: 'active',
+            joinedAt: '2027-01-01T00:00:00Z',
+          },
+        ],
+        cursor: 'page-2',
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            teamMemberId: 'tm-2',
+            organizationId: 'org-1',
+            teamId: 'team-a',
+            memberId: 'ath-inactive-member',
+            memberType: 'athlete',
+            status: 'inactive',
+            joinedAt: '2027-01-01T00:00:00Z',
+          },
+          {
+            teamMemberId: 'tm-3',
+            organizationId: 'org-1',
+            teamId: 'team-a',
+            memberId: 'coach-1',
+            memberType: 'coach',
+            status: 'active',
+            joinedAt: '2027-01-01T00:00:00Z',
+          },
+        ],
+        cursor: undefined,
+      });
+
+    const report = await scopedService.checkEligibility('org-1', {
+      seasonYear: 2027,
+      teamId: 'team-a',
+      athletes: [
+        { firstName: 'Alice', lastName: 'TeamA' },
+        { firstName: 'Bob', lastName: 'TeamB' },
+        { firstName: 'Carol', lastName: 'FormerA' },
+      ],
+    });
+
+    expect(teamMemberRepo.listByTeam).toHaveBeenCalledTimes(2);
+    expect(report.summary).toEqual({ total: 3, eligible: 1, actionNeeded: 0, unmatched: 2 });
+    expect(report.results['teama|alice']).toMatchObject({
+      matched: true,
+      athleteId: 'ath-a',
+      status: 'eligible',
+    });
+    expect(report.results['teamb|bob']).toMatchObject({
+      matched: false,
+      athleteId: null,
+      status: 'unmatched',
+      issues: ['Not found on SquadLogic roster'],
+    });
+    expect(report.results['formera|carol']).toMatchObject({
+      matched: false,
+      athleteId: null,
+      status: 'unmatched',
+    });
   });
 });

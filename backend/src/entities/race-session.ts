@@ -13,6 +13,10 @@ export const RaceSessionEntity = new Entity(
         type: 'string',
         required: true,
       },
+      teamId: {
+        type: 'string',
+        required: true,
+      },
       eventId: {
         type: 'string',
         required: true,
@@ -44,7 +48,7 @@ export const RaceSessionEntity = new Entity(
       primary: {
         pk: {
           field: 'pk',
-          composite: ['organizationId', 'eventId'],
+          composite: ['organizationId', 'teamId', 'eventId'],
         },
         sk: {
           field: 'sk',
