@@ -2,7 +2,7 @@
 id: Plan-003
 title: "Team Workspace Segmentation, Multi-Team Staff Access, Configurable Ratios & Zero-Login Hardening — Implementation Plan"
 type: Plan
-status: active
+status: complete
 relationships:
   - target: "ix://squadlogic/squadlogic/StR-002"
     type: "references"
