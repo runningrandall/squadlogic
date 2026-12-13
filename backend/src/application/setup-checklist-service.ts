@@ -5,12 +5,14 @@ import type {
 import type { StravaOrgConfig } from '../domain/strava-sync.js';
 import type { TeamsSyncConfig } from '../domain/teams-sync.js';
 import { NotFoundError } from '../lib/errors.js';
+import { loadTeamActiveMemberIds } from '../lib/team-scoping.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { CoachRepository } from '../ports/coach-repository.js';
 import type { GroupRepository } from '../ports/group-repository.js';
 import type { InvitationRepository } from '../ports/invitation-repository.js';
 import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
 import type { PracticeEventRepository } from '../ports/practice-event-repository.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 import type { TeamRepository } from '../ports/team-repository.js';
 
 function pluralize(count: number, singular: string, plural: string): string {
@@ -99,6 +101,7 @@ export class SetupChecklistService {
     private readonly groupRepo: GroupRepository,
     private readonly practiceEventRepo: PracticeEventRepository,
     private readonly orgSecretsPort: OrgSecretsPort,
+    private readonly teamMemberRepo?: TeamMemberRepository,
   ) {}
 
   private async loadAllPages<T>(
@@ -132,6 +135,7 @@ export class SetupChecklistService {
       practiceEvents,
       teamsConfig,
       stravaConfig,
+      teamMemberIds,
     ] = await Promise.all([
       this.loadAllPages((cursor) =>
         this.coachRepo.listByOrganization(organizationId, {
@@ -160,12 +164,19 @@ export class SetupChecklistService {
       ),
       this.orgSecretsPort.getTeamsConfig(organizationId).catch(() => null),
       this.orgSecretsPort.getStravaConfig(organizationId).catch(() => null),
+      this.teamMemberRepo
+        ? loadTeamActiveMemberIds(this.teamMemberRepo, organizationId, teamId)
+        : Promise.resolve(null),
     ]);
 
     const nowMs = now.getTime();
 
     // 1. Coaches & Ride Leaders Invited (Two-Adult Rule: >= 2)
-    const activeCoaches = coaches.filter((c) => c.status === 'active');
+    const activeCoaches = coaches.filter(
+      (c) =>
+        c.status === 'active' &&
+        (!teamMemberIds || teamMemberIds.coachIds.has(c.coachId)),
+    );
     const pendingStaffInvites = invitations.filter(
       (inv) =>
         inv.status === 'pending' &&
@@ -202,7 +213,11 @@ export class SetupChecklistService {
     };
 
     // 2. Roster Imported (>= 1 active athlete)
-    const activeAthletes = athletes.filter((a) => a.status === 'active');
+    const activeAthletes = athletes.filter(
+      (a) =>
+        a.status === 'active' &&
+        (!teamMemberIds || teamMemberIds.athleteIds.has(a.athleteId)),
+    );
     const verifiedAthletes = activeAthletes.filter(
       (a) => a.pitzoneStatus === 'verified',
     );

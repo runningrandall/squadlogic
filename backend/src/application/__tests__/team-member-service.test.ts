@@ -1,9 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TeamMemberService } from '../team-member-service.js';
+import type { CoachRepository } from '../../ports/coach-repository.js';
 import type { TeamMemberRepository } from '../../ports/team-member-repository.js';
 import type { EventPublisher } from '../../ports/event-publisher.js';
+import type { UserTeamAccessRepository } from '../../ports/user-team-access-repository.js';
 import type { TeamMember } from '../../domain/team-member.js';
 import { ConflictError, NotFoundError } from '../../lib/errors.js';
+import { trace } from '../../test-utils/trace.js';
 
 function createMockTeamMember(
   overrides: Partial<TeamMember> = {},
@@ -120,6 +123,30 @@ describe('TeamMemberService', () => {
       );
     });
 
+    it('should reactivate an inactive member when re-added to the same team', async () => {
+      const dto = {
+        memberId: 'athlete-001',
+        memberType: 'athlete' as const,
+        role: 'captain' as const,
+        jerseyNumber: '7',
+      };
+      const inactive = createMockTeamMember({ status: 'inactive' });
+      const reactivated = createMockTeamMember({ role: 'captain', jerseyNumber: '7', status: 'active' });
+
+      vi.mocked(repository.getByTeamAndMember).mockResolvedValue(inactive);
+      vi.mocked(repository.update).mockResolvedValue(reactivated);
+
+      const result = await service.addMember('org-789', 'team-456', dto);
+
+      expect(result.status).toBe('active');
+      expect(repository.update).toHaveBeenCalledWith('org-789', 'tm-123', {
+        role: 'captain',
+        jerseyNumber: '7',
+        status: 'active',
+      });
+      expect(repository.add).not.toHaveBeenCalled();
+    });
+
     it('should throw ConflictError if member already exists in team', async () => {
       const dto = {
         memberId: 'athlete-001',
@@ -230,14 +257,15 @@ describe('TeamMemberService', () => {
   });
 
   describe('removeMember', () => {
-    it('should remove an athlete and publish AthleteRemovedFromTeam event', async () => {
+    it('should deactivate an athlete membership and publish AthleteRemovedFromTeam event', async () => {
       const mockMember = createMockTeamMember();
       vi.mocked(repository.getById).mockResolvedValue(mockMember);
-      vi.mocked(repository.remove).mockResolvedValue(undefined);
+      vi.mocked(repository.update).mockResolvedValue({ ...mockMember, status: 'inactive' });
 
-      await service.removeMember('org-789', 'tm-123');
+      await service.removeMember('org-789', 'tm-123', 'admin-1');
 
-      expect(repository.remove).toHaveBeenCalledWith('org-789', 'tm-123');
+      expect(repository.update).toHaveBeenCalledWith('org-789', 'tm-123', { status: 'inactive' });
+      expect(repository.remove).not.toHaveBeenCalled();
       expect(publisher.publish).toHaveBeenCalledWith(
         'AthleteRemovedFromTeam',
         expect.objectContaining({
@@ -250,22 +278,88 @@ describe('TeamMemberService', () => {
       );
     });
 
-    it('should remove a coach and publish CoachRemovedFromTeam event', async () => {
+    it('should deactivate a coach membership and soft-revoke linked UserTeamAccess on that team only', async () => {
+      trace("FR-018-AC-5");
+      const coachRepo = {
+        getById: vi.fn().mockResolvedValue({
+          coachId: 'coach-001',
+          organizationId: 'org-789',
+          userId: 'u-1',
+          status: 'active',
+        }),
+      } as unknown as CoachRepository;
+      const userTeamAccessRepo = {
+        softRevoke: vi.fn().mockResolvedValue({
+          organizationId: 'org-789',
+          userId: 'u-1',
+          teamId: 'team-a',
+          role: 'TeamAdmin',
+          status: 'revoked',
+        }),
+      } as unknown as UserTeamAccessRepository;
+      const linkedService = new TeamMemberService(
+        repository,
+        publisher,
+        coachRepo,
+        userTeamAccessRepo,
+      );
+
       const mockMember = createMockTeamMember({
+        teamMemberId: 'tm-a',
+        teamId: 'team-a',
         memberType: 'coach',
         memberId: 'coach-001',
       });
       vi.mocked(repository.getById).mockResolvedValue(mockMember);
-      vi.mocked(repository.remove).mockResolvedValue(undefined);
+      vi.mocked(repository.update).mockResolvedValue({ ...mockMember, status: 'inactive' });
 
-      await service.removeMember('org-789', 'tm-123');
+      await linkedService.removeMember('org-789', 'tm-a', 'manager-1');
 
+      expect(repository.update).toHaveBeenCalledWith('org-789', 'tm-a', { status: 'inactive' });
+      expect(coachRepo.getById).toHaveBeenCalledWith('org-789', 'coach-001');
+      expect(userTeamAccessRepo.softRevoke).toHaveBeenCalledWith(
+        'org-789',
+        'u-1',
+        'team-a',
+        'manager-1',
+      );
       expect(publisher.publish).toHaveBeenCalledWith(
         'CoachRemovedFromTeam',
         expect.objectContaining({
+          teamId: 'team-a',
           memberType: 'coach',
         }),
       );
+    });
+
+    it('should deactivate a coach without linked userId without calling softRevoke', async () => {
+      const coachRepo = {
+        getById: vi.fn().mockResolvedValue({
+          coachId: 'coach-002',
+          organizationId: 'org-789',
+          status: 'active',
+        }),
+      } as unknown as CoachRepository;
+      const userTeamAccessRepo = {
+        softRevoke: vi.fn(),
+      } as unknown as UserTeamAccessRepository;
+      const linkedService = new TeamMemberService(
+        repository,
+        publisher,
+        coachRepo,
+        userTeamAccessRepo,
+      );
+
+      const mockMember = createMockTeamMember({
+        memberType: 'coach',
+        memberId: 'coach-002',
+      });
+      vi.mocked(repository.getById).mockResolvedValue(mockMember);
+      vi.mocked(repository.update).mockResolvedValue({ ...mockMember, status: 'inactive' });
+
+      await linkedService.removeMember('org-789', 'tm-123');
+
+      expect(userTeamAccessRepo.softRevoke).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundError if team member does not exist', async () => {

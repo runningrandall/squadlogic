@@ -1,8 +1,10 @@
 import { createHmac } from 'node:crypto';
 import {
   computeGoalRequirements,
+  CreateLegacyGoalIntakeLinkSchema,
   evaluateGoalProgress,
   PublicGoalIntakeSubmitSchema,
+  RevokeGoalIntakeLinkSchema,
   SaveAthleteGoalSchema,
   signGoalIntakeToken,
   verifyGoalIntakeToken,
@@ -26,25 +28,45 @@ describe('athlete-goal domain', () => {
       riderStatement: 'Move up to Ride Group 2',
     });
     expect(intake.committedDaysPerWeek).toBe(4);
+    expect(CreateLegacyGoalIntakeLinkSchema.parse({ teamId: 't1' }).teamId).toBe('t1');
+    expect(() => CreateLegacyGoalIntakeLinkSchema.parse({})).toThrow();
+    expect(RevokeGoalIntakeLinkSchema.parse({ jti: 'j1' }).jti).toBe('j1');
   });
 
-  it('signs and verifies goal intake tokens and rejects invalid/expired/corrupt tokens', () => {
+  it('signs and verifies goal intake tokens with jti/iat and rejects invalid/expired/corrupt tokens', () => {
     const secret = 'goal-signing-secret';
     const token = signGoalIntakeToken(
-      { organizationId: 'org-1', athleteId: 'a1', teamId: 't1', seasonYear: 2027, exp: 5000 },
+      {
+        jti: 'goal-jti-1',
+        iat: 3000,
+        exp: 5000,
+        organizationId: 'org-1',
+        athleteId: 'a1',
+        teamId: 't1',
+        seasonYear: 2027,
+      },
       secret,
     );
 
     expect(verifyGoalIntakeToken(token, secret, 4000)).toEqual({
+      jti: 'goal-jti-1',
+      iat: 3000,
+      exp: 5000,
       organizationId: 'org-1',
       athleteId: 'a1',
       teamId: 't1',
       seasonYear: 2027,
-      exp: 5000,
     });
     expect(verifyGoalIntakeToken(token, secret, 6000)).toBeNull();
     expect(verifyGoalIntakeToken('nodot', secret, 4000)).toBeNull();
     expect(verifyGoalIntakeToken(`${token}x`, secret, 4000)).toBeNull();
+
+    const missingJtiEncoded = Buffer.from(
+      JSON.stringify({ organizationId: 'org-1', athleteId: 'a1', teamId: 't1', seasonYear: 2027, exp: 5000 }),
+      'utf8',
+    ).toString('base64url');
+    const missingJtiSig = createHmac('sha256', secret).update(missingJtiEncoded).digest('base64url');
+    expect(verifyGoalIntakeToken(`${missingJtiEncoded}.${missingJtiSig}`, secret, 4000)).toBeNull();
 
     const badEncoded = Buffer.from('{bad', 'utf8').toString('base64url');
     const badSig = createHmac('sha256', secret).update(badEncoded).digest('base64url');

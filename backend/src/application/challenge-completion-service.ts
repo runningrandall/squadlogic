@@ -72,6 +72,17 @@ export class ChallengeCompletionService {
     return this.repository.listByGroup(organizationId, groupId, options);
   }
 
+  async getCompletion(
+    organizationId: string,
+    completionId: string,
+  ): Promise<ChallengeCompletion> {
+    const existing = await this.repository.getById(organizationId, completionId);
+    if (!existing) {
+      throw new NotFoundError(`ChallengeCompletion ${completionId} not found`);
+    }
+    return existing;
+  }
+
   async removeCompletion(
     organizationId: string,
     completionId: string,

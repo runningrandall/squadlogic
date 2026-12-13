@@ -7,20 +7,22 @@ import {
   ORG_DEFAULT_TEAM_ID,
   UpsertLeagueRulesetSchema,
 } from '../../domain/league-ruleset.js';
-import { ValidationError } from '../../lib/errors.js';
 import { requirePermission } from '../../lib/authorize.js';
+import { ForbiddenError, ValidationError } from '../../lib/errors.js';
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { noContent, success } from '../../lib/response.js';
+import {
+  ALL_TEAM_READ_ROLES,
+  assertHasAnyEligibleRole,
+  authorizeTeamAction,
+  MANAGER_ROLES,
+  ORG_ADMIN_ROLES,
+  ORG_EDITOR_ROLES,
+  resolveRequestTeamAccess,
+} from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
 
-const ORG_EDITOR_ROLES = ['SuperAdmin', 'OrgAdmin', 'OrgManager'] as const;
-const TEAM_EDITOR_ROLES = [
-  'SuperAdmin',
-  'OrgAdmin',
-  'OrgManager',
-  'TeamAdmin',
-  'TeamManager',
-] as const;
+const RESERVED_ORG_DEFAULT_IDS = new Set([ORG_DEFAULT_TEAM_ID, '__org_default__']);
 
 function createLeagueRulesetService(): LeagueRulesetService {
   return new LeagueRulesetService(
@@ -39,8 +41,18 @@ export default async function leagueRulesetRoutes(
   // GET /league-rulesets/presets
   fastify.get(
     '/league-rulesets/presets',
-    { preHandler: requirePermission('View', 'Resource', () => 'league-rulesets-presets') },
-    async (_request, reply) => {
+    async (request, reply) => {
+      const { representativeTeamId } = await assertHasAnyEligibleRole(
+        request,
+        ALL_TEAM_READ_ROLES,
+      );
+      await requirePermission(
+        'View',
+        'Resource',
+        () => 'league-rulesets-presets',
+        undefined,
+        () => representativeTeamId,
+      )(request);
       return success(reply, { presets: service.listPresets() });
     },
   );
@@ -48,19 +60,30 @@ export default async function leagueRulesetRoutes(
   // GET /league-rulesets/effective?teamId=...
   fastify.get<{ Querystring: { teamId?: string } }>(
     '/league-rulesets/effective',
-    {
-      preHandler: requirePermission(
-        'View',
-        'Resource',
-        (req) => (req.query as { teamId?: string }).teamId ?? 'league-rulesets-effective',
-        undefined,
-        (req) => (req.query as { teamId?: string }).teamId,
-      ),
-    },
     async (request, reply) => {
+      const requestedTeamId = request.query.teamId?.trim() || undefined;
+      if (requestedTeamId && !RESERVED_ORG_DEFAULT_IDS.has(requestedTeamId)) {
+        await authorizeTeamAction(request, {
+          teamId: requestedTeamId,
+          allowedRoles: ALL_TEAM_READ_ROLES,
+          cedarAction: 'View',
+        });
+      } else {
+        const { representativeTeamId } = await assertHasAnyEligibleRole(
+          request,
+          ALL_TEAM_READ_ROLES,
+        );
+        await requirePermission(
+          'View',
+          'Resource',
+          () => 'league-rulesets-effective',
+          undefined,
+          () => representativeTeamId,
+        )(request);
+      }
       const result = await service.getEffectiveRuleset(
         request.organizationId,
-        request.query.teamId,
+        requestedTeamId,
       );
       return success(reply, result);
     },
@@ -69,10 +92,30 @@ export default async function leagueRulesetRoutes(
   // GET /league-rulesets
   fastify.get(
     '/league-rulesets',
-    { preHandler: requirePermission('View', 'Resource', () => 'league-rulesets') },
     async (request, reply) => {
+      const { access, representativeTeamId } = await assertHasAnyEligibleRole(
+        request,
+        ALL_TEAM_READ_ROLES,
+      );
+      await requirePermission(
+        'View',
+        'Resource',
+        () => 'league-rulesets',
+        undefined,
+        () => representativeTeamId,
+      )(request);
       const items = await service.listByOrganization(request.organizationId);
-      return success(reply, { items });
+      if (access.isOrgWide) {
+        return success(reply, { items });
+      }
+      const authorizedSet = new Set(access.authorizedTeamIds);
+      return success(reply, {
+        items: items.filter(
+          (item) =>
+            RESERVED_ORG_DEFAULT_IDS.has(item.teamId) ||
+            authorizedSet.has(item.teamId),
+        ),
+      });
     },
   );
 
@@ -95,22 +138,23 @@ export default async function leagueRulesetRoutes(
   // PUT /teams/:teamId/league-ruleset (team override)
   fastify.put<{ Params: { teamId: string }; Body: unknown }>(
     '/teams/:teamId/league-ruleset',
-    {
-      preHandler: requirePermission(
-        'Update',
-        'Resource',
-        (req) => (req.params as { teamId: string }).teamId,
-        undefined,
-        (req) => (req.params as { teamId: string }).teamId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...TEAM_EDITOR_ROLES)(request);
-      if (request.params.teamId === ORG_DEFAULT_TEAM_ID) {
+      if (RESERVED_ORG_DEFAULT_IDS.has(request.params.teamId)) {
+        const access = await resolveRequestTeamAccess(request);
+        if (!access.orgRole || !ORG_EDITOR_ROLES.includes(access.orgRole as (typeof ORG_EDITOR_ROLES)[number])) {
+          throw new ForbiddenError(
+            'Only OrgAdmin, OrgManager, or SuperAdmin may target the organization default ruleset',
+          );
+        }
         throw new ValidationError(
           'Use PUT /league-rulesets to update the organization default ruleset',
         );
       }
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Update',
+      });
       const dto = validate(UpsertLeagueRulesetSchema, request.body);
       const ruleset = await service.upsertRuleset(
         request.organizationId,
@@ -141,22 +185,23 @@ export default async function leagueRulesetRoutes(
   // POST /teams/:teamId/league-ruleset/apply-preset (team override)
   fastify.post<{ Params: { teamId: string }; Body: unknown }>(
     '/teams/:teamId/league-ruleset/apply-preset',
-    {
-      preHandler: requirePermission(
-        'Create',
-        'Resource',
-        (req) => (req.params as { teamId: string }).teamId,
-        undefined,
-        (req) => (req.params as { teamId: string }).teamId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...TEAM_EDITOR_ROLES)(request);
-      if (request.params.teamId === ORG_DEFAULT_TEAM_ID) {
+      if (RESERVED_ORG_DEFAULT_IDS.has(request.params.teamId)) {
+        const access = await resolveRequestTeamAccess(request);
+        if (!access.orgRole || !ORG_EDITOR_ROLES.includes(access.orgRole as (typeof ORG_EDITOR_ROLES)[number])) {
+          throw new ForbiddenError(
+            'Only OrgAdmin, OrgManager, or SuperAdmin may target the organization default ruleset',
+          );
+        }
         throw new ValidationError(
           'Use POST /league-rulesets/apply-preset to apply a preset to the organization default',
         );
       }
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Create',
+      });
       const dto = validate(ApplyLeaguePresetSchema, request.body);
       const result = await service.applyPreset(
         request.organizationId,
@@ -171,17 +216,23 @@ export default async function leagueRulesetRoutes(
   // DELETE /teams/:teamId/league-ruleset (remove team override)
   fastify.delete<{ Params: { teamId: string } }>(
     '/teams/:teamId/league-ruleset',
-    {
-      preHandler: requirePermission(
-        'Delete',
-        'Resource',
-        (req) => (req.params as { teamId: string }).teamId,
-        undefined,
-        (req) => (req.params as { teamId: string }).teamId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...TEAM_EDITOR_ROLES)(request);
+      if (RESERVED_ORG_DEFAULT_IDS.has(request.params.teamId)) {
+        const access = await resolveRequestTeamAccess(request);
+        if (!access.orgRole || !ORG_ADMIN_ROLES.includes(access.orgRole as (typeof ORG_ADMIN_ROLES)[number])) {
+          throw new ForbiddenError(
+            'Only OrgAdmin or SuperAdmin may target the organization default ruleset',
+          );
+        }
+        throw new ValidationError(
+          'Cannot delete organization default ruleset; provide a specific teamId',
+        );
+      }
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Delete',
+      });
       await service.deleteTeamOverride(
         request.organizationId,
         request.params.teamId,

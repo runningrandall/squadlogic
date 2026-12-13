@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   aggregateRiderVolume,
   computeAgeYears,
@@ -7,6 +7,7 @@ import {
   verifyConnectToken,
   type CompleteStravaConnectDto,
   type PublicStravaOrgConfig,
+  type RevokeConnectLinkDto,
   type RiderVolumeMetrics,
   type SaveStravaConfigDto,
   type StravaOrgConfig,
@@ -17,18 +18,35 @@ import {
   toPublicTeamBrandSummary,
   type PublicTeamBrandSummary,
 } from '../domain/team-brand-profile.js';
-import { NotFoundError, ValidationError } from '../lib/errors.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnauthorizedError,
+  UnprocessableEntityError,
+  ValidationError,
+} from '../lib/errors.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
 import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
+import type { PublicTokenStateRepository } from '../ports/public-token-state-repository.js';
 import type { RiderActivityRepository } from '../ports/rider-activity-repository.js';
 import type { StravaGatewayPort } from '../ports/strava-gateway-port.js';
 import type { TeamBrandProfileRepository } from '../ports/team-brand-profile-repository.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 
 export interface ConnectLinkResult {
   token: string;
   connectUrl: string;
   expiresAt: string;
+  jti: string;
+}
+
+export interface RevokeConnectLinkResult {
+  revoked: boolean;
+  jti?: string;
+  athleteId?: string;
+  revokedBefore?: number;
 }
 
 export interface PublicConnectInfo {
@@ -68,7 +86,7 @@ export interface TeamSyncResult {
   errors: { athleteId: string; message: string }[];
 }
 
-const CONNECT_LINK_TTL_SECONDS = 7 * 24 * 60 * 60;
+const CONNECT_LINK_TTL_SECONDS = 48 * 60 * 60;
 const DAY_SECONDS = 24 * 60 * 60;
 
 function toPublicConfig(config: StravaOrgConfig | null): PublicStravaOrgConfig {
@@ -85,12 +103,31 @@ function toPublicConfig(config: StravaOrgConfig | null): PublicStravaOrgConfig {
     clientId: config.clientId,
     hasClientSecret: Boolean(config.clientSecret),
     hasWebhookVerifyToken: Boolean(config.webhookVerifyToken),
+    ...(config.webhookSubscriptionId !== undefined
+      ? { webhookSubscriptionId: config.webhookSubscriptionId }
+      : {}),
     connectedRiderCount: Object.keys(config.riderTokens ?? {}).length,
   };
 }
 
 function hasOAuthCredentials(config: StravaOrgConfig | null): config is StravaOrgConfig {
   return Boolean(config && config.enabled && config.clientId && config.clientSecret);
+}
+
+function assertDobEligible(dateOfBirth: string | null | undefined, now: Date = new Date()): void {
+  const age = computeAgeYears(dateOfBirth, now);
+  if (age === null) {
+    throw new UnprocessableEntityError(
+      'A valid athlete date of birth is required to connect Strava',
+      'DOB_REQUIRED_FOR_STRAVA',
+    );
+  }
+  if (age < STRAVA_MINIMUM_AGE) {
+    throw new UnprocessableEntityError(
+      `Rider must be at least ${STRAVA_MINIMUM_AGE} years old to connect Strava`,
+      'AGE_BELOW_MINIMUM',
+    );
+  }
 }
 
 export class StravaSyncService {
@@ -101,7 +138,75 @@ export class StravaSyncService {
     private readonly athleteRepo: AthleteRepository,
     private readonly eventPublisher: EventPublisher,
     private readonly brandProfileRepo?: Pick<TeamBrandProfileRepository, 'getByTeam'>,
+    private readonly teamMemberRepo?: Pick<TeamMemberRepository, 'listByTeam' | 'getByTeamAndMember'>,
+    private readonly tokenStateRepo?: Pick<
+      PublicTokenStateRepository,
+      'getTokenState' | 'consumeOnce' | 'revokeJti' | 'revokeAthleteTokens'
+    >,
   ) {}
+
+  private async listActiveTeamAthleteIds(
+    organizationId: string,
+    teamId: string,
+  ): Promise<Set<string> | null> {
+    if (!this.teamMemberRepo) return null;
+    const ids = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = await this.teamMemberRepo.listByTeam(organizationId, teamId, {
+        limit: 200,
+        cursor,
+      });
+      for (const m of page.items) {
+        if (m.memberType === 'athlete' && m.status === 'active') {
+          ids.add(m.memberId);
+        }
+      }
+      cursor = page.cursor;
+    } while (cursor);
+    return ids;
+  }
+
+  private async assertActiveTeamAthlete(
+    organizationId: string,
+    teamId: string,
+    athleteId: string,
+  ): Promise<void> {
+    if (!this.teamMemberRepo) return;
+    const member = await this.teamMemberRepo.getByTeamAndMember(
+      organizationId,
+      teamId,
+      'athlete',
+      athleteId,
+    );
+    if (!member || member.status !== 'active') {
+      throw new NotFoundError(`Athlete ${athleteId} is not an active member of team ${teamId}`);
+    }
+  }
+
+  private async assertTokenNotUsedOrRevoked(
+    organizationId: string,
+    jti: string,
+    athleteId: string,
+    iat: number,
+  ): Promise<void> {
+    if (!this.tokenStateRepo) return;
+    const { jtiState, revokedBefore } = await this.tokenStateRepo.getTokenState(
+      organizationId,
+      'strava_connect',
+      jti,
+      athleteId,
+    );
+    if (jtiState?.status === 'consumed') {
+      throw new ConflictError('This Strava connect link has already been used', 'TOKEN_ALREADY_USED');
+    }
+    if (jtiState?.status === 'revoked') {
+      throw new ConflictError('This Strava connect link has been revoked', 'TOKEN_REVOKED');
+    }
+    if (revokedBefore !== null && iat <= revokedBefore) {
+      throw new ConflictError('This Strava connect link has been revoked', 'TOKEN_REVOKED');
+    }
+  }
 
   async getPublicConfig(organizationId: string): Promise<PublicStravaOrgConfig> {
     const config = await this.orgSecrets.getStravaConfig(organizationId);
@@ -125,6 +230,10 @@ export class StravaSyncService {
         dto.webhookVerifyToken && dto.webhookVerifyToken.length > 0
           ? dto.webhookVerifyToken
           : existing?.webhookVerifyToken,
+      webhookSubscriptionId:
+        dto.webhookSubscriptionId !== undefined
+          ? dto.webhookSubscriptionId
+          : existing?.webhookSubscriptionId,
       signingSecret: existing?.signingSecret ?? randomBytes(32).toString('hex'),
       riderTokens: existing?.riderTokens ?? {},
     };
@@ -138,6 +247,7 @@ export class StravaSyncService {
     teamId: string,
     athleteId: string,
     baseUrl = 'https://app.squadlogic.io',
+    now: Date = new Date(),
   ): Promise<ConnectLinkResult> {
     const config = await this.orgSecrets.getStravaConfig(organizationId);
     if (!hasOAuthCredentials(config) || !config.signingSecret) {
@@ -151,15 +261,16 @@ export class StravaSyncService {
       throw new NotFoundError(`Athlete ${athleteId} not found`);
     }
 
-    const age = computeAgeYears(athlete.dateOfBirth);
-    if (age !== null && age < STRAVA_MINIMUM_AGE) {
-      throw new ValidationError(
-        `Rider must be at least ${STRAVA_MINIMUM_AGE} years old to connect Strava`,
-      );
-    }
+    await this.assertActiveTeamAthlete(organizationId, teamId, athleteId);
+    assertDobEligible(athlete.dateOfBirth, now);
 
-    const exp = Math.floor(Date.now() / 1000) + CONNECT_LINK_TTL_SECONDS;
-    const token = signConnectToken({ organizationId, teamId, athleteId, exp }, config.signingSecret);
+    const jti = randomBytes(16).toString('hex');
+    const iat = Math.floor(now.getTime() / 1000);
+    const exp = iat + CONNECT_LINK_TTL_SECONDS;
+    const token = signConnectToken(
+      { jti, iat, exp, organizationId, teamId, athleteId },
+      config.signingSecret,
+    );
     const trimmedBase = baseUrl.replace(/\/+$/, '');
     const connectUrl = `${trimmedBase}/connect/strava?orgId=${encodeURIComponent(organizationId)}&token=${encodeURIComponent(token)}`;
 
@@ -167,27 +278,77 @@ export class StravaSyncService {
       token,
       connectUrl,
       expiresAt: new Date(exp * 1000).toISOString(),
+      jti,
     };
   }
 
-  async inspectConnectToken(organizationId: string, token: string): Promise<PublicConnectInfo> {
-    const config = await this.orgSecrets.getStravaConfig(organizationId);
-    if (!hasOAuthCredentials(config) || !config.signingSecret) {
-      throw new ValidationError('Strava integration is not enabled for this organization');
+  async revokeConnectLink(
+    organizationId: string,
+    teamId: string,
+    dto: RevokeConnectLinkDto,
+    now: Date = new Date(),
+  ): Promise<RevokeConnectLinkResult> {
+    if (dto.athleteId) {
+      await this.assertActiveTeamAthlete(organizationId, teamId, dto.athleteId);
     }
 
-    const payload = verifyConnectToken(token, config.signingSecret);
-    if (!payload || payload.organizationId !== organizationId) {
-      throw new ValidationError('Invalid or expired Strava connect link');
+    const nowEpoch = Math.floor(now.getTime() / 1000);
+    const ttl = nowEpoch + CONNECT_LINK_TTL_SECONDS + DAY_SECONDS;
+
+    if (dto.jti) {
+      await this.tokenStateRepo?.revokeJti({
+        organizationId,
+        tokenKind: 'strava_connect',
+        jti: dto.jti,
+        athleteId: dto.athleteId,
+        ttl,
+      });
+      return { revoked: true, jti: dto.jti };
     }
+
+    await this.tokenStateRepo?.revokeAthleteTokens({
+      organizationId,
+      tokenKind: 'strava_connect',
+      athleteId: dto.athleteId!,
+      revokedBefore: nowEpoch,
+      ttl,
+    });
+    return { revoked: true, athleteId: dto.athleteId!, revokedBefore: nowEpoch };
+  }
+
+  async inspectConnectToken(
+    organizationId: string,
+    token: string,
+    now: Date = new Date(),
+  ): Promise<PublicConnectInfo> {
+    if (!organizationId || !token) {
+      throw new UnauthorizedError('Invalid or expired Strava connect link');
+    }
+
+    const config = await this.orgSecrets.getStravaConfig(organizationId);
+    if (!hasOAuthCredentials(config) || !config.signingSecret) {
+      throw new UnauthorizedError('Invalid or expired Strava connect link');
+    }
+
+    const payload = verifyConnectToken(token, config.signingSecret, Math.floor(now.getTime() / 1000));
+    if (!payload || payload.organizationId !== organizationId) {
+      throw new UnauthorizedError('Invalid or expired Strava connect link');
+    }
+
+    await this.assertTokenNotUsedOrRevoked(
+      organizationId,
+      payload.jti,
+      payload.athleteId,
+      payload.iat,
+    );
 
     const athlete = await this.athleteRepo.getById(organizationId, payload.athleteId);
     if (!athlete) {
       throw new NotFoundError('Athlete not found');
     }
 
-    const age = computeAgeYears(athlete.dateOfBirth);
-    const ageEligible = age === null || age >= STRAVA_MINIMUM_AGE;
+    const age = computeAgeYears(athlete.dateOfBirth, now);
+    const ageEligible = age !== null && age >= STRAVA_MINIMUM_AGE;
     const brandProfile =
       this.brandProfileRepo && payload.teamId
         ? await this.brandProfileRepo.getByTeam(organizationId, payload.teamId)
@@ -208,30 +369,46 @@ export class StravaSyncService {
 
   async completeOAuthConnect(
     dto: CompleteStravaConnectDto,
+    now: Date = new Date(),
   ): Promise<{ connected: boolean; athleteId: string; activitiesSynced: number }> {
     const config = await this.orgSecrets.getStravaConfig(dto.organizationId);
     if (!hasOAuthCredentials(config) || !config.signingSecret) {
-      throw new ValidationError('Strava integration is not enabled for this organization');
+      throw new UnauthorizedError('Invalid or expired Strava connect link');
     }
 
-    const payload = verifyConnectToken(dto.token, config.signingSecret);
+    const payload = verifyConnectToken(
+      dto.token,
+      config.signingSecret,
+      Math.floor(now.getTime() / 1000),
+    );
     if (!payload || payload.organizationId !== dto.organizationId) {
-      throw new ValidationError('Invalid or expired Strava connect link');
+      throw new UnauthorizedError('Invalid or expired Strava connect link');
     }
+
+    await this.assertTokenNotUsedOrRevoked(
+      dto.organizationId,
+      payload.jti,
+      payload.athleteId,
+      payload.iat,
+    );
 
     const athlete = await this.athleteRepo.getById(dto.organizationId, payload.athleteId);
     if (!athlete) {
       throw new NotFoundError('Athlete not found');
     }
 
-    const age = computeAgeYears(athlete.dateOfBirth);
-    if (age !== null && age < STRAVA_MINIMUM_AGE) {
-      throw new ValidationError(
-        `Rider must be at least ${STRAVA_MINIMUM_AGE} years old to connect Strava`,
-      );
-    }
+    assertDobEligible(athlete.dateOfBirth, now);
 
     const riderToken = await this.stravaGateway.exchangeAuthorizationCode(config, dto.code);
+
+    await this.tokenStateRepo?.consumeOnce({
+      organizationId: dto.organizationId,
+      tokenKind: 'strava_connect',
+      jti: payload.jti,
+      athleteId: athlete.athleteId,
+      ttl: payload.exp + DAY_SECONDS,
+    });
+
     const updatedConfig: StravaOrgConfig = {
       ...config,
       riderTokens: {
@@ -243,7 +420,7 @@ export class StravaSyncService {
 
     await this.athleteRepo.update(dto.organizationId, athlete.athleteId, {
       stravaAthleteId: riderToken.stravaAthleteId,
-      stravaConsentAt: new Date().toISOString(),
+      stravaConsentAt: now.toISOString(),
       stravaConsentBy: dto.guardianName,
     });
 
@@ -317,6 +494,8 @@ export class StravaSyncService {
     athleteId: string,
     days = 365,
   ): Promise<{ athleteId: string; activitiesUpserted: number; days: number }> {
+    await this.assertActiveTeamAthlete(organizationId, teamId, athleteId);
+
     const config = await this.orgSecrets.getStravaConfig(organizationId);
     if (!hasOAuthCredentials(config)) {
       throw new ValidationError('Strava integration is not enabled or configured');
@@ -344,7 +523,11 @@ export class StravaSyncService {
       throw new ValidationError('Strava integration is not enabled or configured');
     }
 
-    const athleteIds = Object.keys(config.riderTokens ?? {});
+    const teamAthleteIds = await this.listActiveTeamAthleteIds(organizationId, teamId);
+    const allTokenAthleteIds = Object.keys(config.riderTokens ?? {});
+    const athleteIds = teamAthleteIds
+      ? allTokenAthleteIds.filter((id) => teamAthleteIds.has(id))
+      : allTokenAthleteIds;
     let syncedRiders = 0;
     let activitiesUpserted = 0;
     const errors: { athleteId: string; message: string }[] = [];
@@ -374,7 +557,12 @@ export class StravaSyncService {
   async revokeRiderConnection(
     organizationId: string,
     athleteId: string,
+    teamId?: string,
   ): Promise<{ revoked: boolean; activitiesDeleted: number }> {
+    if (teamId) {
+      await this.assertActiveTeamAthlete(organizationId, teamId, athleteId);
+    }
+
     const config = await this.orgSecrets.getStravaConfig(organizationId);
     const token = config?.riderTokens?.[athleteId];
 
@@ -410,9 +598,10 @@ export class StravaSyncService {
     teamId: string,
     now: Date = new Date(),
   ): Promise<TeamStravaSummary> {
-    const [athletesPage, activitiesPage] = await Promise.all([
+    const [athletesPage, activitiesPage, teamAthleteIds] = await Promise.all([
       this.athleteRepo.listByOrganization(organizationId, { limit: 200 }),
       this.activityRepo.listByTeam(organizationId, teamId, { limit: 200 }),
+      this.listActiveTeamAthleteIds(organizationId, teamId),
     ]);
 
     const byAthlete = new Map<string, typeof activitiesPage.items>();
@@ -422,7 +611,9 @@ export class StravaSyncService {
       byAthlete.set(act.athleteId, list);
     }
 
-    const activeAthletes = athletesPage.items.filter((a) => a.status === 'active');
+    const activeAthletes = athletesPage.items.filter(
+      (a) => a.status === 'active' && (!teamAthleteIds || teamAthleteIds.has(a.athleteId)),
+    );
     const riders: RiderVolumeRow[] = activeAthletes
       .map((a) => {
         const metrics = aggregateRiderVolume(byAthlete.get(a.athleteId) ?? [], now);
@@ -466,10 +657,17 @@ export class StravaSyncService {
       mode !== 'subscribe' ||
       !challenge ||
       !config?.webhookVerifyToken ||
-      verifyToken !== config.webhookVerifyToken
+      !verifyToken
     ) {
-      throw new ValidationError('Invalid Strava webhook verification token');
+      throw new ForbiddenError('Invalid Strava webhook verification token');
     }
+
+    const actualBuf = Buffer.from(verifyToken, 'utf8');
+    const expectedBuf = Buffer.from(config.webhookVerifyToken, 'utf8');
+    if (actualBuf.length !== expectedBuf.length || !timingSafeEqual(actualBuf, expectedBuf)) {
+      throw new ForbiddenError('Invalid Strava webhook verification token');
+    }
+
     return { 'hub.challenge': challenge };
   }
 
@@ -478,11 +676,19 @@ export class StravaSyncService {
     teamId: string,
     event: StravaWebhookEventDto,
   ): Promise<{ synced: boolean; activitiesUpserted: number }> {
+    const config = await this.orgSecrets.getStravaConfig(organizationId);
+    if (
+      !config ||
+      config.webhookSubscriptionId === undefined ||
+      event.subscription_id !== config.webhookSubscriptionId
+    ) {
+      throw new UnauthorizedError('Invalid or unconfigured Strava webhook subscription');
+    }
+
     if (event.object_type !== 'activity') {
       return { synced: false, activitiesUpserted: 0 };
     }
 
-    const config = await this.orgSecrets.getStravaConfig(organizationId);
     if (!hasOAuthCredentials(config)) {
       return { synced: false, activitiesUpserted: 0 };
     }
@@ -496,6 +702,18 @@ export class StravaSyncService {
     }
 
     const [athleteId] = matchedEntry;
+    if (this.teamMemberRepo) {
+      const member = await this.teamMemberRepo.getByTeamAndMember(
+        organizationId,
+        teamId,
+        'athlete',
+        athleteId,
+      );
+      if (!member || member.status !== 'active') {
+        return { synced: false, activitiesUpserted: 0 };
+      }
+    }
+
     const activitiesUpserted = await this.syncSingleRiderActivities(
       organizationId,
       teamId,

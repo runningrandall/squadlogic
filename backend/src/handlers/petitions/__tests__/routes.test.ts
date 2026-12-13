@@ -14,8 +14,15 @@ const mockService = {
   listAthletePetitions: vi.fn(),
 };
 
+const mockTeamMemberRepo = {
+  listByMember: vi.fn(),
+};
+
 vi.mock('../../../adapters/petition-dynamo-repository.js', () => ({
   PetitionDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
+  TeamMemberDynamoRepository: vi.fn(() => mockTeamMemberRepo),
 }));
 vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({
   AthleteDynamoRepository: vi.fn(),
@@ -60,11 +67,13 @@ const rideLeaderHeaders = {
   'x-user-role': 'RideLeader',
   'x-organization-id': 'org-1',
   'x-user-id': 'rl-1',
+  'x-team-id': 't1',
 };
 const athleteHeaders = {
   'x-user-role': 'Athlete',
   'x-organization-id': 'org-1',
   'x-user-id': 'ath-1',
+  'x-team-id': 't1',
 };
 
 describe('Petition routes', () => {
@@ -72,6 +81,10 @@ describe('Petition routes', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockTeamMemberRepo.listByMember.mockResolvedValue({
+      items: [{ teamMemberId: 'tm-1', teamId: 't1', organizationId: 'org-1', memberId: 'ath-1', memberType: 'athlete', role: 'player', status: 'active' }],
+      cursor: undefined,
+    });
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);

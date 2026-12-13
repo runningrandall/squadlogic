@@ -16,9 +16,13 @@ import {
   SendTestIntegrationSchema,
   SyncSlackChannelsSchema,
 } from '../../domain/integrations.js';
-import { requirePermission } from '../../lib/authorize.js';
-import { requireOrgContext, requireRole } from '../../lib/middleware.js';
+import { requireOrgContext } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
+import {
+  authorizeTeamAction,
+  MANAGER_ROLES,
+  TEAM_ADMIN_ROLES,
+} from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
 
 function createIntegrationsHubService(): IntegrationsHubService {
@@ -36,16 +40,6 @@ function createIntegrationsHubService(): IntegrationsHubService {
   );
 }
 
-const MANAGER_ROLES = [
-  'SuperAdmin',
-  'OrgAdmin',
-  'OrgManager',
-  'TeamAdmin',
-  'TeamManager',
-] as const;
-
-const ADMIN_ROLES = ['SuperAdmin', 'OrgAdmin', 'TeamAdmin'] as const;
-
 export default async function integrationsRoutes(fastify: FastifyInstance): Promise<void> {
   const service = createIntegrationsHubService();
 
@@ -53,17 +47,12 @@ export default async function integrationsRoutes(fastify: FastifyInstance): Prom
 
   fastify.get<{ Params: { teamId: string } }>(
     '/teams/:teamId/integrations',
-    {
-      preHandler: requirePermission(
-        'View',
-        'Resource',
-        (req) => (req.params as { teamId: string }).teamId,
-        undefined,
-        (req) => (req.params as { teamId: string }).teamId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'View',
+      });
       const config = await service.getConfig(request.organizationId, request.params.teamId);
       return success(reply, config);
     },
@@ -71,17 +60,12 @@ export default async function integrationsRoutes(fastify: FastifyInstance): Prom
 
   fastify.put<{ Params: { teamId: string }; Body: unknown }>(
     '/teams/:teamId/integrations',
-    {
-      preHandler: requirePermission(
-        'Update',
-        'Resource',
-        (req) => (req.params as { teamId: string }).teamId,
-        undefined,
-        (req) => (req.params as { teamId: string }).teamId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...ADMIN_ROLES)(request);
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: TEAM_ADMIN_ROLES,
+        cedarAction: 'Update',
+      });
       const dto = validate(SaveTeamIntegrationsConfigSchema, request.body);
       const config = await service.saveConfig(request.organizationId, request.params.teamId, dto);
       return success(reply, config);
@@ -90,17 +74,12 @@ export default async function integrationsRoutes(fastify: FastifyInstance): Prom
 
   fastify.post<{ Params: { teamId: string }; Body: unknown }>(
     '/teams/:teamId/integrations/test',
-    {
-      preHandler: requirePermission(
-        'Create',
-        'Resource',
-        (req) => (req.params as { teamId: string }).teamId,
-        undefined,
-        (req) => (req.params as { teamId: string }).teamId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Create',
+      });
       const dto = validate(SendTestIntegrationSchema, request.body);
       const result = await service.sendTestMessage(
         request.organizationId,
@@ -113,17 +92,12 @@ export default async function integrationsRoutes(fastify: FastifyInstance): Prom
 
   fastify.post<{ Params: { teamId: string }; Body: unknown }>(
     '/teams/:teamId/integrations/announce',
-    {
-      preHandler: requirePermission(
-        'Create',
-        'Resource',
-        (req) => (req.params as { teamId: string }).teamId,
-        undefined,
-        (req) => (req.params as { teamId: string }).teamId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Create',
+      });
       const dto = validate(DispatchAnnouncementSchema, request.body);
       const report = await service.dispatchAnnouncement(
         request.organizationId,
@@ -136,17 +110,12 @@ export default async function integrationsRoutes(fastify: FastifyInstance): Prom
 
   fastify.post<{ Params: { teamId: string }; Body: unknown }>(
     '/teams/:teamId/integrations/slack/sync-channels',
-    {
-      preHandler: requirePermission(
-        'Update',
-        'Resource',
-        (req) => (req.params as { teamId: string }).teamId,
-        undefined,
-        (req) => (req.params as { teamId: string }).teamId,
-      ),
-    },
     async (request, reply) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Update',
+      });
       const dto = validate(SyncSlackChannelsSchema, request.body ?? {});
       const report = await service.syncSlackChannels(
         request.organizationId,

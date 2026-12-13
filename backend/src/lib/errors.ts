@@ -2,6 +2,17 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { logger } from './logger.js';
 
+export class UnauthorizedError extends Error {
+  public readonly statusCode = 401;
+  public readonly code?: string;
+
+  constructor(message = 'Unauthorized', code?: string) {
+    super(message);
+    this.name = 'UnauthorizedError';
+    this.code = code;
+  }
+}
+
 export class NotFoundError extends Error {
   public readonly statusCode = 404;
 
@@ -22,10 +33,12 @@ export class ValidationError extends Error {
 
 export class ConflictError extends Error {
   public readonly statusCode = 409;
+  public readonly code?: string;
 
-  constructor(message = 'Resource already exists') {
+  constructor(message = 'Resource already exists', code?: string) {
     super(message);
     this.name = 'ConflictError';
+    this.code = code;
   }
 }
 
@@ -38,29 +51,48 @@ export class ForbiddenError extends Error {
   }
 }
 
-export class TooManyRequestsError extends Error {
-  public readonly statusCode = 429;
+export class UnprocessableEntityError extends Error {
+  public readonly statusCode = 422;
+  public readonly code?: string;
 
-  constructor(message = 'Too many requests') {
+  constructor(message = 'Unprocessable entity', code?: string) {
     super(message);
-    this.name = 'TooManyRequestsError';
+    this.name = 'UnprocessableEntityError';
+    this.code = code;
   }
 }
 
+export class RateLimitExceededError extends Error {
+  public readonly statusCode = 429;
+  public readonly retryAfterSeconds: number;
+
+  constructor(message = 'Too many requests', retryAfterSeconds = 60) {
+    super(message);
+    this.name = 'RateLimitExceededError';
+    this.retryAfterSeconds = Math.max(1, Math.ceil(retryAfterSeconds));
+  }
+}
+
+export const TooManyRequestsError = RateLimitExceededError;
+
 type AppError =
+  | UnauthorizedError
   | NotFoundError
   | ValidationError
   | ConflictError
   | ForbiddenError
-  | TooManyRequestsError;
+  | UnprocessableEntityError
+  | RateLimitExceededError;
 
 function isAppError(error: unknown): error is AppError {
   return (
+    error instanceof UnauthorizedError ||
     error instanceof NotFoundError ||
     error instanceof ValidationError ||
     error instanceof ConflictError ||
     error instanceof ForbiddenError ||
-    error instanceof TooManyRequestsError
+    error instanceof UnprocessableEntityError ||
+    error instanceof RateLimitExceededError
   );
 }
 
@@ -68,10 +100,16 @@ async function errorHandlerPlugin(fastify: FastifyInstance): Promise<void> {
   fastify.setErrorHandler(
     (error: Error, _request: FastifyRequest, reply: FastifyReply) => {
       if (isAppError(error)) {
+        if (error instanceof RateLimitExceededError) {
+          reply.header('Retry-After', String(error.retryAfterSeconds));
+        }
+
+        const code = 'code' in error && error.code ? error.code : undefined;
         return reply.status(error.statusCode).send({
           error: error.name,
           message: error.message,
           statusCode: error.statusCode,
+          ...(code ? { code } : {}),
         });
       }
 

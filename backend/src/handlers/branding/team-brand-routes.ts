@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
+import { CalendarTokenDynamoRepository } from '../../adapters/calendar-token-dynamo-repository.js';
+import { DynamoRateLimiterAdapter } from '../../adapters/dynamo-rate-limiter-adapter.js';
 import { PracticeEventDynamoRepository } from '../../adapters/practice-event-dynamo-repository.js';
 import { S3LogoStorageAdapter } from '../../adapters/s3-logo-storage-adapter.js';
 import { TeamBrandProfileDynamoRepository } from '../../adapters/team-brand-profile-dynamo-repository.js';
@@ -16,6 +18,7 @@ import { requireOrgContext, requireTeamRole } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
 import type { LogoStoragePort } from '../../ports/logo-storage.js';
+import type { RateLimiterPort } from '../../ports/rate-limiter.js';
 
 const BRAND_READER_ROLES = [
   'SuperAdmin',
@@ -37,11 +40,15 @@ const BRAND_EDITOR_ROLES = [
   'TeamManager',
 ] as const;
 
+const PUBLIC_HUB_READ_LIMIT = 30;
+const RATE_LIMIT_WINDOW_SECONDS = 60;
+
 function createTeamBrandProfileService(): TeamBrandProfileService {
   return new TeamBrandProfileService(
     new TeamBrandProfileDynamoRepository(),
     new PracticeEventDynamoRepository(),
     new TeamDynamoRepository(),
+    new CalendarTokenDynamoRepository(),
   );
 }
 
@@ -58,11 +65,17 @@ function sanitizeExtension(filename: string, mimeType: string): string {
 export default async function teamBrandRoutes(fastify: FastifyInstance): Promise<void> {
   const service = createTeamBrandProfileService();
   const logoStorage: LogoStoragePort = new S3LogoStorageAdapter();
+  const rateLimiter: RateLimiterPort = new DynamoRateLimiterAdapter();
 
   // Public zero-login Team Hub endpoint (bypasses Cognito JWT under /public/)
   fastify.get(
     '/public/teams/:slug',
     async (request: FastifyRequest<{ Params: { slug: string } }>, reply) => {
+      await rateLimiter.enforce(
+        `public:teams:${request.ip}`,
+        PUBLIC_HUB_READ_LIMIT,
+        RATE_LIMIT_WINDOW_SECONDS,
+      );
       const hub = await service.getPublicTeamHub(request.params.slug);
       return reply
         .header('Cache-Control', 'public, max-age=60')

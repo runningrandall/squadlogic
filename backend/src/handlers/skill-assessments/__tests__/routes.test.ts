@@ -9,8 +9,15 @@ const mockService = {
   deleteAssessment: vi.fn(),
 };
 
+const mockTeamMemberRepo = {
+  listByMember: vi.fn(),
+};
+
 vi.mock('../../../adapters/skill-assessment-dynamo-repository.js', () => ({
   SkillAssessmentDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
+  TeamMemberDynamoRepository: vi.fn(() => mockTeamMemberRepo),
 }));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
   EventBridgePublisher: vi.fn(),
@@ -24,14 +31,18 @@ vi.mock('../../../lib/eventbridge.js', () => ({ putEvent: vi.fn(), eventBridgeCl
 const { default: skillAssessmentRoutes } = await import('../routes.js');
 
 const adminHeaders = { 'x-user-role': 'OrgAdmin', 'x-organization-id': 'org-1', 'x-user-id': 'u1' };
-const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-user-id': 'rl1' };
-const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1' };
+const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-user-id': 'rl1', 'x-team-id': 'team-1' };
+const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1', 'x-team-id': 'team-1' };
 
 describe('SkillAssessment routes', () => {
   let app: ReturnType<typeof Fastify>;
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockTeamMemberRepo.listByMember.mockResolvedValue({
+      items: [{ teamMemberId: 'tm-1', teamId: 'team-1', organizationId: 'org-1', memberId: 'ath-1', memberType: 'athlete', role: 'player', status: 'active' }],
+      cursor: undefined,
+    });
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);

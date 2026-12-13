@@ -159,7 +159,7 @@ describe('GroupMember routes', () => {
       const res = await app.inject({
         method: 'POST',
         url: '/groups/group-456/members',
-        headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-001' },
+        headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-001', 'x-team-id': 'team-789' },
         payload: {
           athleteId: 'athlete-003',
         },
@@ -169,6 +169,10 @@ describe('GroupMember routes', () => {
   });
 
   describe('GET /groups/:groupId/members', () => {
+    beforeEach(() => {
+      mockGroupService.getGroup.mockResolvedValue(mockGroup);
+    });
+
     it('returns list of group members', async () => {
       mockGroupMemberService.listGroupMembers.mockResolvedValue({
         items: [mockMember],
@@ -221,6 +225,7 @@ describe('GroupMember routes', () => {
   describe('PUT /group-members/:groupMemberId', () => {
     it('updates group member', async () => {
       const updated = { ...mockMember, role: 'leader' };
+      mockGroupMemberService.getMember.mockResolvedValue(mockMember);
       mockGroupMemberService.updateMember.mockResolvedValue(updated);
       const res = await app.inject({
         method: 'PUT',
@@ -250,6 +255,7 @@ describe('GroupMember routes', () => {
 
   describe('DELETE /group-members/:groupMemberId', () => {
     it('removes group member and returns 204', async () => {
+      mockGroupMemberService.getMember.mockResolvedValue(mockMember);
       mockGroupMemberService.removeMember.mockResolvedValue(undefined);
       const res = await app.inject({
         method: 'DELETE',
@@ -264,12 +270,13 @@ describe('GroupMember routes', () => {
       const res = await app.inject({
         method: 'DELETE',
         url: '/group-members/gm-123',
-        headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-001' },
+        headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-001', 'x-team-id': 'team-789' },
       });
       expect(res.statusCode).toBe(403);
     });
 
     it('allows SuperAdmin to delete', async () => {
+      mockGroupMemberService.getMember.mockResolvedValue(mockMember);
       mockGroupMemberService.removeMember.mockResolvedValue(undefined);
       const res = await app.inject({
         method: 'DELETE',
@@ -280,11 +287,12 @@ describe('GroupMember routes', () => {
     });
 
     it('allows TeamAdmin to delete', async () => {
+      mockGroupMemberService.getMember.mockResolvedValue(mockMember);
       mockGroupMemberService.removeMember.mockResolvedValue(undefined);
       const res = await app.inject({
         method: 'DELETE',
         url: '/group-members/gm-123',
-        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-001' },
+        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-001', 'x-team-id': 'team-789' },
       });
       expect(res.statusCode).toBe(204);
     });

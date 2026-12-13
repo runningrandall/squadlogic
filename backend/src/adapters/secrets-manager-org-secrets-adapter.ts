@@ -96,6 +96,14 @@ export class SecretsManagerOrgSecretsAdapter implements OrgSecretsPort {
     await this.writeBlobField(organizationId, 'strava', config);
   }
 
+  async getGoalSigningSecret(organizationId: string): Promise<string | null> {
+    const blob = await this.readBlob(organizationId);
+    if (typeof blob?.goalSigningSecret === 'string' && blob.goalSigningSecret.length >= 16) {
+      return blob.goalSigningSecret;
+    }
+    return null;
+  }
+
   async getOrCreateGoalSigningSecret(organizationId: string): Promise<string> {
     const blob = await this.readBlob(organizationId);
     if (typeof blob?.goalSigningSecret === 'string' && blob.goalSigningSecret.length >= 16) {

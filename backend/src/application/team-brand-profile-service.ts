@@ -14,6 +14,7 @@ import {
 } from '../domain/team-brand-profile.js';
 import type { PracticeEvent } from '../domain/practice-event.js';
 import { ConflictError, NotFoundError, ValidationError } from '../lib/errors.js';
+import type { CalendarTokenRepository } from '../ports/calendar-token-repository.js';
 import type { PracticeEventRepository } from '../ports/practice-event-repository.js';
 import type { TeamBrandProfileRepository } from '../ports/team-brand-profile-repository.js';
 import type { TeamRepository } from '../ports/team-repository.js';
@@ -26,6 +27,7 @@ export class TeamBrandProfileService {
     private readonly brandRepo: TeamBrandProfileRepository,
     private readonly practiceEventRepo: Pick<PracticeEventRepository, 'listByTeam'>,
     private readonly teamRepo?: Pick<TeamRepository, 'getById'>,
+    private readonly calendarTokenRepo?: Pick<CalendarTokenRepository, 'getOrCreateForTeam'>,
   ) {}
 
   async getBrandProfile(
@@ -216,6 +218,10 @@ export class TeamBrandProfileService {
         weatherNote: ev.weatherNote ?? null,
       }));
 
+    const calendarTokenRecord = this.calendarTokenRepo
+      ? await this.calendarTokenRepo.getOrCreateForTeam(profile.organizationId, profile.teamId)
+      : null;
+
     return {
       branding: {
         teamDisplayName: profile.teamDisplayName,
@@ -229,7 +235,9 @@ export class TeamBrandProfileService {
         contactEmail: profile.contactEmail,
         raceScheduleNote: profile.raceScheduleNote,
       },
-      calendarFeedPath: `/public/calendars/${profile.organizationId}/${profile.teamId}.ics`,
+      calendarFeedPath: calendarTokenRecord
+        ? `/public/calendars/${calendarTokenRecord.calendarToken}.ics`
+        : '',
       upcomingEvents,
     };
   }

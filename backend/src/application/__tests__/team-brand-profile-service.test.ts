@@ -1,6 +1,7 @@
 import type { PracticeEvent } from '../../domain/practice-event.js';
 import type { TeamBrandProfile } from '../../domain/team-brand-profile.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../lib/errors.js';
+import { trace } from '../../test-utils/trace.js';
 import { TeamBrandProfileService } from '../team-brand-profile-service.js';
 
 function makeProfile(overrides: Partial<TeamBrandProfile> = {}): TeamBrandProfile {
@@ -63,12 +64,26 @@ describe('TeamBrandProfileService', () => {
   const teamRepo = {
     getById: vi.fn(),
   };
+  const calendarTokenRepo = {
+    getOrCreateForTeam: vi.fn(),
+  };
 
   let service: TeamBrandProfileService;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new TeamBrandProfileService(brandRepo, practiceEventRepo, teamRepo);
+    calendarTokenRepo.getOrCreateForTeam.mockResolvedValue({
+      calendarToken: 'opaque-cal-token-12345',
+      organizationId: 'org-1',
+      teamId: 'team-1',
+      createdAt: '2027-06-01T00:00:00.000Z',
+    });
+    service = new TeamBrandProfileService(
+      brandRepo,
+      practiceEventRepo,
+      teamRepo,
+      calendarTokenRepo,
+    );
   });
 
   it('gets profile and builds defaults using team name fallback', async () => {
@@ -213,7 +228,8 @@ describe('TeamBrandProfileService', () => {
     });
   });
 
-  it('serves Public Team Hub only when enabled and strips private fields from upcoming 60-day events', async () => {
+  it('serves Public Team Hub only when enabled, emits opaque calendarFeedPath, and strips private fields', async () => {
+    trace("FR-023-AC-6");
     // Invalid slug
     await expect(service.getPublicTeamHub('x')).rejects.toThrow(NotFoundError);
     await expect(service.getPublicTeamHub('bad--slug')).rejects.toThrow(NotFoundError);
@@ -271,7 +287,9 @@ describe('TeamBrandProfileService', () => {
       });
 
     const hub = await service.getPublicTeamHub('LEHI-MTB', now);
-    expect(hub.calendarFeedPath).toBe('/public/calendars/org-1/team-1.ics');
+    expect(hub.calendarFeedPath).toBe('/public/calendars/opaque-cal-token-12345.ics');
+    expect(hub.calendarFeedPath).not.toContain('org-1');
+    expect(hub.calendarFeedPath).not.toContain('team-1');
     expect(hub.branding.teamDisplayName).toBe('Lehi Composite MTB');
     expect(hub.branding.publicSlug).toBe('lehi-mtb');
     expect(hub.upcomingEvents).toHaveLength(2);

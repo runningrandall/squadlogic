@@ -6,6 +6,7 @@ import { GroupMemberDynamoRepository } from '../../adapters/group-member-dynamo-
 import { LeagueRulesetDynamoRepository } from '../../adapters/league-ruleset-dynamo-repository.js';
 import { PracticeEventDynamoRepository } from '../../adapters/practice-event-dynamo-repository.js';
 import { PracticeTemplateDynamoRepository } from '../../adapters/practice-template-dynamo-repository.js';
+import { TeamMemberDynamoRepository } from '../../adapters/team-member-dynamo-repository.js';
 import { LeagueRulesetService } from '../../application/league-ruleset-service.js';
 import { PracticePlanningService } from '../../application/practice-planning-service.js';
 import {
@@ -16,8 +17,15 @@ import {
   TurnoutForecastQuerySchema,
   UpdatePracticeTemplateSchema,
 } from '../../domain/practice-template.js';
-import { requireOrgContext, requireRole } from '../../lib/middleware.js';
+import { requirePermission } from '../../lib/authorize.js';
+import { requireOrgContext } from '../../lib/middleware.js';
 import { created, noContent, success } from '../../lib/response.js';
+import {
+  ALL_TEAM_READ_ROLES,
+  assertHasAnyEligibleRole,
+  authorizeTeamAction,
+  MANAGER_ROLES,
+} from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
 
 function createPracticePlanningService(): PracticePlanningService {
@@ -29,16 +37,9 @@ function createPracticePlanningService(): PracticePlanningService {
     new GroupMemberDynamoRepository(),
     new AthleteDynamoRepository(),
     new LeagueRulesetService(new LeagueRulesetDynamoRepository()),
+    new TeamMemberDynamoRepository(),
   );
 }
-
-const MANAGER_ROLES = [
-  'SuperAdmin',
-  'OrgAdmin',
-  'OrgManager',
-  'TeamAdmin',
-  'TeamManager',
-] as const;
 
 export default async function practicePlanningRoutes(
   fastify: FastifyInstance,
@@ -55,6 +56,17 @@ export default async function practicePlanningRoutes(
       }>,
       reply,
     ) => {
+      const { representativeTeamId } = await assertHasAnyEligibleRole(
+        request,
+        ALL_TEAM_READ_ROLES,
+      );
+      await requirePermission(
+        'View',
+        'Resource',
+        () => 'practice-templates',
+        undefined,
+        () => representativeTeamId,
+      )(request);
       const query = validate(ListPracticeTemplatesQuerySchema, request.query);
       const result = await service.listTemplates(request.organizationId, query);
       return success(reply, result);
@@ -64,7 +76,18 @@ export default async function practicePlanningRoutes(
   fastify.post(
     '/practice-templates',
     async (request: FastifyRequest<{ Body: unknown }>, reply) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      const { representativeTeamId } = await assertHasAnyEligibleRole(
+        request,
+        MANAGER_ROLES,
+      );
+      await requirePermission(
+        'Create',
+        'Resource',
+        () => 'practice-templates',
+        undefined,
+        () => representativeTeamId,
+      )(request);
+
       const bodyObj =
         request.body && typeof request.body === 'object'
           ? (request.body as Record<string, unknown>)
@@ -96,7 +119,17 @@ export default async function practicePlanningRoutes(
       request: FastifyRequest<{ Params: { templateId: string }; Body: unknown }>,
       reply,
     ) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      const { representativeTeamId } = await assertHasAnyEligibleRole(
+        request,
+        MANAGER_ROLES,
+      );
+      await requirePermission(
+        'Update',
+        'Resource',
+        () => request.params.templateId,
+        undefined,
+        () => representativeTeamId,
+      )(request);
       const dto = validate(UpdatePracticeTemplateSchema, request.body);
       const updated = await service.updateTemplate(
         request.organizationId,
@@ -110,7 +143,17 @@ export default async function practicePlanningRoutes(
   fastify.delete(
     '/practice-templates/:templateId',
     async (request: FastifyRequest<{ Params: { templateId: string } }>, reply) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      const { representativeTeamId } = await assertHasAnyEligibleRole(
+        request,
+        MANAGER_ROLES,
+      );
+      await requirePermission(
+        'Update',
+        'Resource',
+        () => request.params.templateId,
+        undefined,
+        () => representativeTeamId,
+      )(request);
       await service.deleteTemplate(request.organizationId, request.params.templateId);
       return noContent(reply);
     },
@@ -122,7 +165,17 @@ export default async function practicePlanningRoutes(
       request: FastifyRequest<{ Params: { eventId: string }; Body: unknown }>,
       reply,
     ) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await assertHasAnyEligibleRole(request, MANAGER_ROLES);
+      const event = await service.getEvent(
+        request.organizationId,
+        request.params.eventId,
+      );
+      await authorizeTeamAction(request, {
+        teamId: event.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Update',
+        resourceId: request.params.eventId,
+      });
       const dto = validate(ApplyTemplateToEventSchema, request.body);
       const updated = await service.applyTemplateToEvent(
         request.organizationId,
@@ -136,6 +189,11 @@ export default async function practicePlanningRoutes(
   fastify.get(
     '/teams/:teamId/attendance-streaks',
     async (request: FastifyRequest<{ Params: { teamId: string } }>, reply) => {
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+      });
       const report = await service.getTeamAttendanceStreaks(
         request.organizationId,
         request.params.teamId,
@@ -153,6 +211,11 @@ export default async function practicePlanningRoutes(
       }>,
       reply,
     ) => {
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+      });
       const query = validate(TurnoutForecastQuerySchema, request.query);
       const forecast = await service.getTeamTurnoutForecast(
         request.organizationId,
