@@ -248,4 +248,27 @@ describe('InfraStack', () => {
     expect(Object.keys(policies).length).toBeGreaterThanOrEqual(2);
   });
 
+  test('grants BackendFn all Cognito group and attribute reconciliation permissions', () => {
+    template.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: 'Allow',
+            Action: Match.arrayWith([
+              'cognito-idp:AdminUpdateUserAttributes',
+              'cognito-idp:AdminDeleteUserAttributes',
+              'cognito-idp:AdminAddUserToGroup',
+              'cognito-idp:AdminRemoveUserFromGroup',
+              'cognito-idp:AdminListGroupsForUser',
+              'cognito-idp:AdminGetUser',
+              'cognito-idp:ListUsers',
+            ]),
+            Resource:
+              'arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_TestPool',
+          }),
+        ]),
+      },
+    });
+  });
+
 });
