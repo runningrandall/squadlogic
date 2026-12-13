@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
+import { trace } from '../../../test-utils/trace.js';
 
 const mockService = {
   getStatus: vi.fn(),
@@ -75,6 +76,46 @@ describe('Onboarding & Invitations routes', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ hasOrganization: false, email: 'new@example.com' });
+  });
+
+  it('GET /onboarding/status resolves teamAccess when organizationId is present', async () => {
+    trace("FR-021-AC-6");
+    mockService.getStatus.mockResolvedValueOnce({
+      hasOrganization: true,
+      organizationId: 'org-1',
+      organizationName: 'Lehi MTB',
+      role: 'TeamAdmin',
+      orgRole: undefined,
+      teamMemberships: [
+        { teamId: 'team-a', teamName: 'Team A', role: 'TeamAdmin' },
+        { teamId: 'team-b', teamName: 'Team B', role: 'RideLeader' },
+      ],
+      email: 'coach@example.com',
+      pendingInvitations: [],
+    });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/onboarding/status',
+      headers: {
+        'x-organization-id': 'org-1',
+        'x-user-id': 'u-multi',
+        'x-user-email': 'coach@example.com',
+        'x-user-role': 'TeamAdmin',
+        'x-team-id': 'team-a',
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().teamMemberships).toHaveLength(2);
+    expect(mockService.getStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'org-1',
+        teamAccess: expect.objectContaining({
+          authorizedTeamIds: ['team-a'],
+        }),
+      }),
+    );
   });
 
   it('POST /onboarding/create-org creates org and team', async () => {

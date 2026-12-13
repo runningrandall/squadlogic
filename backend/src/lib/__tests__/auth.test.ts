@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { TeamAuthorizationService } from '../../application/team-authorization-service.js';
 import authPlugin, { getHighestRole, ROLE_PRIORITY } from '../auth.js';
 import { trace } from '../../test-utils/trace.js';
 
@@ -78,18 +79,86 @@ describe('auth plugin (dev/test mode)', () => {
     expect(body.organizationId).toBe('');
   });
 
-  it('does not include teamId when x-team-id header is absent', async () => {
-    const app = await buildApp();
+  it('supports x-user-groups header and memoizes resolveTeamAccess per request', async () => {
+    trace("NFR-006-AC-1");
+    const listByUser = vi.fn().mockResolvedValue([
+      {
+        organizationId: 'org-123',
+        userId: 'user-hybrid',
+        teamId: 'team-a',
+        role: 'TeamAdmin',
+        status: 'active',
+        createdAt: '2026-12-12T00:00:00.000Z',
+        updatedAt: '2026-12-12T00:00:00.000Z',
+      },
+    ]);
+    const teamAuthService = new TeamAuthorizationService({
+      listByUser,
+      listByTeam: vi.fn(),
+      getByUserAndTeam: vi.fn(),
+      upsert: vi.fn(),
+      softRevoke: vi.fn(),
+    });
+
+    const app = Fastify();
+    await app.register(authPlugin, { teamAuthorizationService: teamAuthService });
+    app.get('/memo', async (request) => {
+      const first = await request.resolveTeamAccess();
+      const second = await request.resolveTeamAccess();
+      return {
+        sameInstance: first === second,
+        roleA: first.resolveRole('team-a'),
+        roleB: first.resolveRole('team-b'),
+        groups: request.userGroups,
+      };
+    });
+
     const res = await app.inject({
       method: 'GET',
-      url: '/test',
+      url: '/memo',
       headers: {
         'x-organization-id': 'org-123',
-        'x-user-role': 'OrgUser',
+        'x-user-id': 'user-hybrid',
+        'x-user-groups': 'OrgUser, TeamAdmin',
       },
     });
-    const body = res.json();
-    expect(body.teamId).toBeUndefined();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      sameInstance: true,
+      roleA: 'TeamAdmin',
+      roleB: 'OrgUser',
+      groups: ['OrgUser', 'TeamAdmin'],
+    });
+    expect(listByUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds fallback teamAccess when no teamAuthorizationService is provided', async () => {
+    const app = Fastify();
+    await app.register(authPlugin);
+    app.get('/fallback', async (request) => {
+      const access = await request.resolveTeamAccess();
+      return {
+        isOrgWide: access.isOrgWide,
+        roleA: access.resolveRole('team-a'),
+        roleB: access.resolveRole('team-b'),
+      };
+    });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/fallback',
+      headers: {
+        'x-organization-id': 'org-123',
+        'x-user-role': 'RideLeader',
+        'x-team-id': 'team-a',
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      isOrgWide: false,
+      roleA: 'RideLeader',
+      roleB: undefined,
+    });
   });
 });
 
@@ -200,8 +269,8 @@ describe('auth plugin (production mode)', () => {
     expect(body.userRole).toBe('Athlete');
   });
 
-  it('ignores spoofed x-organization-id and x-team-id headers in production JWT mode', async () => {
-    trace("NFR-003-AC-1");
+  it('ignores spoofed x-organization-id, x-team-id, and x-user-email headers in production JWT mode', async () => {
+    trace("NFR-003-AC-1", "FR-020-AC-4");
     mockVerify.mockResolvedValue({
       sub: 'user-unonboarded',
       username: 'new-user',
@@ -216,7 +285,7 @@ describe('auth plugin (production mode)', () => {
         authorization: 'Bearer valid-token',
         'x-organization-id': 'victim-org-999',
         'x-team-id': 'victim-team-999',
-        'x-user-email': 'new-user@example.com',
+        'x-user-email': 'victim@example.com',
       },
     });
 
@@ -225,7 +294,7 @@ describe('auth plugin (production mode)', () => {
     expect(body.userId).toBe('user-unonboarded');
     expect(body.organizationId).toBe('');
     expect(body.teamId).toBeUndefined();
-    expect(body.userEmail).toBe('new-user@example.com');
+    expect(body.userEmail).toBe('');
   });
 
   it('resolves organizationId and teamId strictly from verified JWT claims even when spoofed headers differ', async () => {

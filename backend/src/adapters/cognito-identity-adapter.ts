@@ -1,12 +1,22 @@
 import {
   AdminAddUserToGroupCommand,
+  AdminDeleteUserAttributesCommand,
+  AdminListGroupsForUserCommand,
+  AdminRemoveUserFromGroupCommand,
   AdminUpdateUserAttributesCommand,
   CognitoIdentityProviderClient,
 } from '@aws-sdk/client-cognito-identity-provider';
+import { STAFF_TEAM_ROLES } from '../domain/auth.js';
 import type {
   AssignUserOrganizationParams,
   IdentityProviderPort,
+  ReconcileUserGroupsParams,
 } from '../ports/identity-provider.js';
+
+const MANAGED_TEAM_GROUPS: ReadonlySet<string> = new Set([
+  ...STAFF_TEAM_ROLES,
+  'Athlete',
+]);
 
 export class CognitoIdentityAdapter implements IdentityProviderPort {
   private readonly client: CognitoIdentityProviderClient;
@@ -50,5 +60,62 @@ export class CognitoIdentityAdapter implements IdentityProviderPort {
         GroupName: params.role,
       }),
     );
+  }
+
+  async reconcileUserGroups(params: ReconcileUserGroupsParams): Promise<void> {
+    if (!this.userPoolId) {
+      return;
+    }
+
+    const listed = await this.client.send(
+      new AdminListGroupsForUserCommand({
+        UserPoolId: this.userPoolId,
+        Username: params.username,
+      }),
+    );
+
+    const currentGroups = (listed.Groups ?? [])
+      .map((g) => g.GroupName)
+      .filter((name): name is string => Boolean(name));
+
+    for (const groupName of currentGroups) {
+      if (MANAGED_TEAM_GROUPS.has(groupName) && groupName !== params.role) {
+        await this.client.send(
+          new AdminRemoveUserFromGroupCommand({
+            UserPoolId: this.userPoolId,
+            Username: params.username,
+            GroupName: groupName,
+          }),
+        );
+      }
+    }
+
+    if (params.role && !currentGroups.includes(params.role)) {
+      await this.client.send(
+        new AdminAddUserToGroupCommand({
+          UserPoolId: this.userPoolId,
+          Username: params.username,
+          GroupName: params.role,
+        }),
+      );
+    }
+
+    if (params.removeTeamIdAttribute) {
+      await this.client.send(
+        new AdminDeleteUserAttributesCommand({
+          UserPoolId: this.userPoolId,
+          Username: params.username,
+          UserAttributeNames: ['custom:teamId'],
+        }),
+      );
+    } else if (params.teamId) {
+      await this.client.send(
+        new AdminUpdateUserAttributesCommand({
+          UserPoolId: this.userPoolId,
+          Username: params.username,
+          UserAttributes: [{ Name: 'custom:teamId', Value: params.teamId }],
+        }),
+      );
+    }
   }
 }

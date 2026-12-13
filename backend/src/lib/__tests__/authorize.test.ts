@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import { LocalCedarPolicyAdapter } from '../../adapters/local-cedar-policy-adapter.js';
 import { VerifiedPermissionsAdapter } from '../../adapters/verified-permissions-adapter.js';
+import { TeamAuthorizationService } from '../../application/team-authorization-service.js';
 import type { AuthorizationPort } from '../../ports/authorization.js';
 import authPlugin from '../auth.js';
 import {
@@ -9,6 +10,7 @@ import {
   resetAuthorizationAdapterCache,
 } from '../authorize.js';
 import errorHandlerPlugin from '../errors.js';
+import { trace } from '../../test-utils/trace.js';
 
 describe('createAuthorizationAdapter', () => {
   beforeEach(() => {
@@ -226,5 +228,149 @@ describe('requirePermission', () => {
       },
     });
     expect(deleteRes.statusCode).toBe(403);
+  });
+
+  it('constructs team-scoped Cedar principal with only resolved effective role for targetTeamId (never global groups)', async () => {
+    trace("FR-021-AC-2", "FR-021-AC-3", "FR-021-AC-4", "FR-021-AC-5");
+    const listByUser = vi.fn(async (_orgId: string, userId: string) => {
+      if (userId === 'multi-user') {
+        return [
+          {
+            organizationId: 'org-1',
+            userId: 'multi-user',
+            teamId: 'team-a',
+            role: 'TeamAdmin' as const,
+            status: 'active' as const,
+            createdAt: '2026-12-12T00:00:00.000Z',
+            updatedAt: '2026-12-12T00:00:00.000Z',
+          },
+          {
+            organizationId: 'org-1',
+            userId: 'multi-user',
+            teamId: 'team-b',
+            role: 'RideLeader' as const,
+            status: 'active' as const,
+            createdAt: '2026-12-12T00:00:00.000Z',
+            updatedAt: '2026-12-12T00:00:00.000Z',
+          },
+        ];
+      }
+      if (userId === 'hybrid-user') {
+        return [
+          {
+            organizationId: 'org-1',
+            userId: 'hybrid-user',
+            teamId: 'team-a',
+            role: 'TeamAdmin' as const,
+            status: 'active' as const,
+            createdAt: '2026-12-12T00:00:00.000Z',
+            updatedAt: '2026-12-12T00:00:00.000Z',
+          },
+        ];
+      }
+      return [];
+    });
+
+    const teamAuthService = new TeamAuthorizationService({
+      listByUser,
+      listByTeam: vi.fn(),
+      getByUserAndTeam: vi.fn(),
+      upsert: vi.fn(),
+      softRevoke: vi.fn(),
+    });
+
+    const app = Fastify();
+    await app.register(errorHandlerPlugin);
+    await app.register(authPlugin, { teamAuthorizationService: teamAuthService });
+
+    app.put(
+      '/teams/:teamId/brand-profile',
+      {
+        preHandler: requirePermission(
+          'Update',
+          'Team',
+          (req) => (req.params as { teamId: string }).teamId,
+          undefined,
+          (req) => (req.params as { teamId: string }).teamId,
+        ),
+      },
+      async () => ({ ok: true }),
+    );
+    app.get(
+      '/org-only',
+      {
+        preHandler: requirePermission('View', 'Organization', () => 'org-1'),
+      },
+      async () => ({ ok: true }),
+    );
+
+    // Multi-team user (JWT group TeamAdmin): allowed on team-a, denied on team-b (RideLeader on Team Update), denied on team-c
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: '/teams/team-a/brand-profile',
+          headers: { 'x-organization-id': 'org-1', 'x-user-id': 'multi-user', 'x-user-role': 'TeamAdmin' },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: '/teams/team-b/brand-profile',
+          headers: { 'x-organization-id': 'org-1', 'x-user-id': 'multi-user', 'x-user-role': 'TeamAdmin' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: '/teams/team-c/brand-profile',
+          headers: { 'x-organization-id': 'org-1', 'x-user-id': 'multi-user', 'x-user-role': 'TeamAdmin' },
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    // Team-only user denied on org-only resource without teamId
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/org-only',
+          headers: { 'x-organization-id': 'org-1', 'x-user-id': 'multi-user', 'x-user-role': 'TeamAdmin' },
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    // Hybrid OrgUser + TeamAdmin on team-a: writes team-a (200), cannot write team-b (403), can view org-only (200)
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: '/teams/team-a/brand-profile',
+          headers: { 'x-organization-id': 'org-1', 'x-user-id': 'hybrid-user', 'x-user-groups': 'OrgUser,TeamAdmin' },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: '/teams/team-b/brand-profile',
+          headers: { 'x-organization-id': 'org-1', 'x-user-id': 'hybrid-user', 'x-user-groups': 'OrgUser,TeamAdmin' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/org-only',
+          headers: { 'x-organization-id': 'org-1', 'x-user-id': 'hybrid-user', 'x-user-groups': 'OrgUser,TeamAdmin' },
+        })
+      ).statusCode,
+    ).toBe(200);
   });
 });

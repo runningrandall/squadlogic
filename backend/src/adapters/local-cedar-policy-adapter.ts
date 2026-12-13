@@ -84,8 +84,7 @@ export class LocalCedarPolicyAdapter implements AuthorizationPort {
     const principalTeamId = getStringAttr(principalEntity, 'teamId');
     const resourceTeamId = getStringAttr(resourceEntity, 'teamId');
     const teamMatches =
-      principalTeamId === '' ||
-      resourceTeamId === '' ||
+      resourceTeamId.length > 0 &&
       principalTeamId === resourceTeamId;
 
     if (!teamMatches) {

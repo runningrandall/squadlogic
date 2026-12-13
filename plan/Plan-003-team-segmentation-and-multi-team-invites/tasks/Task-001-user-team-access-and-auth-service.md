@@ -2,7 +2,7 @@
 id: Task-001
 title: "FR-021 — UserTeamAccess, TeamAuthorizationService, Cedar fail-closed fix, and auth hardening"
 type: Task
-status: todo
+status: done
 track: A
 priority: P0
 relationships:
@@ -24,14 +24,14 @@ Build the foundational per-team authorization layer across backend and CDK AuthS
 
 ## Subtasks
 
-- [ ] Remove untrusted `x-user-email` fallback from production JWT branch in `backend/src/lib/auth.ts` (`FR-020-AC-4`).
-- [ ] Add ElectroDB `UserTeamAccessEntity` (`pk: organizationId`, `sk: userId + teamId`, `gsi1: organizationId + teamId`, `status: 'active' | 'revoked'`, `linkedCoachId`, `revokedAt`, `revokedByUserId`) and optional `userId` on `CoachEntity`.
-- [ ] Implement `UserTeamAccessRepository` port + DynamoDB adapter (`listByUser`, `listByTeam`, `upsert`, `softRevoke` — single `Query`, zero `Scan`) (`NFR-006-AC-1`).
-- [ ] Implement `TeamAuthorizationService` resolving `maxRank(orgRole, activeTeamRoles[teamId])` and applying legacy `custom:teamId` fallback **only** when zero `UserTeamAccess` rows of any status exist (`FR-021-AC-4`, `FR-021-AC-5`, `NFR-006-AC-3`).
-- [ ] Update `backend/src/lib/authorize.ts` and `backend/src/lib/middleware.ts` to replace standalone global `requireRole` on team routes with `requireTeamRole` / `requirePermission` constructing `SquadLogic::User` with `parents = [resolvedRoleForTeam]` and `teamId = targetTeamId`.
-- [ ] Remove `principal.teamId == "" || resource.teamId == ""` wildcard from all team-scoped Cedar policies in `infra/lib/auth-stack.ts` and `backend/src/adapters/local-cedar-policy-adapter.ts` (`FR-021-AC-2`, `FR-021-AC-3`).
-- [ ] Extend `GET /onboarding/status` to return `orgRole`, `teamMemberships`, and same-org `pendingInvitations`, and add `GET /teams/:teamId/access`, `PUT /teams/:teamId/access/:userId`, `DELETE /teams/:teamId/access/:userId` with anti-escalation & self-lockout checks (`FR-021-AC-5`, `FR-021-AC-6`).
-- [ ] Write backend & CDK unit tests with `trace("FR-021-AC-*")` and `trace("NFR-006-AC-*")` maintaining `>= 95%` coverage.
+- [x] Remove untrusted `x-user-email` fallback from production JWT branch in `backend/src/lib/auth.ts` (`FR-020-AC-4`).
+- [x] Add ElectroDB `UserTeamAccessEntity` (`pk: organizationId`, `sk: userId + teamId`, `gsi1: organizationId + teamId`, `status: 'active' | 'revoked'`, `linkedCoachId`, `revokedAt`, `revokedByUserId`) and optional `userId` on `CoachEntity`.
+- [x] Implement `UserTeamAccessRepository` port + DynamoDB adapter (`listByUser`, `listByTeam`, `upsert`, `softRevoke` — single `Query`, zero `Scan`) (`NFR-006-AC-1`).
+- [x] Implement `TeamAuthorizationService` resolving `maxRank(orgRole, activeTeamRoles[teamId])` and applying legacy `custom:teamId` fallback **only** when zero `UserTeamAccess` rows of any status exist (`FR-021-AC-4`, `FR-021-AC-5`, `NFR-006-AC-3`).
+- [x] Update `backend/src/lib/authorize.ts` and `backend/src/lib/middleware.ts` to replace standalone global `requireRole` on team routes with `requireTeamRole` / `requirePermission` constructing `SquadLogic::User` with `parents = [resolvedRoleForTeam]` and `teamId = targetTeamId`.
+- [x] Remove `principal.teamId == "" || resource.teamId == ""` wildcard from all team-scoped Cedar policies in `infra/lib/auth-stack.ts` and `backend/src/adapters/local-cedar-policy-adapter.ts` (`FR-021-AC-2`, `FR-021-AC-3`).
+- [x] Extend `GET /onboarding/status` to return `orgRole`, `teamMemberships`, and same-org `pendingInvitations`, and add `GET /teams/:teamId/access`, `PUT /teams/:teamId/access/:userId`, `DELETE /teams/:teamId/access/:userId` with anti-escalation & self-lockout checks (`FR-021-AC-5`, `FR-021-AC-6`).
+- [x] Write backend & CDK unit tests with `trace("FR-021-AC-*")` and `trace("NFR-006-AC-*")` maintaining `>= 95%` coverage.
 
 ## Deliverables
 

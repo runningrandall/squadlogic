@@ -38,7 +38,7 @@ describe('CoachEntity', () => {
 
   it('has optional attributes', () => {
     const attributes = CoachEntity.schema.attributes;
-    const optionalAttrs = ['phone', 'notes'];
+    const optionalAttrs = ['phone', 'notes', 'userId'];
     for (const attr of optionalAttrs) {
       expect(attributes).toHaveProperty(attr);
     }
