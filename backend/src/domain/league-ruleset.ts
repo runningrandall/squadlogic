@@ -409,6 +409,8 @@ export const BUILT_IN_LEAGUE_PRESETS: readonly LeagueRulesetPreset[] = [
   },
 ];
 
+export const DEFAULT_LEAGUE_PRESET_ID = 'utah-nica';
+
 export function getBuiltInLeaguePreset(presetId: string): LeagueRulesetPreset | null {
   const normalized = presetId.trim().toLowerCase();
   const preset = BUILT_IN_LEAGUE_PRESETS.find((item) => item.presetId === normalized);
@@ -416,11 +418,15 @@ export function getBuiltInLeaguePreset(presetId: string): LeagueRulesetPreset | 
   return structuredClone(preset);
 }
 
+export function getDefaultLeaguePreset(): LeagueRulesetPreset {
+  return getBuiltInLeaguePreset(DEFAULT_LEAGUE_PRESET_ID)!;
+}
+
 export function buildDefaultLeagueRuleset(
   organizationId: string,
   teamId: string = ORG_DEFAULT_TEAM_ID,
 ): LeagueRuleset {
-  const utah = getBuiltInLeaguePreset('utah-nica')!;
+  const utah = getDefaultLeaguePreset();
   return {
     organizationId,
     teamId,

@@ -5,9 +5,11 @@ import { CoachDynamoRepository } from '../../adapters/coach-dynamo-repository.js
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { GroupDynamoRepository } from '../../adapters/group-dynamo-repository.js';
 import { GroupMemberDynamoRepository } from '../../adapters/group-member-dynamo-repository.js';
+import { LeagueRulesetDynamoRepository } from '../../adapters/league-ruleset-dynamo-repository.js';
 import { RiderActivityDynamoRepository } from '../../adapters/rider-activity-dynamo-repository.js';
 import { SkillAssessmentDynamoRepository } from '../../adapters/skill-assessment-dynamo-repository.js';
 import { TimeTrialDynamoRepository } from '../../adapters/time-trial-dynamo-repository.js';
+import { LeagueRulesetService } from '../../application/league-ruleset-service.js';
 import { RideGroupBoardService } from '../../application/ride-group-board-service.js';
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
@@ -21,8 +23,8 @@ const MoveAthleteSchema = z.object({
 
 const UpdateLeadersSchema = z.object({
   leaderCoachIds: z.array(z.string().min(1)),
-  targetRatio: z.number().int().min(1).max(20).optional(),
-  minLeaders: z.number().int().min(1).max(10).optional(),
+  targetRatio: z.number().int().min(2).max(20).optional(),
+  minLeaders: z.number().int().min(2).max(6).optional(),
   sortOrder: z.number().int().min(0).max(100).optional(),
 });
 
@@ -36,6 +38,7 @@ function createBoardService(): RideGroupBoardService {
     new SkillAssessmentDynamoRepository(),
     new EventBridgePublisher(),
     new RiderActivityDynamoRepository(),
+    new LeagueRulesetService(new LeagueRulesetDynamoRepository()),
   );
 }
 

@@ -277,6 +277,22 @@ describe('SetupChecklistService', () => {
     expect(step.warning).toContain('1 ride group needs at least 2 assigned leaders (Devo)');
   });
 
+  it('respects per-group minLeaders above 2 and clamps legacy minLeaders < 2 to 2', async () => {
+    groupRepo.listByTeam.mockResolvedValue({
+      items: [
+        makeGroup({ groupId: 'g1', name: 'Varsity', minLeaders: 3, leaderCoachIds: ['c1', 'c2'] }),
+        makeGroup({ groupId: 'g2', name: 'Legacy', minLeaders: 1, leaderCoachIds: ['c1'] }),
+      ],
+    });
+
+    const result = await service.getTeamChecklist('org-1', 'team-1', NOW);
+    const step = result.steps.find((s) => s.id === 'ride_groups_ready')!;
+
+    expect(step.completed).toBe(false);
+    expect(step.metricSummary).toBe('2 ride groups · 0/2 meet Two-Adult Rule');
+    expect(step.warning).toContain('2 ride groups need at least 3 assigned leaders (Varsity, Legacy)');
+  });
+
   it('handles Teams config combinations (disabled, empty enabled, webhook-only, graph-only, both)', async () => {
     // Enabled with neither webhook nor Graph
     orgSecretsPort.getTeamsConfig.mockResolvedValueOnce({

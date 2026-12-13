@@ -58,6 +58,8 @@ interface RideGroupColumn {
 interface RideGroupBoard {
   teamId: string;
   latestTimeTrialName: string | null;
+  effectiveMaxRiderToLeaderRatio?: number;
+  effectiveMinLeadersPerGroup?: number;
   groups: RideGroupColumn[];
   unassignedAthletes: BoardRiderCard[];
   availableCoaches: BoardLeader[];
@@ -154,8 +156,6 @@ export default function RideGroupsBoardPage() {
       await api.post(`/teams/${teamId}/groups`, {
         name: newGroupName.trim(),
         sortOrder: (board?.groups.length ?? 0) + 1,
-        targetRatio: 6,
-        minLeaders: 2,
       });
       setNewGroupName('');
       await loadBoard();
@@ -178,13 +178,17 @@ export default function RideGroupsBoardPage() {
 
   if (!board) return null;
 
+  const activeRatio =
+    board.effectiveMaxRiderToLeaderRatio ?? board.groups[0]?.coverage.targetRatio;
+  const ratioLabel = activeRatio !== undefined ? `${activeRatio}:1` : 'Configured';
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Ride Group Board</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Drag riders between groups, enforce 6:1 leader coverage + 2-adult rule, and review TrailSync headcounts.
+            Drag riders between groups, enforce {ratioLabel} leader coverage + Two-Adult Rule, and review TrailSync headcounts.
             {board.latestTimeTrialName ? ` Latest TT: ${board.latestTimeTrialName}.` : ''}
           </p>
         </div>
@@ -231,7 +235,7 @@ export default function RideGroupsBoardPage() {
           <div className="text-2xl font-bold text-purple-700 mt-1">{board.trailSyncSummary.totalHeadcount}</div>
         </div>
         <div className="rounded-xl bg-white border border-gray-200 p-4">
-          <div className="text-xs font-medium text-gray-500 uppercase">6:1 Ratio Compliant</div>
+          <div className="text-xs font-medium text-gray-500 uppercase">{ratioLabel} Ratio Compliant</div>
           <div
             className={`text-2xl font-bold mt-1 ${
               board.trailSyncSummary.groupsCompliant === board.trailSyncSummary.totalGroups
@@ -264,7 +268,8 @@ export default function RideGroupsBoardPage() {
               <div>
                 <h2 className="text-lg font-bold text-gray-900">{col.group.name}</h2>
                 <div className="text-xs text-gray-500">
-                  {col.coverage.riderCount} riders · {col.coverage.leaderCount} leaders · TrailSync:{' '}
+                  {col.coverage.riderCount} riders · {col.coverage.leaderCount} leaders · Max{' '}
+                  {col.coverage.targetRatio}:1 · TrailSync:{' '}
                   <strong>{col.coverage.headcountForTrailSync}</strong>
                 </div>
               </div>
