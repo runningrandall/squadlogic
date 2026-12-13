@@ -3,8 +3,10 @@ import { AthleteDynamoRepository } from '../../adapters/athlete-dynamo-repositor
 import { AttendanceDynamoRepository } from '../../adapters/attendance-dynamo-repository.js';
 import { GroupDynamoRepository } from '../../adapters/group-dynamo-repository.js';
 import { GroupMemberDynamoRepository } from '../../adapters/group-member-dynamo-repository.js';
+import { LeagueRulesetDynamoRepository } from '../../adapters/league-ruleset-dynamo-repository.js';
 import { PracticeEventDynamoRepository } from '../../adapters/practice-event-dynamo-repository.js';
 import { PracticeTemplateDynamoRepository } from '../../adapters/practice-template-dynamo-repository.js';
+import { LeagueRulesetService } from '../../application/league-ruleset-service.js';
 import { PracticePlanningService } from '../../application/practice-planning-service.js';
 import {
   ApplyTemplateToEventSchema,
@@ -26,6 +28,7 @@ function createPracticePlanningService(): PracticePlanningService {
     new GroupDynamoRepository(),
     new GroupMemberDynamoRepository(),
     new AthleteDynamoRepository(),
+    new LeagueRulesetService(new LeagueRulesetDynamoRepository()),
   );
 }
 

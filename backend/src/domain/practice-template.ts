@@ -159,7 +159,7 @@ export const BUILT_IN_NICA_TEMPLATES: readonly PracticeTemplate[] = [
       },
     ],
     safetyNotes:
-      'Conduct grass/gravel cone drills away from parking lot vehicle lanes. Enforce NICA Two-Adult Rule and 6:1 rider-to-leader ratio before rolling onto singletrack.',
+      "Conduct grass/gravel cone drills away from parking lot vehicle lanes. Enforce the Two-Adult Rule and the team's configured rider-to-leader ratio before rolling onto singletrack.",
     createdBy: 'NICA Starter Library',
     isBuiltIn: true,
     createdAt: BUILT_IN_TIMESTAMP,
@@ -475,7 +475,7 @@ export const BUILT_IN_NICA_TEMPLATES: readonly PracticeTemplate[] = [
       },
     ],
     safetyNotes:
-      'Confirm TrailSync reservation and verify every squad meets NICA Two-Adult Rule and 6:1 ratio before leaving the trailhead. Carry extra water on hot days.',
+      "Confirm TrailSync reservation and verify every squad meets the Two-Adult Rule and the team's configured rider-to-leader ratio before leaving the trailhead. Carry extra water on hot days.",
     createdBy: 'NICA Starter Library',
     isBuiltIn: true,
     createdAt: BUILT_IN_TIMESTAMP,

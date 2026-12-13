@@ -6,6 +6,7 @@ import {
 } from '../../../domain/league-ruleset.js';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
+import { trace } from '../../../test-utils/trace.js';
 
 const mockService = {
   listPresets: vi.fn(),
@@ -208,5 +209,39 @@ describe('LeagueRuleset routes', () => {
       headers: rideLeaderHeaders,
     });
     expect(forbidden.statusCode).toBe(403);
+  });
+
+  it('enforces maxRiderToLeaderRatio [2, 20] and minLeadersPerGroup [2, 6] boundaries', async () => {
+    trace("FR-022-AC-4");
+    mockService.upsertRuleset.mockResolvedValue(sampleRuleset);
+
+    for (const valid of [
+      { ...samplePreset, maxRiderToLeaderRatio: 2, minLeadersPerGroup: 2 },
+      { ...samplePreset, maxRiderToLeaderRatio: 20, minLeadersPerGroup: 6 },
+    ]) {
+      const ok = await app.inject({
+        method: 'PUT',
+        url: '/teams/team-1/league-ruleset',
+        headers: teamAdminHeaders,
+        payload: valid,
+      });
+      expect(ok.statusCode).toBe(200);
+    }
+
+    for (const invalid of [
+      { ...samplePreset, maxRiderToLeaderRatio: 1 },
+      { ...samplePreset, maxRiderToLeaderRatio: 21 },
+      { ...samplePreset, maxRiderToLeaderRatio: 4.5 },
+      { ...samplePreset, minLeadersPerGroup: 1 },
+      { ...samplePreset, minLeadersPerGroup: 7 },
+    ]) {
+      const bad = await app.inject({
+        method: 'PUT',
+        url: '/teams/team-1/league-ruleset',
+        headers: teamAdminHeaders,
+        payload: invalid,
+      });
+      expect(bad.statusCode).toBe(400);
+    }
   });
 });

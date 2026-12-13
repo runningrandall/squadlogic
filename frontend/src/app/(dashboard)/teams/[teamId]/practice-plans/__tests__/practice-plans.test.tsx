@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { trace } from '@/lib/quoin-trace';
 import PracticePlansPage, {
   type PracticeTemplate,
   type TeamAttendanceStreaksReport,
@@ -354,5 +355,73 @@ describe('PracticePlansPage', () => {
     expect(screen.getByText(/Liam Chen/i)).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(screen.getByText('60%')).toBeInTheDocument();
+  });
+
+  it('renders 8:1 dynamic ratio labels and zero hardcoded 6:1 strings for an 8:1 team ruleset', async () => {
+    trace("FR-022-AC-5");
+    const eightToOneForecast: TeamTurnoutForecast = {
+      ...sampleForecast,
+      effectiveMaxRiderToLeaderRatio: 8,
+      effectiveMinLeadersPerGroup: 2,
+      upcomingEvents: [
+        {
+          ...sampleForecast.upcomingEvents[0],
+          status: 'warning',
+          teamMaxRiderCapacity: 24,
+          groups: [
+            {
+              groupId: 'grp-1',
+              groupName: 'CX Varsity',
+              rosterCount: 22,
+              expectedRiders: 18,
+              assignedLeaders: 2,
+              minLeaders: 2,
+              targetRatio: 8,
+              maxRiderCapacity: 16,
+              additionalLeadersNeeded: 1,
+              meetsTwoAdultRule: true,
+              meetsRatio: false,
+            },
+          ],
+          alerts: [
+            {
+              code: 'RATIO_EXCEEDED',
+              severity: 'warning',
+              scope: 'group',
+              groupId: 'grp-1',
+              groupName: 'CX Varsity',
+              additionalLeadersNeeded: 1,
+              message:
+                'CX Varsity forecasted for 18 riders with 2 leader(s) (exceeds 8:1 capacity of 16; +1 leader(s) needed).',
+            },
+          ],
+        },
+      ],
+    };
+
+    mockApi.get.mockImplementation((path: string) => {
+      if (path.startsWith('/practice-templates')) {
+        return Promise.resolve({ items: [customTemplate], customCount: 1, builtInCount: 0 });
+      }
+      if (path.startsWith('/teams/team-1/turnout-forecast')) {
+        return Promise.resolve(eightToOneForecast);
+      }
+      if (path === '/teams/team-1/attendance-streaks') {
+        return Promise.resolve(sampleStreaks);
+      }
+      return Promise.resolve({});
+    });
+
+    const { container } = render(<PracticePlansPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/pre-practice 8:1/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Turnout Forecast & Ratio Alerts/i }));
+    expect(screen.getByText('8:1 Ratio Warning')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '8:1 Ratio' })).toBeInTheDocument();
+    expect(screen.getByText(/exceeds 8:1 capacity of 16/i)).toBeInTheDocument();
+    expect(container.textContent).not.toContain('6:1');
   });
 });

@@ -225,11 +225,15 @@ export class SetupChecklistService {
       metricSummary: rosterMetricSummary,
     };
 
-    // 3. Ride Groups Ready (>= 1 active group AND every group has >= 2 leaders)
+    // 3. Ride Groups Ready (>= 1 active group AND every group meets its minLeaders >= 2)
     const activeGroups = groups.filter((g) => g.status === 'active');
     const understaffedGroups = activeGroups.filter(
-      (g) => (g.leaderCoachIds?.length ?? 0) < 2,
+      (g) => (g.leaderCoachIds?.length ?? 0) < Math.max(2, g.minLeaders ?? 2),
     );
+    const minLeadersRequired =
+      understaffedGroups.length > 0
+        ? Math.max(...understaffedGroups.map((g) => Math.max(2, g.minLeaders ?? 2)))
+        : 2;
     const compliantGroupsCount =
       activeGroups.length - understaffedGroups.length;
     const rideGroupsCompleted =
@@ -254,7 +258,7 @@ export class SetupChecklistService {
       metricSummary: rideGroupsMetricSummary,
       ...(understaffedGroups.length > 0
         ? {
-            warning: `Two-Adult Rule: ${understaffedGroups.length} ride ${pluralize(understaffedGroups.length, 'group needs', 'groups need')} at least 2 assigned leaders (${understaffedGroups.map((g) => g.name).join(', ')}).`,
+            warning: `Two-Adult Rule: ${understaffedGroups.length} ride ${pluralize(understaffedGroups.length, 'group needs', 'groups need')} at least ${minLeadersRequired} assigned leaders (${understaffedGroups.map((g) => g.name).join(', ')}).`,
           }
         : {}),
     };

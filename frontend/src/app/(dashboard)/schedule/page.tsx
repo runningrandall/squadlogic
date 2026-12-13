@@ -44,6 +44,7 @@ interface ForecastEventSummary {
 }
 
 interface TurnoutForecastSummary {
+  effectiveMaxRiderToLeaderRatio?: number;
   summary: {
     upcomingEventCount: number;
     criticalAlertCount: number;
@@ -185,6 +186,7 @@ export default function SchedulePage() {
   );
   const staffingAlertsTotal =
     (forecast?.summary.criticalAlertCount ?? 0) + (forecast?.summary.warningAlertCount ?? 0);
+  const activeRatio = forecast?.effectiveMaxRiderToLeaderRatio;
 
   const apiBase = process.env.NEXT_PUBLIC_API_URL ?? '';
   const icsUrl =
@@ -271,14 +273,16 @@ export default function SchedulePage() {
                 </span>
               ) : (
                 <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-semibold">
-                  6:1 &amp; Two-Adult Staffing OK
+                  {activeRatio !== undefined
+                    ? `${activeRatio}:1 & Two-Adult Staffing OK`
+                    : 'Ratio & Two-Adult Staffing OK'}
                 </span>
               )}
             </div>
             <p className="text-xs text-gray-700">
               {staffingAlertsTotal > 0
-                ? 'Upcoming practices have active NICA Two-Adult Rule or 6:1 rider-to-leader ratio alerts. Review staffing coverage before trailhead.'
-                : 'Browse NICA practice templates, track rider attendance streaks, and check upcoming turnout ratios.'}
+                ? `Upcoming practices have active Two-Adult Rule or ${activeRatio !== undefined ? `${activeRatio}:1 ` : ''}rider-to-leader ratio alerts. Review staffing coverage before trailhead.`
+                : 'Browse practice templates, track rider attendance streaks, and check upcoming turnout ratios.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

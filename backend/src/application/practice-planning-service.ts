@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import {
+  buildDefaultLeagueRuleset,
+  type EffectiveLeagueRulesetResult,
+} from '../domain/league-ruleset.js';
 import type { PracticeEvent } from '../domain/practice-event.js';
 import {
   BUILT_IN_NICA_TEMPLATES,
@@ -21,10 +25,16 @@ import type { PracticeEventRepository } from '../ports/practice-event-repository
 import type { PracticeTemplateRepository } from '../ports/practice-template-repository.js';
 
 const DEFAULT_ATTENDANCE_RATE = 0.75;
-const DEFAULT_TARGET_RATIO = 6;
 const DEFAULT_MIN_LEADERS = 2;
 const ROLLING_HISTORY_WINDOW = 8;
 const MS_PER_DAY = 86_400_000;
+
+export interface PracticeRulesetProvider {
+  getEffectiveRuleset(
+    organizationId: string,
+    teamId?: string,
+  ): Promise<EffectiveLeagueRulesetResult>;
+}
 
 export interface PracticeTemplateListResult {
   items: PracticeTemplate[];
@@ -114,6 +124,8 @@ export interface TeamTurnoutForecast {
   teamId: string;
   lookaheadDays: number;
   generatedAt: string;
+  effectiveMaxRiderToLeaderRatio: number;
+  effectiveMinLeadersPerGroup: number;
   activeRosterSize: number;
   historicalAttendanceRatePct: number;
   rateSource: 'historical_rolling' | 'default_75_pct';
@@ -138,6 +150,7 @@ export class PracticePlanningService {
     private readonly groupRepo: GroupRepository,
     private readonly groupMemberRepo: GroupMemberRepository,
     private readonly athleteRepo: AthleteRepository,
+    private readonly leagueRulesetService?: PracticeRulesetProvider,
   ) {}
 
   private async loadAllPages<T>(
@@ -430,7 +443,7 @@ export class PracticePlanningService {
     lookaheadDays = 21,
     now: Date = new Date(),
   ): Promise<TeamTurnoutForecast> {
-    const [events, athletes, groups] = await Promise.all([
+    const [events, athletes, groups, effectiveRulesetResult] = await Promise.all([
       this.loadAllPages((cursor) =>
         this.eventRepo.listByTeam(organizationId, teamId, { limit: 100, cursor }),
       ),
@@ -440,7 +453,22 @@ export class PracticePlanningService {
       this.loadAllPages((cursor) =>
         this.groupRepo.listByTeam(organizationId, teamId, { limit: 100, cursor }),
       ),
+      this.leagueRulesetService
+        ? this.leagueRulesetService.getEffectiveRuleset(organizationId, teamId)
+        : Promise.resolve({
+            ruleset: buildDefaultLeagueRuleset(organizationId, teamId),
+            source: 'default' as const,
+          }),
     ]);
+
+    const effectiveMaxRiderToLeaderRatio = Math.max(
+      2,
+      Math.min(20, effectiveRulesetResult.ruleset.maxRiderToLeaderRatio),
+    );
+    const effectiveMinLeadersPerGroup = Math.max(
+      DEFAULT_MIN_LEADERS,
+      effectiveRulesetResult.ruleset.minLeadersPerGroup,
+    );
 
     const activeAthletes = athletes.filter((a) => a.status === 'active');
     const activeAthleteIds = new Set(activeAthletes.map((a) => a.athleteId));
@@ -540,8 +568,14 @@ export class PracticePlanningService {
         const rosterCount = groupActiveRosterCounts[idx];
         const expectedRiders = Math.round(rosterCount * attendanceRate);
         const assignedLeaders = group.leaderCoachIds?.length ?? 0;
-        const minLeaders = Math.max(group.minLeaders ?? DEFAULT_MIN_LEADERS, DEFAULT_MIN_LEADERS);
-        const targetRatio = group.targetRatio ?? DEFAULT_TARGET_RATIO;
+        const minLeaders = Math.max(
+          DEFAULT_MIN_LEADERS,
+          group.minLeaders ?? effectiveMinLeadersPerGroup,
+        );
+        const targetRatio = Math.max(
+          2,
+          Math.min(20, group.targetRatio ?? effectiveMaxRiderToLeaderRatio),
+        );
         const maxRiderCapacity = assignedLeaders * targetRatio;
         const meetsTwoAdultRule = assignedLeaders >= minLeaders;
         const meetsRatio = expectedRiders <= maxRiderCapacity;
@@ -596,17 +630,17 @@ export class PracticePlanningService {
         };
       });
 
-      const teamMaxRiderCapacity = totalAssignedLeaders * DEFAULT_TARGET_RATIO;
+      const teamMaxRiderCapacity = totalAssignedLeaders * effectiveMaxRiderToLeaderRatio;
       let teamAdditionalLeaders = 0;
       if (expectedTotalRiders > teamMaxRiderCapacity) {
         teamAdditionalLeaders =
-          Math.ceil(expectedTotalRiders / DEFAULT_TARGET_RATIO) - totalAssignedLeaders;
+          Math.ceil(expectedTotalRiders / effectiveMaxRiderToLeaderRatio) - totalAssignedLeaders;
         alerts.push({
           code: 'TEAM_RATIO_EXCEEDED',
           severity: 'warning',
           scope: 'team',
           additionalLeadersNeeded: teamAdditionalLeaders,
-          message: `Team-wide turnout forecasted at ${expectedTotalRiders} riders vs ${totalAssignedLeaders} assigned ride leader(s) (6:1 capacity ${teamMaxRiderCapacity}; +${teamAdditionalLeaders} leader(s) needed).`,
+          message: `Team-wide turnout forecasted at ${expectedTotalRiders} riders vs ${totalAssignedLeaders} assigned ride leader(s) (${effectiveMaxRiderToLeaderRatio}:1 capacity ${teamMaxRiderCapacity}; +${teamAdditionalLeaders} leader(s) needed).`,
         });
       }
 
@@ -681,6 +715,8 @@ export class PracticePlanningService {
       teamId,
       lookaheadDays,
       generatedAt: now.toISOString(),
+      effectiveMaxRiderToLeaderRatio,
+      effectiveMinLeadersPerGroup,
       activeRosterSize: activeAthletes.length,
       historicalAttendanceRatePct: Math.round(attendanceRate * 100),
       rateSource,

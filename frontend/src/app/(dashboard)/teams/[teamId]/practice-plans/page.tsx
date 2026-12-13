@@ -95,6 +95,8 @@ export interface TeamTurnoutForecast {
   teamId: string;
   lookaheadDays: number;
   generatedAt: string;
+  effectiveMaxRiderToLeaderRatio?: number;
+  effectiveMinLeadersPerGroup?: number;
   activeRosterSize: number;
   historicalAttendanceRatePct: number;
   rateSource: 'historical_rolling' | 'default_75_pct';
@@ -430,6 +432,13 @@ export default function PracticePlansPage() {
   }
 
   const upcomingEvents = forecast?.upcomingEvents ?? [];
+  const activeRatio =
+    forecast?.effectiveMaxRiderToLeaderRatio ??
+    upcomingEvents[0]?.groups[0]?.targetRatio;
+  const ratioHeaderLabel =
+    activeRatio !== undefined ? `${activeRatio}:1 Ratio` : 'Staffing Ratio';
+  const ratioWarningLabel =
+    activeRatio !== undefined ? `${activeRatio}:1 Ratio Warning` : 'Ratio Warning';
 
   return (
     <div className="space-y-6">
@@ -446,7 +455,9 @@ export default function PracticePlansPage() {
             Practice Plans, Turnout Forecast &amp; Attendance Streaks
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            NICA skills templates, pre-practice 6:1 &amp; Two-Adult Rule staffing alerts, and rider attendance streaks.
+            {activeRatio !== undefined
+              ? `Skills templates, pre-practice ${activeRatio}:1 & Two-Adult Rule staffing alerts, and rider attendance streaks.`
+              : 'Skills templates, pre-practice rider-to-leader ratio & Two-Adult Rule staffing alerts, and rider attendance streaks.'}
           </p>
         </div>
 
@@ -1156,7 +1167,7 @@ export default function PracticePlansPage() {
                           {ev.status === 'critical'
                             ? 'Two-Adult Rule Alert'
                             : ev.status === 'warning'
-                              ? '6:1 Ratio Warning'
+                              ? ratioWarningLabel
                               : 'Staffing Ready'}
                         </span>
                         {ev.totalAdditionalLeadersNeeded > 0 && (
@@ -1237,7 +1248,7 @@ export default function PracticePlansPage() {
                             <th className="px-4 py-2.5">Expected Riders</th>
                             <th className="px-4 py-2.5">Leaders / Capacity</th>
                             <th className="px-4 py-2.5">Two-Adult Rule</th>
-                            <th className="px-4 py-2.5">6:1 Ratio</th>
+                            <th className="px-4 py-2.5">{ratioHeaderLabel}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1252,7 +1263,7 @@ export default function PracticePlansPage() {
                               </td>
                               <td className="px-4 py-2.5 text-gray-700">
                                 {grp.assignedLeaders} leader{grp.assignedLeaders === 1 ? '' : 's'} (cap{' '}
-                                {grp.maxRiderCapacity})
+                                {grp.maxRiderCapacity} · {grp.targetRatio}:1)
                               </td>
                               <td className="px-4 py-2.5">
                                 <span

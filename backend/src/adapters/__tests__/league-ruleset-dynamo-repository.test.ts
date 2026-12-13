@@ -104,6 +104,31 @@ describe('LeagueRulesetDynamoRepository', () => {
       createdAt: '',
       updatedAt: '',
     });
+
+    // Defensively clamps legacy out-of-range ratios on read
+    mockGetGo.mockResolvedValueOnce({
+      data: {
+        organizationId: 'org-1',
+        teamId: 'team-legacy',
+        leagueName: 'Legacy League',
+        maxRiderToLeaderRatio: 1,
+        minLeadersPerGroup: 1,
+      },
+    });
+    const legacyLow = await repo.get('org-1', 'team-legacy');
+    expect(legacyLow?.maxRiderToLeaderRatio).toBe(2);
+    expect(legacyLow?.minLeadersPerGroup).toBe(2);
+
+    mockGetGo.mockResolvedValueOnce({
+      data: {
+        organizationId: 'org-1',
+        teamId: 'team-high',
+        leagueName: 'High Ratio League',
+        maxRiderToLeaderRatio: 25,
+      },
+    });
+    const legacyHigh = await repo.get('org-1', 'team-high');
+    expect(legacyHigh?.maxRiderToLeaderRatio).toBe(20);
   });
 
   it('lists all rulesets for an organization on primary partition', async () => {

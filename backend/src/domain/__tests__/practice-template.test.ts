@@ -7,6 +7,7 @@ import {
   isBuiltInTemplateId,
   type PracticeTemplate,
 } from '../practice-template.js';
+import { trace } from '../../test-utils/trace.js';
 
 describe('practice-template domain', () => {
   it('ships 6 curated NICA built-in starter templates with real drills and cues', () => {
@@ -20,6 +21,19 @@ describe('practice-template domain', () => {
     }
     expect(isBuiltInTemplateId('custom-id')).toBe(false);
     expect(getBuiltInTemplateById('custom-id')).toBeNull();
+  });
+
+  it('contains zero hardcoded 6:1 ratio literals in built-in starter templates', () => {
+    trace("FR-022-AC-2");
+    for (const tpl of BUILT_IN_NICA_TEMPLATES) {
+      expect(JSON.stringify(tpl)).not.toContain('6:1');
+      const plan = buildSessionPlanFromTemplate(tpl);
+      expect(plan.coachNotes).not.toContain('6:1');
+    }
+    const neutral = getBuiltInTemplateById('nica-neutral-ready')!;
+    const endurance = getBuiltInTemplateById('nica-endurance-etiquette')!;
+    expect(neutral.safetyNotes).toContain("configured rider-to-leader ratio");
+    expect(endurance.safetyNotes).toContain("configured rider-to-leader ratio");
   });
 
   it('builds structured SessionPlan from a multi-drill template and single-drill/empty-drill templates', () => {

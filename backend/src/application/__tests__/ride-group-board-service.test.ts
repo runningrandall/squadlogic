@@ -1,12 +1,16 @@
 import { RideGroupBoardService } from '../ride-group-board-service.js';
+import { LeagueRulesetService } from '../league-ruleset-service.js';
+import { buildDefaultLeagueRuleset } from '../../domain/league-ruleset.js';
 import { NotFoundError } from '../../lib/errors.js';
 import type { AthleteRepository } from '../../ports/athlete-repository.js';
 import type { CoachRepository } from '../../ports/coach-repository.js';
 import type { EventPublisher } from '../../ports/event-publisher.js';
 import type { GroupMemberRepository } from '../../ports/group-member-repository.js';
 import type { GroupRepository } from '../../ports/group-repository.js';
+import type { LeagueRulesetRepository } from '../../ports/league-ruleset-repository.js';
 import type { SkillAssessmentRepository } from '../../ports/skill-assessment-repository.js';
 import type { TimeTrialRepository } from '../../ports/time-trial-repository.js';
+import { trace } from '../../test-utils/trace.js';
 
 const groupRepo: vi.Mocked<GroupRepository> = {
   create: vi.fn(),
@@ -289,5 +293,234 @@ describe('RideGroupBoardService', () => {
     expect(board.unassignedAthletes[0].stravaMiles7d).toBe(10);
     expect(board.unassignedAthletes[0].stravaMiles30d).toBe(10);
     expect(board.unassignedAthletes[0].stravaElevationFeet30d).toBe(1000);
+  });
+
+  it('evaluates group coverage using team active LeagueRuleset 8:1 ratio instead of hardcoded 6:1', async () => {
+    trace("FR-022-AC-1");
+    const rulesetRepo: vi.Mocked<LeagueRulesetRepository> = {
+      get: vi.fn().mockResolvedValueOnce({
+        ...buildDefaultLeagueRuleset('org-1', 't1'),
+        maxRiderToLeaderRatio: 8,
+        minLeadersPerGroup: 2,
+      }),
+      listByOrganization: vi.fn(),
+      upsert: vi.fn(),
+      delete: vi.fn(),
+    };
+    const rulesetService = new LeagueRulesetService(rulesetRepo);
+    const dynamicBoardService = new RideGroupBoardService(
+      groupRepo,
+      groupMemberRepo,
+      athleteRepo,
+      coachRepo,
+      timeTrialRepo,
+      skillRepo,
+      eventPublisher,
+      undefined,
+      rulesetService,
+    );
+
+    const sixteenAthletes = Array.from({ length: 16 }, (_, i) => ({
+      athleteId: `a-${i + 1}`,
+      organizationId: 'org-1',
+      firstName: `Rider${i + 1}`,
+      lastName: `Last${i + 1}`,
+      email: '',
+      phone: '',
+      dateOfBirth: null,
+      grade: 10,
+      positions: [],
+      jerseyNumber: null,
+      status: 'active' as const,
+      emergencyContactName: null,
+      emergencyContactPhone: null,
+      notes: null,
+      createdAt: '',
+      updatedAt: '',
+    }));
+
+    groupRepo.listByTeam.mockResolvedValueOnce({
+      items: [
+        {
+          groupId: 'g-cx',
+          teamId: 't1',
+          organizationId: 'org-1',
+          name: 'CX Varsity',
+          description: '',
+          aliases: [],
+          sortOrder: 1,
+          leaderCoachIds: ['c1', 'c2'],
+          status: 'active',
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+      cursor: undefined,
+    });
+    athleteRepo.listByOrganization.mockResolvedValueOnce({
+      items: sixteenAthletes,
+      cursor: undefined,
+    });
+    coachRepo.listByOrganization.mockResolvedValueOnce({
+      items: [
+        { coachId: 'c1', organizationId: 'org-1', firstName: 'Coach', lastName: 'One', email: 'c1@x.com', phone: '', certifications: [], specialties: [], status: 'active', notes: null, createdAt: '', updatedAt: '' },
+        { coachId: 'c2', organizationId: 'org-1', firstName: 'Coach', lastName: 'Two', email: 'c2@x.com', phone: '', certifications: [], specialties: [], status: 'active', notes: null, createdAt: '', updatedAt: '' },
+      ],
+      cursor: undefined,
+    });
+    timeTrialRepo.listByTeam.mockResolvedValueOnce({ items: [], cursor: undefined });
+    skillRepo.listByTeam.mockResolvedValueOnce({ items: [], cursor: undefined });
+    groupMemberRepo.listByGroup.mockResolvedValueOnce({
+      items: sixteenAthletes.map((a, idx) => ({
+        groupMemberId: `gm-${idx}`,
+        groupId: 'g-cx',
+        teamId: 't1',
+        organizationId: 'org-1',
+        athleteId: a.athleteId,
+        role: 'member' as const,
+        status: 'active' as const,
+        createdAt: '',
+        updatedAt: '',
+      })),
+      cursor: undefined,
+    });
+
+    const board = await dynamicBoardService.getBoard('org-1', 't1');
+    expect(board.effectiveMaxRiderToLeaderRatio).toBe(8);
+    expect(board.effectiveMinLeadersPerGroup).toBe(2);
+    expect(board.groups[0].coverage).toEqual(
+      expect.objectContaining({
+        riderCount: 16,
+        leaderCount: 2,
+        targetRatio: 8,
+        minLeaders: 2,
+        requiredLeaders: 2,
+        ratio: 8,
+        meetsRatio: true,
+        meetsTwoAdultRule: true,
+      }),
+    );
+  });
+
+  it('applies per-group 4:1 override while sibling uses team 8:1 and unconfigured orgs fall back cleanly', async () => {
+    trace("FR-022-AC-3");
+    const rulesetRepo: vi.Mocked<LeagueRulesetRepository> = {
+      get: vi.fn(),
+      listByOrganization: vi.fn(),
+      upsert: vi.fn(),
+      delete: vi.fn(),
+    };
+    const rulesetService = new LeagueRulesetService(rulesetRepo);
+    const dynamicBoardService = new RideGroupBoardService(
+      groupRepo,
+      groupMemberRepo,
+      athleteRepo,
+      coachRepo,
+      timeTrialRepo,
+      skillRepo,
+      eventPublisher,
+      undefined,
+      rulesetService,
+    );
+
+    const athletes = Array.from({ length: 12 }, (_, i) => ({
+      athleteId: `a-${i + 1}`,
+      organizationId: 'org-1',
+      firstName: `Rider${i + 1}`,
+      lastName: `Last${i + 1}`,
+      email: '',
+      phone: '',
+      dateOfBirth: null,
+      grade: 9,
+      positions: [],
+      jerseyNumber: null,
+      status: 'active' as const,
+      emergencyContactName: null,
+      emergencyContactPhone: null,
+      notes: null,
+      createdAt: '',
+      updatedAt: '',
+    }));
+
+    const coaches = [
+      { coachId: 'c1', organizationId: 'org-1', firstName: 'Coach', lastName: 'One', email: 'c1@x.com', phone: '', certifications: [], specialties: [], status: 'active' as const, notes: null, createdAt: '', updatedAt: '' },
+      { coachId: 'c2', organizationId: 'org-1', firstName: 'Coach', lastName: 'Two', email: 'c2@x.com', phone: '', certifications: [], specialties: [], status: 'active' as const, notes: null, createdAt: '', updatedAt: '' },
+    ];
+
+    // Team has 8:1 ruleset; group 1 overrides to 4:1 (10 riders / 2 leaders => non-compliant), sibling uses 8:1 (10 riders / 2 leaders => compliant)
+    rulesetRepo.get.mockResolvedValueOnce({
+      ...buildDefaultLeagueRuleset('org-1', 't1'),
+      maxRiderToLeaderRatio: 8,
+      minLeadersPerGroup: 2,
+    });
+    groupRepo.listByTeam.mockResolvedValueOnce({
+      items: [
+        { groupId: 'g-override', teamId: 't1', organizationId: 'org-1', name: 'Beginners', description: '', aliases: [], sortOrder: 1, targetRatio: 4, leaderCoachIds: ['c1', 'c2'], status: 'active', createdAt: '', updatedAt: '' },
+        { groupId: 'g-inherit', teamId: 't1', organizationId: 'org-1', name: 'Varsity', description: '', aliases: [], sortOrder: 2, leaderCoachIds: ['c1', 'c2'], status: 'active', createdAt: '', updatedAt: '' },
+      ],
+      cursor: undefined,
+    });
+    athleteRepo.listByOrganization.mockResolvedValueOnce({ items: athletes, cursor: undefined });
+    coachRepo.listByOrganization.mockResolvedValueOnce({ items: coaches, cursor: undefined });
+    timeTrialRepo.listByTeam.mockResolvedValueOnce({ items: [], cursor: undefined });
+    skillRepo.listByTeam.mockResolvedValueOnce({ items: [], cursor: undefined });
+    groupMemberRepo.listByGroup
+      .mockResolvedValueOnce({
+        items: athletes.slice(0, 10).map((a, idx) => ({
+          groupMemberId: `gm-o-${idx}`,
+          groupId: 'g-override',
+          teamId: 't1',
+          organizationId: 'org-1',
+          athleteId: a.athleteId,
+          role: 'member' as const,
+          status: 'active' as const,
+          createdAt: '',
+          updatedAt: '',
+        })),
+        cursor: undefined,
+      })
+      .mockResolvedValueOnce({
+        items: athletes.slice(0, 10).map((a, idx) => ({
+          groupMemberId: `gm-i-${idx}`,
+          groupId: 'g-inherit',
+          teamId: 't1',
+          organizationId: 'org-1',
+          athleteId: a.athleteId,
+          role: 'member' as const,
+          status: 'active' as const,
+          createdAt: '',
+          updatedAt: '',
+        })),
+        cursor: undefined,
+      });
+
+    const board = await dynamicBoardService.getBoard('org-1', 't1');
+    expect(board.effectiveMaxRiderToLeaderRatio).toBe(8);
+    expect(board.groups[0].coverage.targetRatio).toBe(4);
+    expect(board.groups[0].coverage.meetsRatio).toBe(false);
+    expect(board.groups[0].coverage.requiredLeaders).toBe(3);
+    expect(board.groups[1].coverage.targetRatio).toBe(8);
+    expect(board.groups[1].coverage.meetsRatio).toBe(true);
+    expect(board.groups[1].coverage.requiredLeaders).toBe(2);
+
+    // Unconfigured org (zero persisted ruleset rows) resolves cleanly via preset fallback without NaN
+    rulesetRepo.get.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    groupRepo.listByTeam.mockResolvedValueOnce({
+      items: [
+        { groupId: 'g-empty', teamId: 't2', organizationId: 'org-new', name: 'New Squad', description: '', aliases: [], sortOrder: 1, leaderCoachIds: ['c1', 'c2'], status: 'active', createdAt: '', updatedAt: '' },
+      ],
+      cursor: undefined,
+    });
+    athleteRepo.listByOrganization.mockResolvedValueOnce({ items: [], cursor: undefined });
+    coachRepo.listByOrganization.mockResolvedValueOnce({ items: coaches, cursor: undefined });
+    timeTrialRepo.listByTeam.mockResolvedValueOnce({ items: [], cursor: undefined });
+    skillRepo.listByTeam.mockResolvedValueOnce({ items: [], cursor: undefined });
+    groupMemberRepo.listByGroup.mockResolvedValueOnce({ items: [], cursor: undefined });
+
+    const fallbackBoard = await dynamicBoardService.getBoard('org-new', 't2');
+    expect(Number.isFinite(fallbackBoard.effectiveMaxRiderToLeaderRatio)).toBe(true);
+    expect(fallbackBoard.effectiveMaxRiderToLeaderRatio).toBeGreaterThanOrEqual(2);
+    expect(fallbackBoard.groups[0].coverage.meetsRatio).toBe(true);
+    expect(Number.isNaN(fallbackBoard.groups[0].coverage.requiredLeaders)).toBe(false);
   });
 });
