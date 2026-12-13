@@ -8,11 +8,17 @@ import { GroupMemberDynamoRepository } from '../../adapters/group-member-dynamo-
 import { LeagueRulesetDynamoRepository } from '../../adapters/league-ruleset-dynamo-repository.js';
 import { RiderActivityDynamoRepository } from '../../adapters/rider-activity-dynamo-repository.js';
 import { SkillAssessmentDynamoRepository } from '../../adapters/skill-assessment-dynamo-repository.js';
+import { TeamMemberDynamoRepository } from '../../adapters/team-member-dynamo-repository.js';
 import { TimeTrialDynamoRepository } from '../../adapters/time-trial-dynamo-repository.js';
 import { LeagueRulesetService } from '../../application/league-ruleset-service.js';
 import { RideGroupBoardService } from '../../application/ride-group-board-service.js';
-import { requireOrgContext, requireRole } from '../../lib/middleware.js';
+import { requireOrgContext } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
+import {
+  ALL_TEAM_READ_ROLES,
+  authorizeTeamAction,
+  MANAGER_ROLES,
+} from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
 
 const MoveAthleteSchema = z.object({
@@ -39,16 +45,9 @@ function createBoardService(): RideGroupBoardService {
     new EventBridgePublisher(),
     new RiderActivityDynamoRepository(),
     new LeagueRulesetService(new LeagueRulesetDynamoRepository()),
+    new TeamMemberDynamoRepository(),
   );
 }
-
-const MANAGER_ROLES = [
-  'SuperAdmin',
-  'OrgAdmin',
-  'OrgManager',
-  'TeamAdmin',
-  'TeamManager',
-] as const;
 
 export default async function rideGroupBoardRoutes(
   fastify: FastifyInstance,
@@ -63,6 +62,11 @@ export default async function rideGroupBoardRoutes(
       request: FastifyRequest<{ Params: { teamId: string } }>,
       reply,
     ) => {
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+      });
       const board = await service.getBoard(
         request.organizationId,
         request.params.teamId,
@@ -77,7 +81,11 @@ export default async function rideGroupBoardRoutes(
       request: FastifyRequest<{ Params: { teamId: string }; Body: unknown }>,
       reply,
     ) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Update',
+      });
       const dto = validate(MoveAthleteSchema, request.body);
       const result = await service.moveAthlete(
         request.organizationId,
@@ -97,12 +105,18 @@ export default async function rideGroupBoardRoutes(
       }>,
       reply,
     ) => {
-      await requireRole(...MANAGER_ROLES)(request);
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Update',
+        resourceId: request.params.groupId,
+      });
       const dto = validate(UpdateLeadersSchema, request.body);
       const group = await service.updateGroupLeaders(
         request.organizationId,
         request.params.groupId,
         dto,
+        request.params.teamId,
       );
       return success(reply, group);
     },

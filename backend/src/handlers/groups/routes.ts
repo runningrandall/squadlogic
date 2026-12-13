@@ -6,9 +6,16 @@ import {
   CreateGroupSchema,
   UpdateGroupSchema,
 } from '../../domain/group.js';
+import { requireOrgContext } from '../../lib/middleware.js';
 import { created, noContent, success } from '../../lib/response.js';
+import {
+  ALL_TEAM_READ_ROLES,
+  assertHasAnyEligibleRole,
+  authorizeTeamAction,
+  MANAGER_ROLES,
+  TEAM_ADMIN_ROLES,
+} from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
-import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 
 function createGroupService(): GroupService {
   const repository = new GroupDynamoRepository();
@@ -33,7 +40,11 @@ export default async function groupRoutes(
       }>,
       reply,
     ) => {
-      await requireRole('SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager')(request);
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Create',
+      });
       const dto = validate(CreateGroupSchema.omit({ teamId: true }), request.body);
       const group = await service.createGroup(
         request.organizationId,
@@ -53,6 +64,11 @@ export default async function groupRoutes(
       }>,
       reply,
     ) => {
+      await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+      });
       const { cursor, limit } = request.query;
       const result = await service.listGroupsByTeam(
         request.organizationId,
@@ -72,10 +88,17 @@ export default async function groupRoutes(
       request: FastifyRequest<{ Params: { groupId: string } }>,
       reply,
     ) => {
+      await assertHasAnyEligibleRole(request, ALL_TEAM_READ_ROLES);
       const group = await service.getGroup(
         request.organizationId,
         request.params.groupId,
       );
+      await authorizeTeamAction(request, {
+        teamId: group.teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+        resourceId: request.params.groupId,
+      });
       return success(reply, group);
     },
   );
@@ -89,7 +112,17 @@ export default async function groupRoutes(
       }>,
       reply,
     ) => {
-      await requireRole('SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager')(request);
+      await assertHasAnyEligibleRole(request, MANAGER_ROLES);
+      const existing = await service.getGroup(
+        request.organizationId,
+        request.params.groupId,
+      );
+      await authorizeTeamAction(request, {
+        teamId: existing.teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Update',
+        resourceId: request.params.groupId,
+      });
       const dto = validate(UpdateGroupSchema, request.body);
       const group = await service.updateGroup(
         request.organizationId,
@@ -106,7 +139,17 @@ export default async function groupRoutes(
       request: FastifyRequest<{ Params: { groupId: string } }>,
       reply,
     ) => {
-      await requireRole('SuperAdmin', 'OrgAdmin', 'TeamAdmin')(request);
+      await assertHasAnyEligibleRole(request, TEAM_ADMIN_ROLES);
+      const existing = await service.getGroup(
+        request.organizationId,
+        request.params.groupId,
+      );
+      await authorizeTeamAction(request, {
+        teamId: existing.teamId,
+        allowedRoles: TEAM_ADMIN_ROLES,
+        cedarAction: 'Delete',
+        resourceId: request.params.groupId,
+      });
       await service.deleteGroup(
         request.organizationId,
         request.params.groupId,

@@ -28,6 +28,9 @@ vi.mock('../../../adapters/practice-event-dynamo-repository.js', () => ({
 vi.mock('../../../adapters/secrets-manager-org-secrets-adapter.js', () => ({
   SecretsManagerOrgSecretsAdapter: vi.fn(),
 }));
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
+  TeamMemberDynamoRepository: vi.fn(),
+}));
 vi.mock('../../../application/setup-checklist-service.js', () => ({
   SetupChecklistService: vi.fn(() => mockService),
 }));
@@ -44,6 +47,7 @@ const orgAdminHeaders = {
 const rideLeaderHeaders = {
   'x-user-role': 'RideLeader',
   'x-organization-id': 'org-1',
+  'x-team-id': 'team-1',
 };
 
 describe('SetupChecklist routes', () => {

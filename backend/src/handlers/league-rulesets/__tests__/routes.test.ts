@@ -33,8 +33,8 @@ vi.mock('../../../lib/dynamodb.js', () => ({
 const { default: leagueRulesetRoutes } = await import('../routes.js');
 
 const orgAdminHeaders = { 'x-user-role': 'OrgAdmin', 'x-organization-id': 'org-1' };
-const teamAdminHeaders = { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-1' };
-const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1' };
+const teamAdminHeaders = { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-1', 'x-team-id': 'team-1' };
+const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-team-id': 'team-1' };
 
 const samplePreset = getBuiltInLeaguePreset('junior-cx')!;
 const sampleRuleset = {
@@ -209,6 +209,28 @@ describe('LeagueRuleset routes', () => {
       headers: rideLeaderHeaders,
     });
     expect(forbidden.statusCode).toBe(403);
+
+    // Non-org admins targeting __org_default__ or ORG_DEFAULT get 403; OrgAdmin gets 400
+    const teamAdminOrgDefault = await app.inject({
+      method: 'DELETE',
+      url: '/teams/__org_default__/league-ruleset',
+      headers: teamAdminHeaders,
+    });
+    expect(teamAdminOrgDefault.statusCode).toBe(403);
+
+    const teamAdminOrgDefaultConst = await app.inject({
+      method: 'DELETE',
+      url: `/teams/${ORG_DEFAULT_TEAM_ID}/league-ruleset`,
+      headers: teamAdminHeaders,
+    });
+    expect(teamAdminOrgDefaultConst.statusCode).toBe(403);
+
+    const orgAdminOrgDefault = await app.inject({
+      method: 'DELETE',
+      url: '/teams/__org_default__/league-ruleset',
+      headers: orgAdminHeaders,
+    });
+    expect(orgAdminOrgDefault.statusCode).toBe(400);
   });
 
   it('enforces maxRiderToLeaderRatio [2, 20] and minLeadersPerGroup [2, 6] boundaries', async () => {

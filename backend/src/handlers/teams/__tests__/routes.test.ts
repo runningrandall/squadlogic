@@ -219,15 +219,31 @@ describe('Team routes', () => {
       );
     });
 
-    it('allows TeamAdmin to update', async () => {
+    it('allows TeamAdmin to update their assigned team and rejects other teams', async () => {
       mockService.updateTeam.mockResolvedValue(mockTeam);
       const res = await app.inject({
         method: 'PUT',
         url: '/teams/team-123',
-        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-123' },
+        headers: {
+          'x-user-role': 'TeamAdmin',
+          'x-organization-id': 'org-123',
+          'x-team-id': 'team-123',
+        },
         payload: { name: 'Updated' },
       });
       expect(res.statusCode).toBe(200);
+
+      const crossTeam = await app.inject({
+        method: 'PUT',
+        url: '/teams/team-other',
+        headers: {
+          'x-user-role': 'TeamAdmin',
+          'x-organization-id': 'org-123',
+          'x-team-id': 'team-123',
+        },
+        payload: { name: 'Updated' },
+      });
+      expect(crossTeam.statusCode).toBe(403);
     });
 
     it('rejects Athlete role with 403', async () => {

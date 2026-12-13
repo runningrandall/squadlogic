@@ -3,10 +3,15 @@ import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
 
 const mockService = {
+  getEvent: vi.fn(),
   syncBatch: vi.fn(),
   listByEvent: vi.fn(),
   getTrailheadPack: vi.fn(),
   listByAthlete: vi.fn(),
+};
+const mockTeamMemberRepo = {
+  listByMember: vi.fn(),
+  listByTeam: vi.fn(),
 };
 
 vi.mock('../../../adapters/attendance-dynamo-repository.js', () => ({ AttendanceDynamoRepository: vi.fn() }));
@@ -14,6 +19,9 @@ vi.mock('../../../adapters/practice-event-dynamo-repository.js', () => ({ Practi
 vi.mock('../../../adapters/group-dynamo-repository.js', () => ({ GroupDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/group-member-dynamo-repository.js', () => ({ GroupMemberDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({ AthleteDynamoRepository: vi.fn() }));
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
+  TeamMemberDynamoRepository: vi.fn(() => mockTeamMemberRepo),
+}));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({ EventBridgePublisher: vi.fn() }));
 vi.mock('../../../application/attendance-service.js', () => ({
   AttendanceService: vi.fn(() => mockService),
@@ -23,14 +31,19 @@ vi.mock('../../../lib/eventbridge.js', () => ({ putEvent: vi.fn(), eventBridgeCl
 
 const { default: attendanceRoutes } = await import('../routes.js');
 
-const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-user-id': 'rl-1' };
-const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1' };
+const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-user-id': 'rl-1', 'x-team-id': 'team-1' };
+const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1', 'x-team-id': 'team-1' };
 
 describe('Attendance routes', () => {
   let app: ReturnType<typeof Fastify>;
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockService.getEvent.mockResolvedValue({ eventId: 'ev-1', teamId: 'team-1' });
+    mockTeamMemberRepo.listByMember.mockResolvedValue({
+      items: [{ teamMemberId: 'tm-1', teamId: 'team-1', organizationId: 'org-1', memberId: 'a1', memberType: 'athlete', role: 'player', status: 'active' }],
+      cursor: undefined,
+    });
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);

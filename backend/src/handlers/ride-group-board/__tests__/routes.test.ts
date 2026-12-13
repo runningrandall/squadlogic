@@ -17,6 +17,7 @@ vi.mock('../../../adapters/time-trial-dynamo-repository.js', () => ({ TimeTrialD
 vi.mock('../../../adapters/skill-assessment-dynamo-repository.js', () => ({ SkillAssessmentDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/rider-activity-dynamo-repository.js', () => ({ RiderActivityDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/league-ruleset-dynamo-repository.js', () => ({ LeagueRulesetDynamoRepository: vi.fn() }));
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({ TeamMemberDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({ EventBridgePublisher: vi.fn() }));
 vi.mock('../../../application/league-ruleset-service.js', () => ({ LeagueRulesetService: vi.fn() }));
 vi.mock('../../../application/ride-group-board-service.js', () => ({
@@ -28,7 +29,7 @@ vi.mock('../../../lib/eventbridge.js', () => ({ putEvent: vi.fn(), eventBridgeCl
 const { default: rideGroupBoardRoutes } = await import('../routes.js');
 
 const adminHeaders = { 'x-user-role': 'OrgAdmin', 'x-organization-id': 'org-1' };
-const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1' };
+const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-team-id': 't1' };
 
 describe('RideGroupBoard routes', () => {
   let app: ReturnType<typeof Fastify>;

@@ -13,9 +13,14 @@ const mockChallengeService = {
 
 const mockCompletionService = {
   markCompleted: vi.fn(),
+  getCompletion: vi.fn(),
   listByChallenge: vi.fn(),
   listByGroup: vi.fn(),
   removeCompletion: vi.fn(),
+};
+
+const mockGroupRepo = {
+  getById: vi.fn(),
 };
 
 vi.mock('../../../adapters/challenge-dynamo-repository.js', () => ({
@@ -24,6 +29,10 @@ vi.mock('../../../adapters/challenge-dynamo-repository.js', () => ({
 
 vi.mock('../../../adapters/challenge-completion-dynamo-repository.js', () => ({
   ChallengeCompletionDynamoRepository: vi.fn(),
+}));
+
+vi.mock('../../../adapters/group-dynamo-repository.js', () => ({
+  GroupDynamoRepository: vi.fn(() => mockGroupRepo),
 }));
 
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
@@ -93,6 +102,13 @@ describe('Challenge routes', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockChallengeService.getChallenge.mockResolvedValue(mockChallenge);
+    mockCompletionService.getCompletion.mockResolvedValue(mockCompletion);
+    mockGroupRepo.getById.mockResolvedValue({
+      groupId: 'group-456',
+      teamId: 'team-456',
+      organizationId: 'org-789',
+    });
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);
@@ -144,7 +160,7 @@ describe('Challenge routes', () => {
       const res = await app.inject({
         method: 'POST',
         url: '/teams/team-456/challenges',
-        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-789' },
+        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-789', 'x-team-id': 'team-456' },
         payload: { title: 'Defense Drill' },
       });
       expect(res.statusCode).toBe(201);
@@ -155,7 +171,7 @@ describe('Challenge routes', () => {
       const res = await app.inject({
         method: 'POST',
         url: '/teams/team-456/challenges',
-        headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-789' },
+        headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-789', 'x-team-id': 'team-456' },
         payload: { title: 'Test' },
       });
       expect(res.statusCode).toBe(201);
@@ -292,7 +308,7 @@ describe('Challenge routes', () => {
       const res = await app.inject({
         method: 'DELETE',
         url: '/challenges/challenge-123',
-        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-789' },
+        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-789', 'x-team-id': 'team-456' },
       });
       expect(res.statusCode).toBe(204);
     });
@@ -354,7 +370,7 @@ describe('Challenge routes', () => {
       const res = await app.inject({
         method: 'POST',
         url: '/challenges/challenge-123/completions',
-        headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-789' },
+        headers: { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-789', 'x-team-id': 'team-456' },
         payload: {
           groupId: 'group-456',
         },
@@ -461,7 +477,7 @@ describe('Challenge routes', () => {
       const res = await app.inject({
         method: 'DELETE',
         url: '/challenge-completions/comp-123',
-        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-789' },
+        headers: { 'x-user-role': 'TeamAdmin', 'x-organization-id': 'org-789', 'x-team-id': 'team-456' },
       });
       expect(res.statusCode).toBe(204);
     });

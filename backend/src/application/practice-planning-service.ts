@@ -17,12 +17,14 @@ import {
   type UpdatePracticeTemplateDto,
 } from '../domain/practice-template.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
+import { loadTeamActiveMemberIds } from '../lib/team-scoping.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { AttendanceRepository } from '../ports/attendance-repository.js';
 import type { GroupMemberRepository } from '../ports/group-member-repository.js';
 import type { GroupRepository } from '../ports/group-repository.js';
 import type { PracticeEventRepository } from '../ports/practice-event-repository.js';
 import type { PracticeTemplateRepository } from '../ports/practice-template-repository.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 
 const DEFAULT_ATTENDANCE_RATE = 0.75;
 const DEFAULT_MIN_LEADERS = 2;
@@ -151,7 +153,16 @@ export class PracticePlanningService {
     private readonly groupMemberRepo: GroupMemberRepository,
     private readonly athleteRepo: AthleteRepository,
     private readonly leagueRulesetService?: PracticeRulesetProvider,
+    private readonly teamMemberRepo?: TeamMemberRepository,
   ) {}
+
+  async getEvent(organizationId: string, eventId: string): Promise<PracticeEvent> {
+    const event = await this.eventRepo.getById(organizationId, eventId);
+    if (!event) {
+      throw new NotFoundError(`PracticeEvent ${eventId} not found`);
+    }
+    return event;
+  }
 
   private async loadAllPages<T>(
     fetchPage: (cursor?: string) => Promise<{ items: T[]; cursor?: string }>,
@@ -302,7 +313,7 @@ export class PracticePlanningService {
     teamId: string,
     now: Date = new Date(),
   ): Promise<TeamAttendanceStreaksReport> {
-    const [events, athletes, groups] = await Promise.all([
+    const [events, athletes, groups, teamMemberIds] = await Promise.all([
       this.loadAllPages((cursor) =>
         this.eventRepo.listByTeam(organizationId, teamId, { limit: 100, cursor }),
       ),
@@ -312,9 +323,16 @@ export class PracticePlanningService {
       this.loadAllPages((cursor) =>
         this.groupRepo.listByTeam(organizationId, teamId, { limit: 100, cursor }),
       ),
+      this.teamMemberRepo
+        ? loadTeamActiveMemberIds(this.teamMemberRepo, organizationId, teamId)
+        : Promise.resolve(null),
     ]);
 
-    const activeAthletes = athletes.filter((a) => a.status === 'active');
+    const activeAthletes = athletes.filter(
+      (a) =>
+        a.status === 'active' &&
+        (!teamMemberIds || teamMemberIds.athleteIds.has(a.athleteId)),
+    );
     const activeGroups = groups.filter((g) => g.status === 'active');
 
     const groupMemberLists = await Promise.all(
@@ -443,7 +461,7 @@ export class PracticePlanningService {
     lookaheadDays = 21,
     now: Date = new Date(),
   ): Promise<TeamTurnoutForecast> {
-    const [events, athletes, groups, effectiveRulesetResult] = await Promise.all([
+    const [events, athletes, groups, effectiveRulesetResult, teamMemberIds] = await Promise.all([
       this.loadAllPages((cursor) =>
         this.eventRepo.listByTeam(organizationId, teamId, { limit: 100, cursor }),
       ),
@@ -459,6 +477,9 @@ export class PracticePlanningService {
             ruleset: buildDefaultLeagueRuleset(organizationId, teamId),
             source: 'default' as const,
           }),
+      this.teamMemberRepo
+        ? loadTeamActiveMemberIds(this.teamMemberRepo, organizationId, teamId)
+        : Promise.resolve(null),
     ]);
 
     const effectiveMaxRiderToLeaderRatio = Math.max(
@@ -470,7 +491,11 @@ export class PracticePlanningService {
       effectiveRulesetResult.ruleset.minLeadersPerGroup,
     );
 
-    const activeAthletes = athletes.filter((a) => a.status === 'active');
+    const activeAthletes = athletes.filter(
+      (a) =>
+        a.status === 'active' &&
+        (!teamMemberIds || teamMemberIds.athleteIds.has(a.athleteId)),
+    );
     const activeAthleteIds = new Set(activeAthletes.map((a) => a.athleteId));
     const activeGroups = groups
       .filter((g) => g.status === 'active')

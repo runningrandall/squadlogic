@@ -3,6 +3,7 @@ import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
 
 const mockService = {
+  getEvent: vi.fn(),
   listTemplates: vi.fn(),
   createTemplate: vi.fn(),
   cloneTemplate: vi.fn(),
@@ -31,6 +32,9 @@ vi.mock('../../../adapters/group-member-dynamo-repository.js', () => ({
 vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({
   AthleteDynamoRepository: vi.fn(),
 }));
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
+  TeamMemberDynamoRepository: vi.fn(),
+}));
 vi.mock('../../../adapters/league-ruleset-dynamo-repository.js', () => ({
   LeagueRulesetDynamoRepository: vi.fn(),
 }));
@@ -48,11 +52,13 @@ const managerHeaders = {
   'x-user-role': 'TeamManager',
   'x-organization-id': 'org-1',
   'x-user-id': 'coach-1',
+  'x-team-id': 'team-1',
 };
 const rideLeaderHeaders = {
   'x-user-role': 'RideLeader',
   'x-organization-id': 'org-1',
   'x-user-id': 'leader-1',
+  'x-team-id': 'team-1',
 };
 
 const validTemplatePayload = {
@@ -77,6 +83,7 @@ describe('PracticePlanning routes', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockService.getEvent.mockResolvedValue({ eventId: 'ev-1', teamId: 'team-1' });
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);
