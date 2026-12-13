@@ -237,7 +237,10 @@ export class InfraStack extends cdk.Stack {
       new iam.PolicyStatement({
         actions: [
           'cognito-idp:AdminUpdateUserAttributes',
+          'cognito-idp:AdminDeleteUserAttributes',
           'cognito-idp:AdminAddUserToGroup',
+          'cognito-idp:AdminRemoveUserFromGroup',
+          'cognito-idp:AdminListGroupsForUser',
           'cognito-idp:AdminGetUser',
           'cognito-idp:ListUsers',
         ],
