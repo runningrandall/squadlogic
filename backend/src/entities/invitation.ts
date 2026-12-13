@@ -29,6 +29,31 @@ export const InvitationEntity = new Entity(
         type: 'string',
         required: false,
       },
+      orgRole: {
+        type: ['OrgAdmin', 'OrgManager', 'OrgUser'] as const,
+        required: false,
+      },
+      teamAssignments: {
+        type: 'list',
+        items: {
+          type: 'map',
+          properties: {
+            teamId: {
+              type: 'string',
+              required: true,
+            },
+            teamName: {
+              type: 'string',
+              required: true,
+            },
+            role: {
+              type: ['TeamAdmin', 'TeamManager', 'RideLeader', 'TeamUser'] as const,
+              required: true,
+            },
+          },
+        },
+        required: false,
+      },
       email: {
         type: 'string',
         required: false,

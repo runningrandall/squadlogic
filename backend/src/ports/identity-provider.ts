@@ -5,6 +5,8 @@ export interface AssignUserOrganizationParams {
   organizationId: string;
   teamId?: string;
   role: UserRole;
+  removeTeamIdAttribute?: boolean;
+  reconcileGroups?: boolean;
 }
 
 export interface ReconcileUserGroupsParams {

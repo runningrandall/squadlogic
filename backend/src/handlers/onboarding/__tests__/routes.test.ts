@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { TeamAuthorizationService } from '../../../application/team-authorization-service.js';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
 import { trace } from '../../../test-utils/trace.js';
@@ -20,6 +21,15 @@ vi.mock('../../../adapters/organization-dynamo-repository.js', () => ({
 }));
 vi.mock('../../../adapters/team-dynamo-repository.js', () => ({
   TeamDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/coach-dynamo-repository.js', () => ({
+  CoachDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
+  TeamMemberDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/user-team-access-dynamo-repository.js', () => ({
+  UserTeamAccessDynamoRepository: vi.fn(),
 }));
 vi.mock('../../../adapters/cognito-identity-adapter.js', () => ({
   CognitoIdentityAdapter: vi.fn(),
@@ -139,25 +149,44 @@ describe('Onboarding & Invitations routes', () => {
     expect(res.json()).toMatchObject({ role: 'OrgAdmin' });
   });
 
-  it('POST /onboarding/join joins an organization via code', async () => {
+  it('POST /onboarding/join passes userGroups and returns teamAssignments', async () => {
+    trace("FR-020-AC-1");
     mockService.acceptInvitation.mockResolvedValueOnce({
       organizationId: 'org-1',
       organizationName: 'Lehi MTB',
-      role: 'RideLeader',
+      role: 'TeamAdmin',
+      teamAssignments: [
+        { teamId: 'team-a', teamName: 'Team A', role: 'TeamAdmin' },
+        { teamId: 'team-b', teamName: 'Team B', role: 'RideLeader' },
+      ],
     });
 
     const res = await app.inject({
       method: 'POST',
       url: '/onboarding/join',
-      headers: { 'x-user-id': 'u-2', 'x-user-email': 'rl@example.com' },
+      headers: {
+        'x-user-id': 'u-2',
+        'x-user-email': 'maya@example.com',
+        'x-user-groups': 'RideLeader',
+      },
       payload: { code: 'LEHI-4K9M' },
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ organizationId: 'org-1', role: 'RideLeader' });
+    expect(res.json().teamAssignments).toHaveLength(2);
+    expect(mockService.acceptInvitation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u-2',
+        email: 'maya@example.com',
+        userGroups: ['RideLeader'],
+      }),
+      { code: 'LEHI-4K9M' },
+    );
   });
 
-  it('GET/POST/DELETE /invitations require org context and admin role', async () => {
+  it('GET/POST/DELETE /invitations enforce org context, expand access to TeamManager, and pass teamAccess', async () => {
+    trace("FR-019-AC-1");
+    trace("FR-019-AC-5");
     const noOrgRes = await app.inject({
       method: 'GET',
       url: '/invitations',
@@ -172,26 +201,60 @@ describe('Onboarding & Invitations routes', () => {
     });
     expect(lowRoleRes.statusCode).toBe(403);
 
+    // TeamManager is now permitted to call /invitations with subset scoping via teamAccess
     mockService.listInvitations.mockResolvedValueOnce([{ invitationId: 'inv-1' }]);
-    const listRes = await app.inject({
+    const tmListRes = await app.inject({
       method: 'GET',
       url: '/invitations',
-      headers: { 'x-organization-id': 'org-1', 'x-user-role': 'OrgAdmin' },
+      headers: {
+        'x-organization-id': 'org-1',
+        'x-user-role': 'TeamManager',
+        'x-team-id': 'team-a',
+      },
     });
-    expect(listRes.statusCode).toBe(200);
-    expect(listRes.json()).toEqual({ items: [{ invitationId: 'inv-1' }] });
+    expect(tmListRes.statusCode).toBe(200);
+    expect(tmListRes.json()).toEqual({ items: [{ invitationId: 'inv-1' }] });
+    expect(mockService.listInvitations).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({ authorizedTeamIds: ['team-a'] }),
+    );
 
     mockService.createInvitation.mockResolvedValueOnce({
       invitationId: 'inv-1',
       code: 'ABCD-1234',
+      maxUses: 1,
+      teamAssignments: [
+        { teamId: 'team-a', teamName: 'Team A', role: 'TeamAdmin' },
+        { teamId: 'team-b', teamName: 'Team B', role: 'RideLeader' },
+      ],
     });
     const createRes = await app.inject({
       method: 'POST',
       url: '/invitations',
       headers: { 'x-organization-id': 'org-1', 'x-user-role': 'OrgAdmin' },
-      payload: { email: 'coach@example.com', role: 'RideLeader' },
+      payload: {
+        email: 'maya@example.com',
+        maxUses: 10,
+        teamAssignments: [
+          { teamId: 'team-a', role: 'TeamAdmin' },
+          { teamId: 'team-b', role: 'RideLeader' },
+        ],
+      },
     });
     expect(createRes.statusCode).toBe(201);
+    expect(mockService.createInvitation).toHaveBeenCalledWith(
+      'org-1',
+      'dev-user',
+      'OrgAdmin',
+      expect.objectContaining({
+        email: 'maya@example.com',
+        teamAssignments: [
+          { teamId: 'team-a', role: 'TeamAdmin' },
+          { teamId: 'team-b', role: 'RideLeader' },
+        ],
+      }),
+      expect.objectContaining({ orgRole: 'OrgAdmin' }),
+    );
 
     mockService.revokeInvitation.mockResolvedValueOnce({
       invitationId: 'inv-1',
@@ -200,9 +263,96 @@ describe('Onboarding & Invitations routes', () => {
     const deleteRes = await app.inject({
       method: 'DELETE',
       url: '/invitations/inv-1',
-      headers: { 'x-organization-id': 'org-1', 'x-user-role': 'OrgAdmin' },
+      headers: {
+        'x-organization-id': 'org-1',
+        'x-user-role': 'TeamManager',
+        'x-team-id': 'team-a',
+      },
     });
     expect(deleteRes.statusCode).toBe(200);
     expect(deleteRes.json()).toMatchObject({ status: 'revoked' });
+    expect(mockService.revokeInvitation).toHaveBeenCalledWith(
+      'org-1',
+      'inv-1',
+      expect.objectContaining({ authorizedTeamIds: ['team-a'] }),
+    );
+  });
+
+  it('POST /invitations returns 400 Bad Request on invalid Zod payloads (FR-019-AC-2)', async () => {
+    trace("FR-019-AC-2");
+    const invalidPayloads = [
+      {
+        teamAssignments: [
+          { teamId: 'team-a', role: 'TeamAdmin' },
+          { teamId: 'team-a', role: 'RideLeader' },
+        ],
+      },
+      {
+        teamAssignments: Array.from({ length: 26 }, (_, i) => ({
+          teamId: `t-${i}`,
+          role: 'RideLeader',
+        })),
+      },
+      { teamAssignments: [{ teamId: 'team-a', role: 'Athlete' }] },
+      { orgRole: 'OrgAdmin', maxUses: 0 },
+      { orgRole: 'OrgAdmin', expiresInDays: 91 },
+      {
+        teamId: 'team-a',
+        role: 'RideLeader',
+        teamAssignments: [{ teamId: 'team-b', role: 'RideLeader' }],
+      },
+      {},
+    ];
+
+    for (const payload of invalidPayloads) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/invitations',
+        headers: { 'x-organization-id': 'org-1', 'x-user-role': 'OrgAdmin' },
+        payload,
+      });
+      expect(res.statusCode).toBe(400);
+    }
+
+    expect(mockService.createInvitation).not.toHaveBeenCalled();
+  });
+
+  it('allows hybrid OrgUser + TeamManager caller via TeamAuthorizationService', async () => {
+    const teamAuthService = new TeamAuthorizationService({
+      listByUser: vi.fn().mockResolvedValueOnce([
+        {
+          organizationId: 'org-1',
+          userId: 'u-hybrid',
+          teamId: 'team-a',
+          role: 'TeamManager',
+          status: 'active',
+          createdAt: '2026-12-12T00:00:00.000Z',
+          updatedAt: '2026-12-12T00:00:00.000Z',
+        },
+      ]),
+      listByTeam: vi.fn(),
+      getByUserAndTeam: vi.fn(),
+      upsert: vi.fn(),
+      softRevoke: vi.fn(),
+    });
+
+    const hybridApp = Fastify();
+    await hybridApp.register(errorHandlerPlugin);
+    await hybridApp.register(authPlugin, { teamAuthorizationService: teamAuthService });
+    await hybridApp.register(onboardingRoutes, { teamAuthorizationService: teamAuthService });
+    await hybridApp.ready();
+
+    mockService.listInvitations.mockResolvedValueOnce([]);
+    const res = await hybridApp.inject({
+      method: 'GET',
+      url: '/invitations',
+      headers: {
+        'x-organization-id': 'org-1',
+        'x-user-id': 'u-hybrid',
+        'x-user-groups': 'OrgUser',
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    await hybridApp.close();
   });
 });
