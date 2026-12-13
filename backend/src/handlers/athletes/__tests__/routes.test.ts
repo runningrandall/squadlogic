@@ -10,8 +10,24 @@ const mockService = {
   deleteAthlete: vi.fn(),
 };
 
+const mockTeamRepo = {
+  listByOrganization: vi.fn(),
+};
+const mockTeamMemberRepo = {
+  listByTeam: vi.fn(),
+  listByMember: vi.fn(),
+};
+
 vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({
   AthleteDynamoRepository: vi.fn(),
+}));
+
+vi.mock('../../../adapters/team-dynamo-repository.js', () => ({
+  TeamDynamoRepository: vi.fn(() => mockTeamRepo),
+}));
+
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
+  TeamMemberDynamoRepository: vi.fn(() => mockTeamMemberRepo),
 }));
 
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
@@ -64,11 +80,13 @@ const orgManagerHeaders = {
 const teamAdminHeaders = {
   'x-user-role': 'TeamAdmin',
   'x-organization-id': 'org-123',
+  'x-team-id': 'team-1',
 };
 
 const teamManagerHeaders = {
   'x-user-role': 'TeamManager',
   'x-organization-id': 'org-123',
+  'x-team-id': 'team-1',
 };
 
 const athleteRoleHeaders = {
@@ -86,6 +104,22 @@ describe('Athlete routes', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockTeamRepo.listByOrganization.mockResolvedValue({ items: [], cursor: undefined });
+    mockTeamMemberRepo.listByTeam.mockResolvedValue({ items: [], cursor: undefined });
+    mockTeamMemberRepo.listByMember.mockResolvedValue({
+      items: [
+        {
+          teamMemberId: 'tm-1',
+          teamId: 'team-1',
+          organizationId: 'org-123',
+          memberId: 'ath-123',
+          memberType: 'athlete',
+          role: 'player',
+          status: 'active',
+        },
+      ],
+      cursor: undefined,
+    });
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);

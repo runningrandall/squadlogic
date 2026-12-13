@@ -45,6 +45,17 @@ export class IncidentService {
     return this.repository.listByTeam(organizationId, teamId, options);
   }
 
+  async getIncident(
+    organizationId: string,
+    incidentId: string,
+  ): Promise<Incident> {
+    const existing = await this.repository.getById(organizationId, incidentId);
+    if (!existing) {
+      throw new NotFoundError(`Incident ${incidentId} not found`);
+    }
+    return existing;
+  }
+
   async updateIncident(
     organizationId: string,
     incidentId: string,

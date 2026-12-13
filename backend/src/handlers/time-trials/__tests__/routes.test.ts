@@ -12,8 +12,15 @@ const mockService = {
   listAthleteHistory: vi.fn(),
 };
 
+const mockTeamMemberRepo = {
+  listByMember: vi.fn(),
+};
+
 vi.mock('../../../adapters/time-trial-dynamo-repository.js', () => ({
   TimeTrialDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
+  TeamMemberDynamoRepository: vi.fn(() => mockTeamMemberRepo),
 }));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({
   EventBridgePublisher: vi.fn(),
@@ -27,14 +34,19 @@ vi.mock('../../../lib/eventbridge.js', () => ({ putEvent: vi.fn(), eventBridgeCl
 const { default: timeTrialRoutes } = await import('../routes.js');
 
 const adminHeaders = { 'x-user-role': 'OrgAdmin', 'x-organization-id': 'org-1' };
-const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1' };
-const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1' };
+const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-team-id': 'team-1' };
+const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1', 'x-team-id': 'team-1' };
 
 describe('TimeTrial routes', () => {
   let app: ReturnType<typeof Fastify>;
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockService.getTimeTrial.mockResolvedValue({ timeTrialId: 'tt-1', teamId: 'team-1' });
+    mockTeamMemberRepo.listByMember.mockResolvedValue({
+      items: [{ teamMemberId: 'tm-1', teamId: 'team-1', organizationId: 'org-1', memberId: 'ath-1', memberType: 'athlete', role: 'player', status: 'active' }],
+      cursor: undefined,
+    });
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);
@@ -63,7 +75,7 @@ describe('TimeTrial routes', () => {
     expect((await app.inject({ method: 'GET', url: '/teams/team-1/time-trials?limit=10&cursor=a', headers: adminHeaders })).statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: '/teams/team-1/time-trials', headers: adminHeaders })).statusCode).toBe(200);
 
-    mockService.getTimeTrial.mockResolvedValue({ timeTrialId: 'tt-1' });
+    mockService.getTimeTrial.mockResolvedValue({ timeTrialId: 'tt-1', teamId: 'team-1' });
     expect((await app.inject({ method: 'GET', url: '/time-trials/tt-1', headers: athleteHeaders })).statusCode).toBe(200);
 
     mockService.deleteTimeTrial.mockResolvedValue(undefined);

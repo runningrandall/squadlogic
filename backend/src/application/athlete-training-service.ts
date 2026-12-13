@@ -13,10 +13,12 @@ import {
   type TrainingReadinessStatus,
 } from '../domain/training-analytics.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
+import { loadTeamActiveMemberIds } from '../lib/team-scoping.js';
 import type { AthleteGoalRepository } from '../ports/athlete-goal-repository.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { AttendanceRepository } from '../ports/attendance-repository.js';
 import type { RiderActivityRepository } from '../ports/rider-activity-repository.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 import type { TimeTrialRepository } from '../ports/time-trial-repository.js';
 
 export interface SeasonWindowQuery {
@@ -123,6 +125,7 @@ export class AthleteTrainingService {
     private readonly timeTrialRepo: TimeTrialRepository,
     private readonly attendanceRepo: AttendanceRepository,
     private readonly goalRepo?: AthleteGoalRepository,
+    private readonly teamMemberRepo?: TeamMemberRepository,
   ) {}
 
   async getAthleteDashboard(
@@ -215,13 +218,16 @@ export class AthleteTrainingService {
   ): Promise<TeamTrainingWatchlist> {
     const { seasonStart, seasonEnd } = resolveSeasonWindow(query, now);
 
-    const [athletes, activities] = await Promise.all([
+    const [athletes, activities, teamMemberIds] = await Promise.all([
       loadAllPages((cursor) =>
         this.athleteRepo.listByOrganization(organizationId, { limit: 200, cursor }),
       ),
       loadAllPages((cursor) =>
         this.activityRepo.listByTeam(organizationId, teamId, { limit: 200, cursor }),
       ),
+      this.teamMemberRepo
+        ? loadTeamActiveMemberIds(this.teamMemberRepo, organizationId, teamId)
+        : Promise.resolve(null),
     ]);
 
     const byAthlete = new Map<string, RiderActivity[]>();
@@ -231,7 +237,11 @@ export class AthleteTrainingService {
       byAthlete.set(act.athleteId, list);
     }
 
-    const activeAthletes = athletes.filter((a) => a.status === 'active');
+    const activeAthletes = athletes.filter(
+      (a) =>
+        a.status === 'active' &&
+        (!teamMemberIds || teamMemberIds.athleteIds.has(a.athleteId)),
+    );
     const severityRank: Record<TrainingReadinessStatus, number> = {
       overtraining_risk: 0,
       rest_needed: 1,

@@ -17,9 +17,11 @@ import {
 import type { RiderActivity } from '../domain/strava-sync.js';
 import { computePmcSeries } from '../domain/training-analytics.js';
 import { NotFoundError } from '../lib/errors.js';
+import { loadTeamActiveMemberIds } from '../lib/team-scoping.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { RaceResultRepository } from '../ports/race-result-repository.js';
 import type { RiderActivityRepository } from '../ports/rider-activity-repository.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 
 export interface UnmatchedCsvRow {
   row: number;
@@ -104,6 +106,7 @@ export class RaceResultService {
     private readonly raceResultRepo: RaceResultRepository,
     private readonly athleteRepo: AthleteRepository,
     private readonly activityRepo: RiderActivityRepository,
+    private readonly teamMemberRepo?: TeamMemberRepository,
   ) {}
 
   async upsertResult(
@@ -165,9 +168,17 @@ export class RaceResultService {
       };
     }
 
-    const athletes = await loadAllPages<Athlete>((cursor) =>
-      this.athleteRepo.listByOrganization(organizationId, { limit: 200, cursor }),
-    );
+    const [orgAthletes, teamMemberIds] = await Promise.all([
+      loadAllPages<Athlete>((cursor) =>
+        this.athleteRepo.listByOrganization(organizationId, { limit: 200, cursor }),
+      ),
+      this.teamMemberRepo
+        ? loadTeamActiveMemberIds(this.teamMemberRepo, organizationId, teamId)
+        : Promise.resolve(null),
+    ]);
+    const athletes = teamMemberIds
+      ? orgAthletes.filter((a) => teamMemberIds.athleteIds.has(a.athleteId))
+      : orgAthletes;
 
     const byId = new Map<string, Athlete>();
     const byName = new Map<string, Athlete>();

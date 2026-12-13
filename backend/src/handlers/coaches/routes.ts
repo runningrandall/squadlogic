@@ -1,14 +1,26 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
 import { CoachDynamoRepository } from '../../adapters/coach-dynamo-repository.js';
+import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
+import { TeamDynamoRepository } from '../../adapters/team-dynamo-repository.js';
+import { TeamMemberDynamoRepository } from '../../adapters/team-member-dynamo-repository.js';
 import { CoachService } from '../../application/coach-service.js';
 import {
   CreateCoachSchema,
   UpdateCoachSchema,
+  type Coach,
 } from '../../domain/coach.js';
-import { created, noContent, success } from '../../lib/response.js';
-import { validate } from '../../lib/validation.js';
+import { requirePermission } from '../../lib/authorize.js';
 import { requireOrgContext, requireRole } from '../../lib/middleware.js';
+import { created, noContent, success } from '../../lib/response.js';
+import {
+  ALL_TEAM_READ_ROLES,
+  authorizePersonAccess,
+  listScopedDirectoryPeople,
+  MANAGER_ROLES,
+  ORG_ADMIN_ROLES,
+  ORG_EDITOR_ROLES,
+} from '../../lib/team-scoping.js';
+import { validate } from '../../lib/validation.js';
 
 function createCoachService(): CoachService {
   const repository = new CoachDynamoRepository();
@@ -20,6 +32,8 @@ export default async function coachRoutes(
   fastify: FastifyInstance,
 ): Promise<void> {
   const service = createCoachService();
+  const teamRepo = new TeamDynamoRepository();
+  const teamMemberRepo = new TeamMemberDynamoRepository();
 
   // All coach routes require org context
   fastify.addHook('preHandler', requireOrgContext());
@@ -30,7 +44,8 @@ export default async function coachRoutes(
       request: FastifyRequest<{ Body: unknown }>,
       reply,
     ) => {
-      await requireRole('SuperAdmin', 'OrgAdmin', 'OrgManager')(request);
+      await requireRole(...ORG_EDITOR_ROLES)(request);
+      await requirePermission('Create', 'Resource', () => 'coaches')(request);
       const dto = validate(CreateCoachSchema, request.body);
       const coach = await service.createCoach(request.organizationId, dto);
       return created(reply, coach);
@@ -41,14 +56,22 @@ export default async function coachRoutes(
     '/coaches',
     async (
       request: FastifyRequest<{
-        Querystring: { cursor?: string; limit?: string };
+        Querystring: { cursor?: string; limit?: string; teamId?: string };
       }>,
       reply,
     ) => {
-      const { cursor, limit } = request.query;
-      const result = await service.listCoaches(request.organizationId, {
+      const { cursor, limit, teamId } = request.query;
+      const result = await listScopedDirectoryPeople<Coach>({
+        request,
+        memberType: 'coach',
+        resourceId: 'coaches',
+        teamIdQuery: teamId,
         cursor,
         limit: limit ? parseInt(limit, 10) : undefined,
+        getPersonId: (coach) => coach.coachId,
+        listPage: (opts) => service.listCoaches(request.organizationId, opts),
+        teamRepo,
+        teamMemberRepo,
       });
       return success(reply, result);
     },
@@ -60,6 +83,13 @@ export default async function coachRoutes(
       request: FastifyRequest<{ Params: { coachId: string } }>,
       reply,
     ) => {
+      await authorizePersonAccess(request, {
+        memberId: request.params.coachId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        teamMemberRepo,
+        cedarAction: 'View',
+        resourceId: request.params.coachId,
+      });
       const coach = await service.getCoach(
         request.organizationId,
         request.params.coachId,
@@ -77,7 +107,13 @@ export default async function coachRoutes(
       }>,
       reply,
     ) => {
-      await requireRole('SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager')(request);
+      await authorizePersonAccess(request, {
+        memberId: request.params.coachId,
+        allowedRoles: MANAGER_ROLES,
+        teamMemberRepo,
+        cedarAction: 'Update',
+        resourceId: request.params.coachId,
+      });
       const dto = validate(UpdateCoachSchema, request.body);
       const coach = await service.updateCoach(
         request.organizationId,
@@ -94,7 +130,8 @@ export default async function coachRoutes(
       request: FastifyRequest<{ Params: { coachId: string } }>,
       reply,
     ) => {
-      await requireRole('SuperAdmin', 'OrgAdmin')(request);
+      await requireRole(...ORG_ADMIN_ROLES)(request);
+      await requirePermission('Delete', 'Resource', () => request.params.coachId)(request);
       await service.deleteCoach(
         request.organizationId,
         request.params.coachId,

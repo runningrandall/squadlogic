@@ -10,8 +10,16 @@ const mockService = {
   deleteObligation: vi.fn(),
 };
 
+const mockTeamMemberRepo = {
+  listByTeam: vi.fn(),
+  listByMember: vi.fn(),
+};
+
 vi.mock('../../../adapters/obligation-dynamo-repository.js', () => ({
   ObligationDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../adapters/team-member-dynamo-repository.js', () => ({
+  TeamMemberDynamoRepository: vi.fn(() => mockTeamMemberRepo),
 }));
 vi.mock('../../../adapters/league-ruleset-dynamo-repository.js', () => ({
   LeagueRulesetDynamoRepository: vi.fn(),
@@ -48,14 +56,22 @@ const mockOb = {
 };
 
 const adminHeaders = { 'x-user-role': 'OrgAdmin', 'x-organization-id': 'org-1' };
-const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1' };
-const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1' };
+const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1', 'x-team-id': 'team-1' };
+const athleteHeaders = { 'x-user-role': 'Athlete', 'x-organization-id': 'org-1', 'x-team-id': 'team-1' };
 
 describe('Obligation routes', () => {
   let app: ReturnType<typeof Fastify>;
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockTeamMemberRepo.listByTeam.mockResolvedValue({
+      items: [{ teamMemberId: 'tm-1', teamId: 'team-1', organizationId: 'org-1', memberId: 'ath-1', memberType: 'athlete', role: 'player', status: 'active' }],
+      cursor: undefined,
+    });
+    mockTeamMemberRepo.listByMember.mockResolvedValue({
+      items: [{ teamMemberId: 'tm-1', teamId: 'team-1', organizationId: 'org-1', memberId: 'ath-1', memberType: 'athlete', role: 'player', status: 'active' }],
+      cursor: undefined,
+    });
     app = Fastify();
     await app.register(errorHandlerPlugin);
     await app.register(authPlugin);
