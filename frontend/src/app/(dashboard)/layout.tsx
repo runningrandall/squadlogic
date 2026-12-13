@@ -8,6 +8,11 @@ import { useAuth } from '@/lib/auth-context';
 import { sanitizeHttpUrl } from '@/lib/brand-theme';
 import { TeamBrandProvider, useTeamBrand } from '@/lib/brand-theme-context';
 import { NavProvider, useNav } from '@/lib/nav-context';
+import {
+  ORGANIZATION_NAV_ITEMS,
+  buildTeamWorkspaceNavItems,
+  resolveTeamSwitchPath,
+} from '@/lib/team-navigation';
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -21,8 +26,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const safeLogoUrl = sanitizeHttpUrl(activeBrand?.logoUrl);
 
   const linkClasses = (href: string, exact = true) => {
-    const isActive = exact ? pathname === href : pathname.startsWith(href);
-    return `block px-3 py-2.5 rounded-lg text-sm ${
+    const isActive = exact
+      ? pathname === href
+      : pathname === href || pathname.startsWith(`${href}/`);
+    return `block px-3 py-2 rounded-lg text-sm ${
       isActive
         ? 'bg-gray-700 text-white font-medium'
         : 'text-gray-300 hover:bg-gray-800 hover:text-white'
@@ -38,22 +45,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     const team = teams.find((t) => t.teamId === teamId);
     if (team) {
       selectTeam(team);
-      router.push(`/teams/${team.teamId}`);
+      router.push(resolveTeamSwitchPath(pathname, team.teamId));
       onNavigate?.();
     }
   };
 
-  const teamSubItems = selectedTeam
-    ? [
-        { label: 'Roster', href: `/teams/${selectedTeam.teamId}/roster` },
-        { label: 'Coaches', href: `/teams/${selectedTeam.teamId}/coaches` },
-        { label: 'Squads', href: `/teams/${selectedTeam.teamId}/groups` },
-        { label: 'Ride Groups', href: `/teams/${selectedTeam.teamId}/ride-groups` },
-        { label: 'Time Trials', href: `/teams/${selectedTeam.teamId}/time-trials` },
-        { label: 'Skills', href: `/teams/${selectedTeam.teamId}/skills` },
-        { label: 'Challenges', href: `/teams/${selectedTeam.teamId}/challenges` },
-        { label: 'Branding & Hub', href: `/teams/${selectedTeam.teamId}/branding` },
-      ]
+  const teamWorkspaceItems = selectedTeam
+    ? buildTeamWorkspaceNavItems(selectedTeam.teamId)
     : [];
 
   return (
@@ -95,79 +93,68 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </div>
 
-      <nav className="flex-1 p-4 space-y-1 overflow-y-auto" aria-label="Main navigation">
-        <Link href="/dashboard" onClick={onNavigate} className={linkClasses('/dashboard')}>
-          Dashboard
-        </Link>
+      <nav className="flex-1 p-4 space-y-5 overflow-y-auto" aria-label="Main navigation">
+        {/* Organization Section */}
+        <section aria-label="Organization" className="space-y-1">
+          <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            Organization
+          </h2>
+          {ORGANIZATION_NAV_ITEMS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onNavigate}
+              className={linkClasses(item.href, item.exact ?? true)}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </section>
 
-        <Link href="/teams" onClick={onNavigate} className={linkClasses('/teams')}>
-          Teams
-        </Link>
-
-        {/* Team selector */}
-        <div className="pt-1 pb-1">
-          <select
-            aria-label="Select team"
-            value={selectedTeam?.teamId ?? ''}
-            onChange={handleTeamChange}
-            className="w-full bg-gray-800 text-gray-300 text-sm rounded-lg px-3 py-2 border border-gray-700 focus:outline-none focus:border-gray-500"
-          >
-            <option value="">Select a team...</option>
-            {teams.map((team) => (
-              <option key={team.teamId} value={team.teamId}>
-                {team.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Team sub-items (only when a team is selected) */}
-        {selectedTeam && (
-          <div className="ml-3 space-y-1">
-            {teamSubItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                className={linkClasses(item.href)}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </div>
-        )}
-
-        <Link href="/athletes" onClick={onNavigate} className={linkClasses('/athletes')}>
-          Athletes
-        </Link>
-
-        <Link href="/coaches" onClick={onNavigate} className={linkClasses('/coaches')}>
-          Coaches
-        </Link>
-
-        <Link href="/schedule" onClick={onNavigate} className={linkClasses('/schedule')}>
-          Schedule &amp; Plans
-        </Link>
-
-        <Link href="/trailhead" onClick={onNavigate} className={linkClasses('/trailhead')}>
-          Trailhead Check-In
-        </Link>
-
-        <Link
-          href="/communications"
-          onClick={onNavigate}
-          className={linkClasses('/communications')}
+        {/* Team Workspace Section */}
+        <section
+          aria-label="Team Workspace"
+          className="space-y-2 border-t border-gray-800 pt-4"
         >
-          Communications
-        </Link>
+          <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            Team Workspace
+          </h2>
 
-        <Link href="/strava" onClick={onNavigate} className={linkClasses('/strava')}>
-          Strava Sync
-        </Link>
+          <div className="px-1">
+            <select
+              aria-label="Select team"
+              value={selectedTeam?.teamId ?? ''}
+              onChange={handleTeamChange}
+              className="w-full bg-gray-800 text-gray-200 text-sm rounded-lg px-3 py-2 border border-gray-700 focus:outline-none focus:border-gray-500"
+            >
+              <option value="">Select a team...</option>
+              {teams.map((team) => (
+                <option key={team.teamId} value={team.teamId}>
+                  {team.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <Link href="/race-day" onClick={onNavigate} className={linkClasses('/race-day', false)}>
-          Race Day
-        </Link>
+          {selectedTeam ? (
+            <div className="space-y-0.5">
+              {teamWorkspaceItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  className={linkClasses(item.href, item.exact ?? true)}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="px-3 py-2 text-xs text-gray-400">
+              Choose a team above to open its workspace tools.
+            </p>
+          )}
+        </section>
       </nav>
 
       {user && (
@@ -192,11 +179,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { selectedTeam } = useNav();
   const { brandProfile, cssVariables } = useTeamBrand();
 
   const activeBrand =
     brandProfile?.configured && brandProfile.teamDisplayName ? brandProfile : null;
   const safeLogoUrl = sanitizeHttpUrl(activeBrand?.logoUrl);
+  const trailheadHref = selectedTeam
+    ? `/teams/${selectedTeam.teamId}/trailhead`
+    : '/trailhead';
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -225,7 +216,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
           Menu
         </button>
         <Link
-          href="/trailhead"
+          href={trailheadHref}
           className="flex items-center gap-2 min-w-0 text-base font-bold tracking-tight"
         >
           {safeLogoUrl && (
@@ -240,7 +231,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
         <Link
-          href="/trailhead"
+          href={trailheadHref}
           className="min-h-[40px] inline-flex items-center rounded-lg brand-primary-surface px-3 text-xs font-semibold hover:opacity-90 shrink-0"
         >
           Trailhead

@@ -2,6 +2,16 @@ import { fetchAuthSession } from "aws-amplify/auth";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function getAuthHeaders(): Promise<Record<string, string>> {
   let token: string | undefined;
   let organizationId: string | undefined;
@@ -58,13 +68,14 @@ async function request<T>(
     if (typeof window !== "undefined") {
       window.location.href = "/login";
     }
-    throw new Error("Unauthorized");
+    throw new ApiError("Unauthorized", 401);
   }
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(
-      error.message || `Request failed with status ${response.status}`
+    throw new ApiError(
+      error.message || `Request failed with status ${response.status}`,
+      response.status
     );
   }
 
@@ -92,13 +103,14 @@ async function requestBlob(
     if (typeof window !== "undefined") {
       window.location.href = "/login";
     }
-    throw new Error("Unauthorized");
+    throw new ApiError("Unauthorized", 401);
   }
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(
-      error.message || `Request failed with status ${response.status}`
+    throw new ApiError(
+      error.message || `Request failed with status ${response.status}`,
+      response.status
     );
   }
 

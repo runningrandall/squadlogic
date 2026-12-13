@@ -445,7 +445,7 @@ export default function PracticePlansPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs text-gray-500 mb-1">
-            <Link href="/schedule" className="hover:underline text-blue-600 font-medium">
+            <Link href={`/teams/${teamId}/schedule`} className="hover:underline text-blue-600 font-medium">
               Practice Schedule
             </Link>
             <span>/</span>
@@ -1134,7 +1134,7 @@ export default function PracticePlansPage() {
           {upcomingEvents.length === 0 ? (
             <div className="rounded-xl bg-white border border-gray-200 p-10 text-center text-sm text-gray-500">
               No upcoming practices scheduled in the next {lookaheadDays} days.{' '}
-              <Link href="/schedule" className="text-blue-600 font-semibold hover:underline">
+              <Link href={`/teams/${teamId}/schedule`} className="text-blue-600 font-semibold hover:underline">
                 Schedule a practice
               </Link>
             </div>

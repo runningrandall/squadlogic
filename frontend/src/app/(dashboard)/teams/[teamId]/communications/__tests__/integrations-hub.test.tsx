@@ -1,22 +1,29 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import CommunicationsPage, { type PublicTeamIntegrationsConfig } from '../page';
+import { trace } from '@/lib/quoin-trace';
+import TeamCommunicationsPage, { type PublicTeamIntegrationsConfig } from '../page';
 
-const mockSelectTeam = vi.fn();
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ teamId: 'team-1' }),
+}));
 
 const mockNavState = {
   teams: [
     { teamId: 'team-1', name: 'Lehi HS MTB', sport: 'mtb' },
     { teamId: 'team-2', name: 'Lehi Devo MTB', sport: 'mtb' },
   ],
-  selectedTeam: { teamId: 'team-1', name: 'Lehi HS MTB', sport: 'mtb' },
-  selectTeam: mockSelectTeam,
+  selectedTeam: { teamId: 'team-2', name: 'Lehi Devo MTB', sport: 'mtb' },
+  selectTeam: vi.fn(),
   isLoadingTeams: false,
 };
 
 vi.mock('@/lib/auth-context', () => ({
-  useAuth: () => ({ user: { email: 'admin@squadlogic.io', role: 'OrgAdmin' }, signOut: vi.fn() }),
+  useAuth: () => ({
+    user: { userId: 'u-1', email: 'admin@squadlogic.io', role: 'OrgAdmin' },
+    getEffectiveRole: () => 'OrgAdmin',
+    signOut: vi.fn(),
+  }),
 }));
 
 vi.mock('@/lib/nav-context', () => ({
@@ -81,12 +88,13 @@ function mockInitialLoad() {
     .mockResolvedValueOnce({ items: [] });
 }
 
-describe('CommunicationsPage (Unified Team Integrations Hub)', () => {
+describe('TeamCommunicationsPage (Unified Team Integrations Hub)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('loads team integrations config, shows provider badges, and dispatches urgent announcement with SES', async () => {
+  it('binds strictly to route teamId, omits inline team selector dropdown, and dispatches urgent announcement with SES', async () => {
+    trace("FR-017-AC-1");
     mockInitialLoad();
     mockApi.post.mockResolvedValueOnce({
       channel: 'announcements',
@@ -105,16 +113,21 @@ describe('CommunicationsPage (Unified Team Integrations Hub)', () => {
         },
       ],
     });
-    // Reload after dispatch
     mockInitialLoad();
 
-    render(<CommunicationsPage />);
+    render(<TeamCommunicationsPage />);
 
     await waitFor(() => {
       expect(screen.getByText('Teams: Active')).toBeInTheDocument();
       expect(screen.getByText('Slack: Active')).toBeInTheDocument();
       expect(screen.getByText('SES Email: Active')).toBeInTheDocument();
     });
+
+    // Zero inline team selector dropdown renders on /teams/[teamId]/communications
+    expect(screen.queryByLabelText('Team')).not.toBeInTheDocument();
+    // Every initial request targeted route team-1 even though selectedTeam is team-2
+    expect(mockApi.get).toHaveBeenCalledWith('/teams/team-1/integrations');
+    expect(mockApi.get).toHaveBeenCalledWith('/teams/team-1/teams-sync/logs?limit=25');
 
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Lightning Delay' } });
     fireEvent.change(screen.getByLabelText('Message'), {
@@ -140,13 +153,12 @@ describe('CommunicationsPage (Unified Team Integrations Hub)', () => {
 
   it('switches to Slack and AWS SES tabs, saves configuration, and sends test messages', async () => {
     mockInitialLoad();
-    render(<CommunicationsPage />);
+    render(<TeamCommunicationsPage />);
 
     await waitFor(() => {
       expect(screen.getByText('Team Integrations Hub')).toBeInTheDocument();
     });
 
-    // Switch to Slack tab and test webhook
     fireEvent.click(screen.getByRole('tab', { name: 'Slack' }));
     expect(screen.getByText('Slack Integration')).toBeInTheDocument();
 
@@ -185,7 +197,6 @@ describe('CommunicationsPage (Unified Team Integrations Hub)', () => {
       ).toBeInTheDocument();
     });
 
-    // Switch to AWS SES tab and send test email
     fireEvent.click(screen.getByRole('tab', { name: 'AWS SES Urgent Email' }));
     expect(screen.getByText('AWS SES Urgent Email (One-Way BCC)')).toBeInTheDocument();
 
@@ -210,19 +221,12 @@ describe('CommunicationsPage (Unified Team Integrations Hub)', () => {
     });
   });
 
-  it('switches teams via the team selector and supports Slack ride-group dry run', async () => {
+  it('supports Slack ride-group dry run scoped strictly to route teamId', async () => {
     mockInitialLoad();
-    render(<CommunicationsPage />);
+    render(<TeamCommunicationsPage />);
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Team')).toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByLabelText('Team'), { target: { value: 'team-2' } });
-    expect(mockSelectTeam).toHaveBeenCalledWith({
-      teamId: 'team-2',
-      name: 'Lehi Devo MTB',
-      sport: 'mtb',
+      expect(screen.getByRole('button', { name: 'Preview Slack Sync' })).toBeInTheDocument();
     });
 
     mockApi.post.mockResolvedValueOnce({

@@ -103,6 +103,25 @@ export default async function practiceEventRoutes(
   fastify.register(async (authed) => {
     authed.addHook('preHandler', requireOrgContext());
 
+    authed.get(
+      '/teams/:teamId/calendar-token',
+      async (
+        request: FastifyRequest<{ Params: { teamId: string } }>,
+        reply,
+      ) => {
+        await requireTeamRole(...READ_ROLES)(request);
+        const record = await calendarTokenRepo.getOrCreateForTeam(
+          request.organizationId,
+          request.params.teamId,
+        );
+        return success(reply, {
+          calendarToken: record.calendarToken,
+          calendarFeedPath: `/public/calendars/${record.calendarToken}.ics`,
+          createdAt: record.createdAt,
+        });
+      },
+    );
+
     authed.post(
       '/teams/:teamId/calendar-token/rotate',
       async (

@@ -75,6 +75,36 @@ describe('PracticeEvent routes', () => {
 
   it('serves scan-free opaque .ics calendar feed, rotates tokens, returns 404 on prior token, and 410 Gone on legacy raw-ID URL', async () => {
     trace("FR-023-AC-6");
+    // Read or create opaque calendar token via GET /teams/:teamId/calendar-token
+    mockCalendarTokenRepo.getOrCreateForTeam.mockResolvedValueOnce({
+      calendarToken: 'initial-opaque-token-001',
+      organizationId: 'org-1',
+      teamId: 't1',
+      createdAt: '2027-05-01T00:00:00.000Z',
+    });
+    const fetchedToken = await app.inject({
+      method: 'GET',
+      url: '/teams/t1/calendar-token',
+      headers: rideLeaderHeaders,
+    });
+    expect(fetchedToken.statusCode).toBe(200);
+    expect(fetchedToken.json()).toEqual({
+      calendarToken: 'initial-opaque-token-001',
+      calendarFeedPath: '/public/calendars/initial-opaque-token-001.ics',
+      createdAt: '2027-05-01T00:00:00.000Z',
+    });
+
+    // Cross-team calendar token read is blocked with 403
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/teams/t2/calendar-token',
+          headers: rideLeaderHeaders,
+        })
+      ).statusCode,
+    ).toBe(403);
+
     // Rotate token via TeamAdmin+
     mockCalendarTokenRepo.rotateToken.mockResolvedValueOnce({
       calendarToken: 'new-opaque-token-123',

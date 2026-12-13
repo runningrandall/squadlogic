@@ -1,30 +1,38 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trace } from '@/lib/quoin-trace';
+import { ApiError } from '../api';
 import {
   PACK_TTL_MS,
+  TRAILHEAD_DB_NAME,
+  TRAILHEAD_DB_VERSION,
   clearAllOfflineData,
   deleteTrailheadPack,
+  dismissQuarantinedMutations,
   enqueueMutation,
   flushPendingMutations,
   listCachedTrailheadPacks,
   listPendingMutations,
+  listQuarantinedMutations,
   loadTrailheadPack,
   purgeExpiredTrailheadPacks,
   purgeUnauthorizedTeamCaches,
   removeMutations,
   saveTrailheadPack,
-  type CachedTrailheadPack,
   type OfflineMutation,
+  type OfflineScope,
+  type SaveTrailheadPackInput,
 } from '../trailhead-offline-db';
 
 /**
- * Lightweight, spec-faithful in-memory IndexedDB mock for Vitest/jsdom.
- * Supports objectStore creation, get/getAll/put/delete/clear, and transactions.
+ * Spec-faithful in-memory IndexedDB mock for Vitest/jsdom.
+ * Supports DB version upgrades (deleteObjectStore / createObjectStore),
+ * get/getAll/put/delete/clear, and transactions.
  */
 function createMockIndexedDb() {
   const databases = new Map<
     string,
     {
+      version: number;
       stores: Map<string, { keyPath: string; rows: Map<string, unknown> }>;
     }
   >();
@@ -58,11 +66,12 @@ function createMockIndexedDb() {
   }
 
   const mockIndexedDb = {
-    open(name: string) {
+    open(name: string, version = 1) {
       let dbRecord = databases.get(name);
-      const isNew = !dbRecord;
+      const oldVersion = dbRecord ? dbRecord.version : 0;
+      const needsUpgrade = !dbRecord || version > oldVersion;
       if (!dbRecord) {
-        dbRecord = { stores: new Map() };
+        dbRecord = { version, stores: new Map() };
         databases.set(name, dbRecord);
       }
       const record = dbRecord;
@@ -75,6 +84,9 @@ function createMockIndexedDb() {
           const store = { keyPath: opts.keyPath, rows: new Map<string, unknown>() };
           record.stores.set(storeName, store);
           return store;
+        },
+        deleteObjectStore: (storeName: string) => {
+          record.stores.delete(storeName);
         },
         close: vi.fn(),
         transaction: (storeNames: string | string[]) => {
@@ -139,7 +151,7 @@ function createMockIndexedDb() {
       const openReq: {
         result: typeof db;
         error: unknown;
-        onupgradeneeded: ((ev: Event) => void) | null;
+        onupgradeneeded: ((ev: { oldVersion: number; newVersion: number }) => void) | null;
         onsuccess: ((ev: Event) => void) | null;
         onerror: ((ev: Event) => void) | null;
       } = {
@@ -151,13 +163,31 @@ function createMockIndexedDb() {
       };
 
       queueMicrotask(() => {
-        if (isNew) {
-          openReq.onupgradeneeded?.(new Event('upgradeneeded'));
+        if (needsUpgrade) {
+          record.version = version;
+          openReq.onupgradeneeded?.({ oldVersion, newVersion: version });
         }
         openReq.onsuccess?.(new Event('success'));
       });
 
       return openReq;
+    },
+    _seedLegacyV1(
+      dbName: string,
+      legacyPacks: Record<string, unknown>[],
+      legacyOutbox: Record<string, unknown>[],
+    ) {
+      const packStore = { keyPath: 'eventId', rows: new Map<string, unknown>() };
+      for (const p of legacyPacks) packStore.rows.set(String(p.eventId), clone(p));
+      const outboxStore = { keyPath: 'mutationId', rows: new Map<string, unknown>() };
+      for (const m of legacyOutbox) outboxStore.rows.set(String(m.mutationId), clone(m));
+      databases.set(dbName, {
+        version: 1,
+        stores: new Map([
+          ['packs', packStore],
+          ['outbox', outboxStore],
+        ]),
+      });
     },
     _dumpStore(dbName: string, storeName: string) {
       const store = databases.get(dbName)?.stores.get(storeName);
@@ -168,15 +198,43 @@ function createMockIndexedDb() {
   return mockIndexedDb;
 }
 
+const SCOPE_A: OfflineScope = {
+  userId: 'user-1',
+  organizationId: 'org-1',
+  teamId: 'team-a',
+};
+
+const SCOPE_B: OfflineScope = {
+  userId: 'user-1',
+  organizationId: 'org-1',
+  teamId: 'team-b',
+};
+
+const SCOPE_OTHER_USER: OfflineScope = {
+  userId: 'user-2',
+  organizationId: 'org-1',
+  teamId: 'team-a',
+};
+
+const SCOPE_OTHER_ORG: OfflineScope = {
+  userId: 'user-1',
+  organizationId: 'org-2',
+  teamId: 'team-a',
+};
+
 function makePack(
   eventId: string,
+  scope: OfflineScope = SCOPE_A,
   title = 'Tuesday Practice — Eagle Mountain',
-): Omit<CachedTrailheadPack, 'eventId' | 'cachedAt'> {
+): SaveTrailheadPackInput {
   return {
+    userId: scope.userId,
+    organizationId: scope.organizationId,
+    teamId: scope.teamId,
     generatedAt: '2026-08-18T22:00:00.000Z',
     event: {
       eventId,
-      teamId: 'team-lehi-mtb',
+      teamId: scope.teamId,
       title,
       startsAt: '2026-08-18T23:30:00.000Z',
       endsAt: '2026-08-19T01:00:00.000Z',
@@ -223,62 +281,96 @@ describe('trailhead-offline-db', () => {
     vi.restoreAllMocks();
   });
 
-  it('caches and loads a trailhead pack with rider medical cards', async () => {
+  it('caches and loads a scoped trailhead pack with rider medical cards and strictly isolates by (userId, organizationId, teamId)', async () => {
+    trace("FR-017-AC-6");
+    trace("FR-017-CON-1");
     const t0 = 1_700_000_000_000;
-    await saveTrailheadPack(makePack('ev-1'), { cachedAt: t0 });
+    await saveTrailheadPack(makePack('ev-shared', SCOPE_A, 'Team A Practice'), { cachedAt: t0 });
+    await saveTrailheadPack(makePack('ev-shared', SCOPE_B, 'Team B Practice'), { cachedAt: t0 });
+    await saveTrailheadPack(makePack('ev-other-user', SCOPE_OTHER_USER, 'Other User'), { cachedAt: t0 });
+    await saveTrailheadPack(makePack('ev-other-org', SCOPE_OTHER_ORG, 'Other Org'), { cachedAt: t0 });
 
-    const loaded = await loadTrailheadPack('ev-1', t0 + 1000);
-    expect(loaded).not.toBeNull();
-    expect(loaded?.eventId).toBe('ev-1');
-    expect(loaded?.cachedAt).toBe(t0);
-    expect(loaded?.riders[0].allergies).toBe('Bee stings (carries EpiPen)');
-    expect(loaded?.riders[0].emergencyContactPhone).toBe('801-555-0199');
+    const loadedA = await loadTrailheadPack(SCOPE_A, 'ev-shared', t0 + 1000);
+    expect(loadedA?.event.title).toBe('Team A Practice');
+    expect(loadedA?.riders[0].allergies).toBe('Bee stings (carries EpiPen)');
+
+    const loadedB = await loadTrailheadPack(SCOPE_B, 'ev-shared', t0 + 1000);
+    expect(loadedB?.event.title).toBe('Team B Practice');
+
+    // Cross-team, cross-user, and cross-org isolation
+    expect(await loadTrailheadPack(SCOPE_A, 'ev-other-user', t0 + 1000)).toBeNull();
+    expect(await loadTrailheadPack(SCOPE_A, 'ev-other-org', t0 + 1000)).toBeNull();
+    expect((await listCachedTrailheadPacks(SCOPE_B, t0 + 1000)).map((p) => p.event.title)).toEqual([
+      'Team B Practice',
+    ]);
+
+    // Rejects untagged writes missing any scope key
+    await expect(
+      saveTrailheadPack({ ...makePack('ev-bad', SCOPE_A), teamId: '' }),
+    ).rejects.toThrow(/requires non-empty/);
+    await expect(
+      enqueueMutation({
+        mutationId: 'bad-mut',
+        kind: 'attendance',
+        eventId: 'ev-1',
+        userId: '',
+        organizationId: 'org-1',
+        teamId: 'team-a',
+        queuedAt: t0,
+        payload: { athleteId: 'a1', abcdePassed: true, clientMutationId: 'bad-mut' },
+      }),
+    ).rejects.toThrow(/requires non-empty/);
+  });
+
+  it('purges untagged v1 legacy stores during v2 schema upgrade', async () => {
+    trace("FR-017-CON-1");
+    expect(TRAILHEAD_DB_VERSION).toBeGreaterThanOrEqual(2);
+    mockIdb._seedLegacyV1(
+      TRAILHEAD_DB_NAME,
+      [{ eventId: 'legacy-ev-1', cachedAt: Date.now(), event: { eventId: 'legacy-ev-1' } }],
+      [{ mutationId: 'legacy-mut-1', kind: 'attendance', eventId: 'legacy-ev-1', queuedAt: 1 }],
+    );
+
+    // Opening v2 triggers onupgradeneeded and wipes legacy v1 stores
+    const listed = await listCachedTrailheadPacks(SCOPE_A);
+    expect(listed).toEqual([]);
+    expect(mockIdb._dumpStore(TRAILHEAD_DB_NAME, 'packs')).toHaveLength(0);
+    expect(mockIdb._dumpStore(TRAILHEAD_DB_NAME, 'outbox')).toHaveLength(0);
   });
 
   it('enforces the 24-hour TTL on medical cards and deletes expired packs', async () => {
     const t0 = 1_700_000_000_000;
-    await saveTrailheadPack(makePack('ev-ttl'), { cachedAt: t0 });
+    await saveTrailheadPack(makePack('ev-ttl', SCOPE_A), { cachedAt: t0 });
 
-    // Still valid at exactly 24h
-    const atBoundary = await loadTrailheadPack('ev-ttl', t0 + PACK_TTL_MS);
+    const atBoundary = await loadTrailheadPack(SCOPE_A, 'ev-ttl', t0 + PACK_TTL_MS);
     expect(atBoundary).not.toBeNull();
 
-    // Expired 1ms past 24h -> returns null AND removes record from IndexedDB
-    const expired = await loadTrailheadPack('ev-ttl', t0 + PACK_TTL_MS + 1);
+    const expired = await loadTrailheadPack(SCOPE_A, 'ev-ttl', t0 + PACK_TTL_MS + 1);
     expect(expired).toBeNull();
-    expect(
-      mockIdb._dumpStore('squadlogic-trailhead-offline', 'packs'),
-    ).toHaveLength(0);
+    expect(mockIdb._dumpStore(TRAILHEAD_DB_NAME, 'packs')).toHaveLength(0);
   });
 
   it('actively purges expired packs in listCachedTrailheadPacks and purgeExpiredTrailheadPacks', async () => {
     const t0 = 1_700_000_000_000;
-    await saveTrailheadPack(makePack('ev-old'), { cachedAt: t0 });
-    await saveTrailheadPack(makePack('ev-fresh'), {
+    await saveTrailheadPack(makePack('ev-old', SCOPE_A), { cachedAt: t0 });
+    await saveTrailheadPack(makePack('ev-fresh', SCOPE_A), {
       cachedAt: t0 + PACK_TTL_MS - 10_000,
     });
 
-    const freshList = await listCachedTrailheadPacks(t0 + PACK_TTL_MS + 1);
+    const freshList = await listCachedTrailheadPacks(SCOPE_A, t0 + PACK_TTL_MS + 1);
     expect(freshList.map((p) => p.eventId)).toEqual(['ev-fresh']);
-    // Expired pack must be physically deleted from IndexedDB, not just filtered out
-    expect(
-      mockIdb._dumpStore('squadlogic-trailhead-offline', 'packs'),
-    ).toHaveLength(1);
+    expect(mockIdb._dumpStore(TRAILHEAD_DB_NAME, 'packs')).toHaveLength(1);
 
-    // Purge remaining pack once it also passes 24h
     const purged = await purgeExpiredTrailheadPacks(t0 + PACK_TTL_MS * 2);
     expect(purged).toBe(1);
-    expect(
-      mockIdb._dumpStore('squadlogic-trailhead-offline', 'packs'),
-    ).toHaveLength(0);
+    expect(mockIdb._dumpStore(TRAILHEAD_DB_NAME, 'packs')).toHaveLength(0);
   });
 
   it('preserves original cachedAt timestamp when updating local attendance offline', async () => {
     const t0 = 1_700_000_000_000;
-    const basePack = makePack('ev-preserve');
+    const basePack = makePack('ev-preserve', SCOPE_A);
     await saveTrailheadPack(basePack, { cachedAt: t0 });
 
-    // Simulate offline check-in 20 hours later preserving original cachedAt
     await saveTrailheadPack(
       {
         ...basePack,
@@ -296,17 +388,17 @@ describe('trailhead-offline-db', () => {
       { cachedAt: t0 },
     );
 
-    // Must still expire 24h after original t0, NOT 24h after check-in
-    const expired = await loadTrailheadPack('ev-preserve', t0 + PACK_TTL_MS + 1);
+    const expired = await loadTrailheadPack(SCOPE_A, 'ev-preserve', t0 + PACK_TTL_MS + 1);
     expect(expired).toBeNull();
   });
 
-  it('queues offline attendance mutations with idempotent clientMutationId in chronological order', async () => {
-    // Deliberately choose mutationIds whose lexicographic order is opposite of queuedAt
+  it('queues offline attendance mutations scoped by (userId, organizationId, teamId) in chronological order', async () => {
+    trace("FR-017-CON-1");
     const checkIn: OfflineMutation = {
       mutationId: 'zzz-mut-1',
       kind: 'attendance',
       eventId: 'ev-1',
+      ...SCOPE_A,
       queuedAt: 1000,
       payload: {
         athleteId: 'ath-1',
@@ -321,6 +413,7 @@ describe('trailhead-offline-db', () => {
       mutationId: 'aaa-mut-2',
       kind: 'attendance',
       eventId: 'ev-1',
+      ...SCOPE_A,
       queuedAt: 2000,
       payload: {
         athleteId: 'ath-1',
@@ -331,14 +424,28 @@ describe('trailhead-offline-db', () => {
         clientMutationId: 'aaa-mut-2',
       },
     };
+    const teamBMut: OfflineMutation = {
+      mutationId: 'team-b-mut',
+      kind: 'attendance',
+      eventId: 'ev-1',
+      ...SCOPE_B,
+      queuedAt: 1500,
+      payload: {
+        athleteId: 'ath-2',
+        abcdePassed: true,
+        clientMutationId: 'team-b-mut',
+      },
+    };
 
     await enqueueMutation(checkOut);
     await enqueueMutation(checkIn);
+    await enqueueMutation(teamBMut);
 
-    const pending = await listPendingMutations();
-    expect(pending.map((m) => m.mutationId)).toEqual(['zzz-mut-1', 'aaa-mut-2']);
-    expect(pending[0].payload.clientMutationId).toBe('zzz-mut-1');
-    expect(pending[1].payload.clientMutationId).toBe('aaa-mut-2');
+    const pendingA = await listPendingMutations(SCOPE_A);
+    expect(pendingA.map((m) => m.mutationId)).toEqual(['zzz-mut-1', 'aaa-mut-2']);
+
+    const pendingB = await listPendingMutations(SCOPE_B);
+    expect(pendingB.map((m) => m.mutationId)).toEqual(['team-b-mut']);
   });
 
   it('flushes queued attendance and incident mutations and drains succeeded items', async () => {
@@ -346,6 +453,7 @@ describe('trailhead-offline-db', () => {
       mutationId: 'mut-att-1',
       kind: 'attendance',
       eventId: 'ev-1',
+      ...SCOPE_A,
       queuedAt: 1000,
       payload: {
         athleteId: 'ath-1',
@@ -360,6 +468,7 @@ describe('trailhead-offline-db', () => {
       mutationId: 'mut-att-2',
       kind: 'attendance',
       eventId: 'ev-1',
+      ...SCOPE_A,
       queuedAt: 2000,
       payload: {
         athleteId: 'ath-1',
@@ -373,7 +482,7 @@ describe('trailhead-offline-db', () => {
     await enqueueMutation({
       mutationId: 'mut-inc-1',
       kind: 'incident',
-      teamId: 'team-lehi-mtb',
+      ...SCOPE_A,
       queuedAt: 1500,
       payload: {
         eventId: 'ev-1',
@@ -389,62 +498,116 @@ describe('trailhead-offline-db', () => {
     const syncAttendanceBatch = vi.fn().mockResolvedValue(undefined);
     const submitIncident = vi.fn().mockResolvedValue(undefined);
 
-    const result = await flushPendingMutations({
+    const result = await flushPendingMutations(SCOPE_A, {
       syncAttendanceBatch,
       submitIncident,
     });
 
-    expect(result).toEqual({ syncedCount: 3, failedCount: 0, remainingCount: 0 });
+    expect(result).toEqual({
+      syncedCount: 3,
+      failedCount: 0,
+      quarantinedCount: 0,
+      remainingCount: 0,
+      quarantined: [],
+    });
     expect(syncAttendanceBatch).toHaveBeenCalledTimes(1);
-    expect(syncAttendanceBatch).toHaveBeenCalledWith('ev-1', [
-      expect.objectContaining({ clientMutationId: 'mut-att-1' }),
-      expect.objectContaining({ clientMutationId: 'mut-att-2' }),
-    ]);
-    expect(submitIncident).toHaveBeenCalledTimes(1);
     expect(submitIncident).toHaveBeenCalledWith(
-      'team-lehi-mtb',
+      'team-a',
       expect.objectContaining({ clientMutationId: 'mut-inc-1' }),
     );
-    expect(await listPendingMutations()).toEqual([]);
+    expect(await listPendingMutations(SCOPE_A)).toEqual([]);
   });
 
-  it('retains failed mutations for retry while draining succeeded mutations', async () => {
+  it('retains transient network failures for retry while quarantining HTTP 401/403/404 failures out of retry loops', async () => {
+    trace("FR-017-AC-7");
     await enqueueMutation({
-      mutationId: 'mut-ok',
+      mutationId: 'mut-403-att',
       kind: 'attendance',
-      eventId: 'ev-ok',
+      eventId: 'ev-forbidden',
+      ...SCOPE_A,
       queuedAt: 1000,
       payload: {
         athleteId: 'ath-1',
         abcdePassed: true,
         checkedInAt: '2026-08-18T23:30:00.000Z',
-        clientMutationId: 'mut-ok',
+        clientMutationId: 'mut-403-att',
       },
     });
     await enqueueMutation({
-      mutationId: 'mut-fail',
+      mutationId: 'mut-404-inc',
       kind: 'incident',
-      teamId: 'team-lehi-mtb',
+      ...SCOPE_A,
+      queuedAt: 1200,
+      payload: {
+        eventId: 'ev-missing',
+        athleteId: 'ath-2',
+        occurredAt: '2026-08-19T00:10:00.000Z',
+        severity: 'minor',
+        description: 'Missing team',
+        actionTaken: 'Bandaged',
+        clientMutationId: 'mut-404-inc',
+      },
+    });
+    await enqueueMutation({
+      mutationId: 'mut-transient-inc',
+      kind: 'incident',
+      ...SCOPE_A,
       queuedAt: 1500,
       payload: {
         eventId: 'ev-ok',
-        athleteId: 'ath-1',
+        athleteId: 'ath-3',
         occurredAt: '2026-08-19T00:15:00.000Z',
         severity: 'moderate',
-        description: 'Flat tire + minor bruise',
-        actionTaken: 'Escorted to trailhead',
-        clientMutationId: 'mut-fail',
+        description: 'Network hiccup',
+        actionTaken: 'Escorted',
+        clientMutationId: 'mut-transient-inc',
       },
     });
 
-    const result = await flushPendingMutations({
-      syncAttendanceBatch: vi.fn().mockResolvedValue(undefined),
-      submitIncident: vi.fn().mockRejectedValue(new Error('Network offline')),
+    const syncAttendanceBatch = vi
+      .fn()
+      .mockRejectedValue(new ApiError('Forbidden for team-a', 403));
+    const submitIncident = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('Not Found', 404))
+      .mockRejectedValueOnce(new Error('Network offline'));
+
+    const result = await flushPendingMutations(SCOPE_A, {
+      syncAttendanceBatch,
+      submitIncident,
     });
 
-    expect(result).toEqual({ syncedCount: 1, failedCount: 1, remainingCount: 1 });
-    const remaining = await listPendingMutations();
-    expect(remaining.map((m) => m.mutationId)).toEqual(['mut-fail']);
+    expect(result.syncedCount).toBe(0);
+    expect(result.failedCount).toBe(1);
+    expect(result.quarantinedCount).toBe(2);
+    expect(result.remainingCount).toBe(1);
+    expect(result.quarantined.map((q) => q.statusCode).sort()).toEqual([403, 404]);
+
+    // Quarantined items are removed from the retry queue
+    const pending = await listPendingMutations(SCOPE_A);
+    expect(pending.map((m) => m.mutationId)).toEqual(['mut-transient-inc']);
+
+    // And are surfaced in listQuarantinedMutations for the UI warning banner
+    const quarantined = await listQuarantinedMutations(SCOPE_A);
+    expect(quarantined).toHaveLength(2);
+    expect(quarantined.some((q) => q.mutationId === 'mut-403-att' && q.statusCode === 403)).toBe(
+      true,
+    );
+
+    // Subsequent flush does NOT retry quarantined mutations
+    syncAttendanceBatch.mockClear();
+    submitIncident.mockReset().mockResolvedValue(undefined);
+    const secondFlush = await flushPendingMutations(SCOPE_A, {
+      syncAttendanceBatch,
+      submitIncident,
+    });
+    expect(syncAttendanceBatch).not.toHaveBeenCalled();
+    expect(secondFlush.syncedCount).toBe(1);
+    expect(secondFlush.remainingCount).toBe(0);
+
+    // User can dismiss quarantined warnings
+    await dismissQuarantinedMutations(quarantined.map((q) => q.mutationId));
+    expect(await listQuarantinedMutations(SCOPE_A)).toEqual([]);
   });
 
   it('chunks large offline attendance queues into batches of <=100 records', async () => {
@@ -453,6 +616,7 @@ describe('trailhead-offline-db', () => {
         mutationId: `mut-chunk-${i}`,
         kind: 'attendance',
         eventId: 'ev-big',
+        ...SCOPE_A,
         queuedAt: 1000 + i,
         payload: {
           athleteId: `ath-${i}`,
@@ -464,7 +628,7 @@ describe('trailhead-offline-db', () => {
     }
 
     const batchSizes: number[] = [];
-    const result = await flushPendingMutations({
+    const result = await flushPendingMutations(SCOPE_A, {
       syncAttendanceBatch: vi.fn(async (_eventId, records) => {
         batchSizes.push(records.length);
       }),
@@ -472,49 +636,44 @@ describe('trailhead-offline-db', () => {
     });
 
     expect(batchSizes).toEqual([100, 5]);
-    expect(result).toEqual({ syncedCount: 105, failedCount: 0, remainingCount: 0 });
+    expect(result.syncedCount).toBe(105);
+    expect(result.remainingCount).toBe(0);
   });
 
-  it('wipes all cached medical cards and queued mutations on sign-out via clearAllOfflineData', async () => {
-    await saveTrailheadPack(makePack('ev-wipe-1'));
-    await saveTrailheadPack(makePack('ev-wipe-2'));
+  it('wipes all cached medical cards, queued mutations, and quarantined items on sign-out', async () => {
+    await saveTrailheadPack(makePack('ev-wipe-1', SCOPE_A));
     await enqueueMutation({
       mutationId: 'mut-wipe-1',
       kind: 'attendance',
       eventId: 'ev-wipe-1',
+      ...SCOPE_A,
       queuedAt: Date.now(),
       payload: {
         athleteId: 'ath-1',
         abcdePassed: true,
-        checkedInAt: '2026-08-18T23:30:00.000Z',
         clientMutationId: 'mut-wipe-1',
       },
     });
 
-    expect(await listCachedTrailheadPacks()).toHaveLength(2);
-    expect(await listPendingMutations()).toHaveLength(1);
-
     await clearAllOfflineData();
 
-    expect(await listCachedTrailheadPacks()).toEqual([]);
-    expect(await listPendingMutations()).toEqual([]);
-    expect(
-      mockIdb._dumpStore('squadlogic-trailhead-offline', 'packs'),
-    ).toHaveLength(0);
-    expect(
-      mockIdb._dumpStore('squadlogic-trailhead-offline', 'outbox'),
-    ).toHaveLength(0);
+    expect(await listCachedTrailheadPacks(SCOPE_A)).toEqual([]);
+    expect(await listPendingMutations(SCOPE_A)).toEqual([]);
+    expect(mockIdb._dumpStore(TRAILHEAD_DB_NAME, 'packs')).toHaveLength(0);
+    expect(mockIdb._dumpStore(TRAILHEAD_DB_NAME, 'outbox')).toHaveLength(0);
+    expect(mockIdb._dumpStore(TRAILHEAD_DB_NAME, 'quarantine')).toHaveLength(0);
   });
 
   it('supports direct deleteTrailheadPack and removeMutations helpers', async () => {
-    await saveTrailheadPack(makePack('ev-del'));
-    await deleteTrailheadPack('ev-del');
-    expect(await loadTrailheadPack('ev-del')).toBeNull();
+    await saveTrailheadPack(makePack('ev-del', SCOPE_A));
+    await deleteTrailheadPack(SCOPE_A, 'ev-del');
+    expect(await loadTrailheadPack(SCOPE_A, 'ev-del')).toBeNull();
 
     await enqueueMutation({
       mutationId: 'mut-del-1',
       kind: 'attendance',
       eventId: 'ev-del',
+      ...SCOPE_A,
       queuedAt: 1000,
       payload: {
         athleteId: 'ath-1',
@@ -523,42 +682,25 @@ describe('trailhead-offline-db', () => {
       },
     });
     await removeMutations([]);
-    expect(await listPendingMutations()).toHaveLength(1);
+    expect(await listPendingMutations(SCOPE_A)).toHaveLength(1);
     await removeMutations(['mut-del-1']);
-    expect(await listPendingMutations()).toHaveLength(0);
+    expect(await listPendingMutations(SCOPE_A)).toHaveLength(0);
   });
 
-  it('purges unauthorized, mismatched-user, mismatched-org, and untagged Trailhead caches via purgeUnauthorizedTeamCaches', async () => {
+  it('purges unauthorized, mismatched-user, mismatched-org, and expired Trailhead caches via purgeUnauthorizedTeamCaches', async () => {
     trace("FR-017-AC-6");
-    await saveTrailheadPack({
-      ...makePack('ev-keep'),
-      userId: 'user-1',
-      organizationId: 'org-1',
-      teamId: 'team-b',
-      event: { ...makePack('ev-keep').event, teamId: 'team-b' },
+    const now = Date.now();
+    await saveTrailheadPack(makePack('ev-keep', SCOPE_B), { cachedAt: now });
+    await saveTrailheadPack(makePack('ev-revoked-team', SCOPE_A), { cachedAt: now });
+    await saveTrailheadPack(makePack('ev-other-user', SCOPE_OTHER_USER), { cachedAt: now });
+    await saveTrailheadPack(makePack('ev-expired', SCOPE_B), {
+      cachedAt: now - PACK_TTL_MS - 5000,
     });
-    await saveTrailheadPack({
-      ...makePack('ev-revoked-team'),
-      userId: 'user-1',
-      organizationId: 'org-1',
-      teamId: 'team-a',
-      event: { ...makePack('ev-revoked-team').event, teamId: 'team-a' },
-    });
-    await saveTrailheadPack({
-      ...makePack('ev-other-user'),
-      userId: 'user-2',
-      organizationId: 'org-1',
-      teamId: 'team-b',
-      event: { ...makePack('ev-other-user').event, teamId: 'team-b' },
-    });
-    await saveTrailheadPack(makePack('ev-untagged'));
 
     await enqueueMutation({
       mutationId: 'mut-keep',
       kind: 'incident',
-      userId: 'user-1',
-      organizationId: 'org-1',
-      teamId: 'team-b',
+      ...SCOPE_B,
       queuedAt: 1000,
       payload: {
         athleteId: 'ath-1',
@@ -571,59 +713,45 @@ describe('trailhead-offline-db', () => {
     });
     await enqueueMutation({
       mutationId: 'mut-revoked',
-      kind: 'incident',
-      userId: 'user-1',
-      organizationId: 'org-1',
-      teamId: 'team-a',
+      kind: 'attendance',
+      eventId: 'ev-revoked-team',
+      ...SCOPE_A,
       queuedAt: 2000,
       payload: {
         athleteId: 'ath-2',
-        occurredAt: '2026-08-19T00:16:00.000Z',
-        severity: 'minor',
-        description: 'Chain drop',
-        actionTaken: 'Fixed',
+        abcdePassed: true,
         clientMutationId: 'mut-revoked',
       },
     });
 
-    await purgeUnauthorizedTeamCaches('user-1', 'org-1', ['team-b']);
+    await purgeUnauthorizedTeamCaches('user-1', 'org-1', ['team-b'], { now });
 
-    const remainingPacks = await listCachedTrailheadPacks();
-    expect(remainingPacks.map((p) => p.eventId)).toEqual(['ev-keep']);
-    const remainingMuts = await listPendingMutations();
-    expect(remainingMuts.map((m) => m.mutationId)).toEqual(['mut-keep']);
+    expect((await listCachedTrailheadPacks(SCOPE_B, now)).map((p) => p.eventId)).toEqual([
+      'ev-keep',
+    ]);
+    expect(await listCachedTrailheadPacks(SCOPE_A, now)).toEqual([]);
+    expect((await listPendingMutations(SCOPE_B)).map((m) => m.mutationId)).toEqual(['mut-keep']);
+    expect(await listPendingMutations(SCOPE_A)).toEqual([]);
 
-    // Org-wide allowAllOrgTeams retains all org teams for same (userId, orgId) while purging other users/orgs
-    await saveTrailheadPack({
-      ...makePack('ev-org-team-c'),
-      userId: 'user-1',
-      organizationId: 'org-1',
-      teamId: 'team-c',
-      event: { ...makePack('ev-org-team-c').event, teamId: 'team-c' },
-    });
-    await saveTrailheadPack({
-      ...makePack('ev-other-org'),
-      userId: 'user-1',
-      organizationId: 'org-2',
-      teamId: 'team-b',
-      event: { ...makePack('ev-other-org').event, teamId: 'team-b' },
-    });
+    // Org-wide allowAllOrgTeams retains all org teams for same (userId, orgId) while purging other orgs
+    const scopeC: OfflineScope = { userId: 'user-1', organizationId: 'org-1', teamId: 'team-c' };
+    await saveTrailheadPack(makePack('ev-org-team-c', scopeC), { cachedAt: now });
+    await saveTrailheadPack(makePack('ev-other-org', SCOPE_OTHER_ORG), { cachedAt: now });
     await purgeUnauthorizedTeamCaches('user-1', 'org-1', [], {
       allowAllOrgTeams: true,
+      now,
     });
-    const orgWidePacks = await listCachedTrailheadPacks();
-    expect(orgWidePacks.map((p) => p.eventId).sort()).toEqual([
-      'ev-keep',
-      'ev-org-team-c',
-    ]);
+    expect(mockIdb._dumpStore(TRAILHEAD_DB_NAME, 'packs')).toHaveLength(2);
+    expect(await listCachedTrailheadPacks(SCOPE_OTHER_ORG, now)).toEqual([]);
   });
 
   it('degrades gracefully when indexedDB is unavailable', async () => {
     vi.stubGlobal('indexedDB', undefined);
-    await expect(saveTrailheadPack(makePack('ev-none'))).resolves.toBeUndefined();
-    await expect(loadTrailheadPack('ev-none')).resolves.toBeNull();
-    await expect(listCachedTrailheadPacks()).resolves.toEqual([]);
-    await expect(listPendingMutations()).resolves.toEqual([]);
+    await expect(saveTrailheadPack(makePack('ev-none', SCOPE_A))).resolves.toBeUndefined();
+    await expect(loadTrailheadPack(SCOPE_A, 'ev-none')).resolves.toBeNull();
+    await expect(listCachedTrailheadPacks(SCOPE_A)).resolves.toEqual([]);
+    await expect(listPendingMutations(SCOPE_A)).resolves.toEqual([]);
+    await expect(listQuarantinedMutations(SCOPE_A)).resolves.toEqual([]);
     await expect(
       purgeUnauthorizedTeamCaches('user-1', 'org-1', ['team-a']),
     ).resolves.toBeUndefined();

@@ -1,3 +1,4 @@
+import { normalizeInvitation, type Invitation } from '../domain/invitation.js';
 import type {
   SetupChecklistStep,
   TeamSetupChecklistResponse,
@@ -62,6 +63,20 @@ function summarizeTeamsConfig(config: TeamsSyncConfig | null): {
     completed: true,
     metricSummary: `${webhookCount} Teams ${pluralize(webhookCount, 'webhook', 'webhooks')} active`,
   };
+}
+
+function invitationAppliesToTeam(inv: Invitation, teamId: string): boolean {
+  const normalized = normalizeInvitation(inv);
+  if (normalized.teamAssignments.length > 0) {
+    return (
+      normalized.teamAssignments.some((a) => a.teamId === teamId) ||
+      normalized.orgRole !== undefined
+    );
+  }
+  if (normalized.orgRole !== undefined) {
+    return true;
+  }
+  return !inv.teamId || inv.teamId === teamId;
 }
 
 function summarizeStravaConfig(config: StravaOrgConfig | null): {
@@ -183,7 +198,7 @@ export class SetupChecklistService {
         inv.useCount < inv.maxUses &&
         new Date(inv.expiresAt).getTime() > nowMs &&
         inv.role !== 'Athlete' &&
-        (!inv.teamId || inv.teamId === teamId),
+        invitationAppliesToTeam(inv, teamId),
     );
     const totalCoachCoverage = activeCoaches.length + pendingStaffInvites.length;
     const coachesCompleted = totalCoachCoverage >= 2;
@@ -201,7 +216,7 @@ export class SetupChecklistService {
       completed: coachesCompleted,
       optional: false,
       estimatedMinutes: 1,
-      href: '/coaches',
+      href: `/teams/${teamId}/coaches`,
       ctaLabel: coachesCompleted ? 'Manage Coaches' : 'Invite Coaches',
       metricSummary: coachesMetricSummary,
       ...(!coachesCompleted
@@ -235,7 +250,7 @@ export class SetupChecklistService {
       completed: rosterCompleted,
       optional: false,
       estimatedMinutes: 1,
-      href: '/athletes',
+      href: `/teams/${teamId}/roster`,
       ctaLabel: rosterCompleted ? 'View Roster' : 'Import Roster',
       metricSummary: rosterMetricSummary,
     };
@@ -296,7 +311,7 @@ export class SetupChecklistService {
       completed: practiceCompleted,
       optional: false,
       estimatedMinutes: 1,
-      href: '/schedule',
+      href: `/teams/${teamId}/schedule`,
       ctaLabel: practiceCompleted ? 'View Schedule' : 'Schedule Practice',
       metricSummary: practiceMetricSummary,
     };
@@ -311,7 +326,7 @@ export class SetupChecklistService {
       completed: teamsSummary.completed,
       optional: false,
       estimatedMinutes: 1,
-      href: '/communications',
+      href: `/teams/${teamId}/communications`,
       ctaLabel: teamsSummary.completed ? 'Manage Comms' : 'Connect Teams',
       metricSummary: teamsSummary.metricSummary,
     };
@@ -326,7 +341,7 @@ export class SetupChecklistService {
       completed: stravaSummary.completed,
       optional: true,
       estimatedMinutes: 2,
-      href: '/strava',
+      href: `/teams/${teamId}/strava`,
       ctaLabel: stravaSummary.completed ? 'Manage Strava' : 'Configure Strava',
       metricSummary: stravaSummary.metricSummary,
     };
