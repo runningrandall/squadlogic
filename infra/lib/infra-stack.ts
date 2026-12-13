@@ -195,6 +195,11 @@ export class InfraStack extends cdk.Stack {
         UPLOADS_BUCKET: this.uploadsBucket.bucketName,
         LOGO_BUCKET_NAME: this.logoBucket.bucketName,
         GOOGLE_CREDENTIALS_SECRET_ARN: this.googleApiSecret.secretArn,
+        APP_URL:
+          stageName === 'prod'
+            ? `https://${props.domainName}`
+            : `https://${stageName}.${props.domainName}`,
+        SES_FROM_EMAIL: `noreply@${props.domainName}`,
       },
     });
 
@@ -243,6 +248,7 @@ export class InfraStack extends cdk.Stack {
           'cognito-idp:AdminListGroupsForUser',
           'cognito-idp:AdminGetUser',
           'cognito-idp:ListUsers',
+          'cognito-idp:AdminUserGlobalSignOut',
         ],
         resources: [props.userPoolArn],
       }),

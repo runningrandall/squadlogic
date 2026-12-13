@@ -182,4 +182,21 @@ describe('SecretsManagerOrgSecretsAdapter', () => {
 
     expect(await adapter.getTeamIntegrationsConfig('org-1', 'team-1')).toEqual(team1Cfg);
   });
+
+  it('getSecrets returns parsed org secret blob or null when not found', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce({ name: 'ResourceNotFoundException' })
+      .mockResolvedValueOnce({
+        SecretString: JSON.stringify({
+          sesEmail: { enabled: true, senderEmail: 'invites@lehi.org', audienceMode: 'coaches_only' },
+        }),
+      });
+    const adapter = new SecretsManagerOrgSecretsAdapter({ send } as unknown as SecretsManagerClient);
+
+    expect(await adapter.getSecrets('missing-org')).toBeNull();
+    expect(await adapter.getSecrets('org-1')).toEqual({
+      sesEmail: { enabled: true, senderEmail: 'invites@lehi.org', audienceMode: 'coaches_only' },
+    });
+  });
 });

@@ -1,4 +1,5 @@
 import {
+  buildInvitationEmailContent,
   canManageInvitation,
   OnboardingService,
 } from '../onboarding-service.js';
@@ -1374,6 +1375,341 @@ describe('OnboardingService', () => {
       );
       expect(res.organizationId).toBe('org-1');
       expect(minimalRepo.recordAcceptance).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('SES invite email delivery & resend (FR-024-AC-5)', () => {
+    it('buildInvitationEmailContent escapes HTML and formats link, code, and roles', () => {
+      trace("FR-024-AC-5");
+      const content = buildInvitationEmailContent(
+        {
+          ...baseInvite,
+          organizationName: 'Lehi <MTB> & "Co"',
+          orgRole: 'OrgManager',
+          teamAssignments: [
+            { teamId: 'team-1', teamName: 'Trail <Blazers>', role: 'TeamAdmin' },
+          ],
+          code: 'LEHI-4K9M',
+        },
+        'https://dev.squadlogic.io/',
+      );
+
+      expect(content.subject).toBe(
+        `You're invited to join Lehi <MTB> & "Co" on SquadLogic`,
+      );
+      expect(content.html).toContain('Lehi &lt;MTB&gt; &amp; &quot;Co&quot;');
+      expect(content.html).toContain('Trail &lt;Blazers&gt;');
+      expect(content.html).toContain(
+        'https://dev.squadlogic.io/login?invite=LEHI-4K9M',
+      );
+      expect(content.html).toContain('Organization role: OrgManager');
+      expect(content.text).toContain('LEHI-4K9M');
+      expect(content.text).toContain('Team "Trail <Blazers>": TeamAdmin');
+
+      // Fallback when neither orgRole nor teamAssignments exist
+      const fallbackContent = buildInvitationEmailContent(
+        {
+          ...baseInvite,
+          orgRole: undefined,
+          teamAssignments: [],
+          role: 'RideLeader',
+        },
+        'https://squadlogic.io',
+      );
+      expect(fallbackContent.text).toContain('Role: RideLeader');
+    });
+
+    it('createInvitation delivers SES email using org secret sender, team secret sender, or SES_FROM_EMAIL fallback, and treats SES failures as non-fatal', async () => {
+      trace("FR-024-AC-5");
+      const prevFrom = process.env.SES_FROM_EMAIL;
+      const prevAppUrl = process.env.APP_URL;
+      process.env.SES_FROM_EMAIL = 'noreply@squadlogic.io';
+      process.env.APP_URL = 'https://dev.squadlogic.io';
+
+      try {
+        const sendDirectEmail = vi.fn().mockResolvedValue({ messageId: 'msg-1' });
+        const getSecrets = vi.fn().mockResolvedValue({
+          sesEmail: {
+            enabled: true,
+            senderEmail: 'invites@lehimtb.org',
+            senderName: 'Lehi MTB Invites',
+            audienceMode: 'coaches_only',
+          },
+        });
+        const emailService = new OnboardingService(
+          invitationRepo,
+          orgRepo,
+          teamRepo,
+          identityProvider,
+          eventPublisher,
+          undefined,
+          coachRepo,
+          teamMemberRepo,
+          userTeamAccessRepo,
+          { sendUrgentEmail: vi.fn(), sendDirectEmail },
+          { getSecrets },
+        );
+
+        orgRepo.getById.mockResolvedValue({ organizationId: 'org-1', name: 'Lehi MTB' });
+        teamRepo.getById.mockResolvedValue({ teamId: 'team-a', name: 'Team Alpha' });
+        invitationRepo.getByCode.mockResolvedValue(null);
+        invitationRepo.create.mockImplementation(async (rec) => rec);
+
+        // 1. Org-level SES sender succeeds
+        const created1 = await emailService.createInvitation(
+          'org-1',
+          'admin-1',
+          'OrgAdmin',
+          {
+            email: 'coach1@example.com',
+            teamAssignments: [{ teamId: 'team-a', role: 'RideLeader' }],
+            maxUses: 1,
+            expiresInDays: 14,
+          },
+        );
+        expect(created1.emailSent).toBe(true);
+        expect(created1.emailError).toBeUndefined();
+        expect(sendDirectEmail).toHaveBeenCalledWith(
+          expect.objectContaining({
+            fromEmail: 'invites@lehimtb.org',
+            fromName: 'Lehi MTB Invites',
+            toEmail: 'coach1@example.com',
+          }),
+        );
+
+        // 2. Team-level SES sender fallback (matched by assigned teamId, then any team)
+        getSecrets.mockResolvedValueOnce({
+          teamsById: {
+            'team-a': {
+              sesEmail: {
+                enabled: true,
+                senderEmail: 'team-a@lehimtb.org',
+                audienceMode: 'coaches_only',
+              },
+            },
+          },
+        });
+        const created2 = await emailService.createInvitation(
+          'org-1',
+          'admin-1',
+          'OrgAdmin',
+          {
+            email: 'coach2@example.com',
+            teamAssignments: [{ teamId: 'team-a', role: 'RideLeader' }],
+            maxUses: 1,
+            expiresInDays: 14,
+          },
+        );
+        expect(created2.emailSent).toBe(true);
+        expect(sendDirectEmail).toHaveBeenLastCalledWith(
+          expect.objectContaining({ fromEmail: 'team-a@lehimtb.org' }),
+        );
+
+        // 3. Any team's SES sender when org-wide invite has no teamAssignments
+        getSecrets.mockResolvedValueOnce({
+          teamsById: {
+            'team-z': {
+              sesEmail: {
+                enabled: true,
+                senderEmail: 'team-z@lehimtb.org',
+                audienceMode: 'coaches_only',
+              },
+            },
+          },
+        });
+        const created3 = await emailService.createInvitation(
+          'org-1',
+          'admin-1',
+          'OrgAdmin',
+          {
+            email: 'orguser@example.com',
+            orgRole: 'OrgUser',
+            maxUses: 1,
+            expiresInDays: 14,
+          },
+        );
+        expect(created3.emailSent).toBe(true);
+        expect(sendDirectEmail).toHaveBeenLastCalledWith(
+          expect.objectContaining({ fromEmail: 'team-z@lehimtb.org' }),
+        );
+
+        // 4. Org secrets read error -> falls back to SES_FROM_EMAIL; SES error -> non-fatal
+        getSecrets.mockRejectedValueOnce(new Error('SecretsManager denied'));
+        sendDirectEmail.mockRejectedValueOnce(new Error('SES sandbox rejection'));
+        const created4 = await emailService.createInvitation(
+          'org-1',
+          'admin-1',
+          'OrgAdmin',
+          {
+            email: 'unverified@example.com',
+            orgRole: 'OrgUser',
+            maxUses: 1,
+            expiresInDays: 14,
+          },
+        );
+        expect(created4.emailSent).toBe(false);
+        expect(created4.emailError).toBe('SES sandbox rejection');
+        expect(sendDirectEmail).toHaveBeenLastCalledWith(
+          expect.objectContaining({ fromEmail: 'noreply@squadlogic.io' }),
+        );
+
+        // 5. No email on invite -> emailSent: false, sendDirectEmail not called again
+        const prevCalls = sendDirectEmail.mock.calls.length;
+        const linkOnly = await emailService.createInvitation(
+          'org-1',
+          'admin-1',
+          'OrgAdmin',
+          {
+            orgRole: 'OrgUser',
+            maxUses: 5,
+            expiresInDays: 14,
+          },
+        );
+        expect(linkOnly.emailSent).toBe(false);
+        expect(sendDirectEmail).toHaveBeenCalledTimes(prevCalls);
+      } finally {
+        if (prevFrom === undefined) delete process.env.SES_FROM_EMAIL;
+        else process.env.SES_FROM_EMAIL = prevFrom;
+        if (prevAppUrl === undefined) delete process.env.APP_URL;
+        else process.env.APP_URL = prevAppUrl;
+      }
+    });
+
+    it('resendInvitationEmail validates status/expiry/email/permissions and handles SES success, unconfigured, and failures cleanly', async () => {
+      trace("FR-024-AC-5");
+      const prevFrom = process.env.SES_FROM_EMAIL;
+      process.env.SES_FROM_EMAIL = 'noreply@squadlogic.io';
+
+      try {
+        const sendDirectEmail = vi.fn().mockResolvedValue({ messageId: 'ses-99' });
+        const emailService = new OnboardingService(
+          invitationRepo,
+          orgRepo,
+          teamRepo,
+          identityProvider,
+          eventPublisher,
+          undefined,
+          coachRepo,
+          teamMemberRepo,
+          userTeamAccessRepo,
+          { sendUrgentEmail: vi.fn(), sendDirectEmail },
+          { getSecrets: vi.fn().mockResolvedValue(null) },
+        );
+
+        // Missing -> 404
+        invitationRepo.getById.mockResolvedValueOnce(null);
+        await expect(
+          emailService.resendInvitationEmail('org-1', 'missing'),
+        ).rejects.toThrow(NotFoundError);
+
+        // Unauthorized TeamManager trying to resend an OrgAdmin invite -> 403
+        invitationRepo.getById.mockResolvedValueOnce({
+          ...baseInvite,
+          orgRole: 'OrgAdmin',
+          teamAssignments: [],
+          email: 'boss@example.com',
+        });
+        const tmAccess = createTeamAccessContext({
+          orgRole: undefined,
+          teamRoles: { 'team-1': 'TeamManager' },
+          usedLegacyFallback: false,
+        });
+        await expect(
+          emailService.resendInvitationEmail('org-1', 'inv-1', tmAccess),
+        ).rejects.toThrow(ForbiddenError);
+
+        // Revoked -> 400
+        invitationRepo.getById.mockResolvedValueOnce({
+          ...baseInvite,
+          status: 'revoked',
+          email: 'coach@example.com',
+        });
+        await expect(
+          emailService.resendInvitationEmail('org-1', 'inv-1'),
+        ).rejects.toThrow(ValidationError);
+
+        // Expired -> 400
+        invitationRepo.getById.mockResolvedValueOnce({
+          ...baseInvite,
+          status: 'pending',
+          expiresAt: pastIso,
+          email: 'coach@example.com',
+        });
+        await expect(
+          emailService.resendInvitationEmail('org-1', 'inv-1'),
+        ).rejects.toThrow(ValidationError);
+
+        // No email -> 400
+        invitationRepo.getById.mockResolvedValueOnce({
+          ...baseInvite,
+          status: 'pending',
+          email: undefined,
+        });
+        await expect(
+          emailService.resendInvitationEmail('org-1', 'inv-1'),
+        ).rejects.toThrow(ValidationError);
+
+        // Success
+        invitationRepo.getById.mockResolvedValueOnce({
+          ...baseInvite,
+          status: 'pending',
+          email: 'coach@example.com',
+        });
+        const resOk = await emailService.resendInvitationEmail('org-1', 'inv-1');
+        expect(resOk).toEqual({
+          invitationId: 'inv-1',
+          email: 'coach@example.com',
+          emailSent: true,
+          messageId: 'ses-99',
+        });
+
+        // SES failure -> clean non-500 response
+        invitationRepo.getById.mockResolvedValueOnce({
+          ...baseInvite,
+          status: 'pending',
+          email: 'coach@example.com',
+        });
+        sendDirectEmail.mockRejectedValueOnce(new Error('SES throttled'));
+        const resErr = await emailService.resendInvitationEmail('org-1', 'inv-1');
+        expect(resErr).toEqual({
+          invitationId: 'inv-1',
+          email: 'coach@example.com',
+          emailSent: false,
+          emailError: 'SES throttled',
+        });
+
+        // Unconfigured gateway -> clean non-500 response
+        invitationRepo.getById.mockResolvedValueOnce({
+          ...baseInvite,
+          status: 'pending',
+          email: 'coach@example.com',
+        });
+        const resNoGateway = await service.resendInvitationEmail('org-1', 'inv-1');
+        expect(resNoGateway).toEqual({
+          invitationId: 'inv-1',
+          email: 'coach@example.com',
+          emailSent: false,
+          emailError: 'Email delivery is not configured',
+        });
+
+        // Unconfigured sender email -> clean non-500 response
+        delete process.env.SES_FROM_EMAIL;
+        invitationRepo.getById.mockResolvedValueOnce({
+          ...baseInvite,
+          status: 'pending',
+          email: 'coach@example.com',
+        });
+        const resNoSender = await emailService.resendInvitationEmail('org-1', 'inv-1');
+        expect(resNoSender).toEqual({
+          invitationId: 'inv-1',
+          email: 'coach@example.com',
+          emailSent: false,
+          emailError: 'Sender email is not configured',
+        });
+      } finally {
+        if (prevFrom === undefined) delete process.env.SES_FROM_EMAIL;
+        else process.env.SES_FROM_EMAIL = prevFrom;
+      }
     });
   });
 });

@@ -1,5 +1,6 @@
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import type {
+  DirectEmailRequest,
   EmailGatewayPort,
   UrgentEmailRequest,
   UrgentEmailSendResult,
@@ -136,5 +137,37 @@ export class SesEmailAdapter implements EmailGatewayPort {
       batchCount: batches.length,
       messageIds,
     };
+  }
+
+  async sendDirectEmail(request: DirectEmailRequest): Promise<{ messageId?: string }> {
+    const fromAddress = buildFromAddress(request.fromEmail, request.fromName);
+    const res = await this.client.send(
+      new SendEmailCommand({
+        FromEmailAddress: fromAddress,
+        Destination: {
+          ToAddresses: [request.toEmail],
+        },
+        Content: {
+          Simple: {
+            Subject: {
+              Data: request.subject,
+              Charset: 'UTF-8',
+            },
+            Body: {
+              Text: {
+                Data: request.text,
+                Charset: 'UTF-8',
+              },
+              Html: {
+                Data: request.html,
+                Charset: 'UTF-8',
+              },
+            },
+          },
+        },
+      }),
+    );
+
+    return { messageId: res.MessageId };
   }
 }

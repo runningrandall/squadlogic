@@ -208,6 +208,7 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 | FR-021 | Per-team authorization and API scoping for multi-team users | behavioral | [FR-021](functional/FR-021-per-team-authorization-and-scoping.md) |
 | FR-022 | Configurable rider-to-leader ratio and safety threshold resolution | behavioral | [FR-022](functional/FR-022-configurable-ratio-and-safety-thresholds.md) |
 | FR-023 | Zero-login public surface security, expiring single-use tokens, DOB enforcement, and rate limiting | behavioral | [FR-023](functional/FR-023-zero-login-public-surface-security.md) |
+| FR-024 | Organization-level access management, coach account/invite status, and SES invite delivery | behavioral | [FR-024](functional/FR-024-org-access-management-and-invite-delivery.md) |
 
 ### Non-Functional Requirements
 
