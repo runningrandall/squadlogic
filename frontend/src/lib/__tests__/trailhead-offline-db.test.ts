@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { trace } from '@/lib/quoin-trace';
 import {
   PACK_TTL_MS,
   clearAllOfflineData,
@@ -9,6 +10,7 @@ import {
   listPendingMutations,
   loadTrailheadPack,
   purgeExpiredTrailheadPacks,
+  purgeUnauthorizedTeamCaches,
   removeMutations,
   saveTrailheadPack,
   type CachedTrailheadPack,
@@ -526,12 +528,105 @@ describe('trailhead-offline-db', () => {
     expect(await listPendingMutations()).toHaveLength(0);
   });
 
+  it('purges unauthorized, mismatched-user, mismatched-org, and untagged Trailhead caches via purgeUnauthorizedTeamCaches', async () => {
+    trace("FR-017-AC-6");
+    await saveTrailheadPack({
+      ...makePack('ev-keep'),
+      userId: 'user-1',
+      organizationId: 'org-1',
+      teamId: 'team-b',
+      event: { ...makePack('ev-keep').event, teamId: 'team-b' },
+    });
+    await saveTrailheadPack({
+      ...makePack('ev-revoked-team'),
+      userId: 'user-1',
+      organizationId: 'org-1',
+      teamId: 'team-a',
+      event: { ...makePack('ev-revoked-team').event, teamId: 'team-a' },
+    });
+    await saveTrailheadPack({
+      ...makePack('ev-other-user'),
+      userId: 'user-2',
+      organizationId: 'org-1',
+      teamId: 'team-b',
+      event: { ...makePack('ev-other-user').event, teamId: 'team-b' },
+    });
+    await saveTrailheadPack(makePack('ev-untagged'));
+
+    await enqueueMutation({
+      mutationId: 'mut-keep',
+      kind: 'incident',
+      userId: 'user-1',
+      organizationId: 'org-1',
+      teamId: 'team-b',
+      queuedAt: 1000,
+      payload: {
+        athleteId: 'ath-1',
+        occurredAt: '2026-08-19T00:15:00.000Z',
+        severity: 'minor',
+        description: 'Scraped knee',
+        actionTaken: 'Bandaged',
+        clientMutationId: 'mut-keep',
+      },
+    });
+    await enqueueMutation({
+      mutationId: 'mut-revoked',
+      kind: 'incident',
+      userId: 'user-1',
+      organizationId: 'org-1',
+      teamId: 'team-a',
+      queuedAt: 2000,
+      payload: {
+        athleteId: 'ath-2',
+        occurredAt: '2026-08-19T00:16:00.000Z',
+        severity: 'minor',
+        description: 'Chain drop',
+        actionTaken: 'Fixed',
+        clientMutationId: 'mut-revoked',
+      },
+    });
+
+    await purgeUnauthorizedTeamCaches('user-1', 'org-1', ['team-b']);
+
+    const remainingPacks = await listCachedTrailheadPacks();
+    expect(remainingPacks.map((p) => p.eventId)).toEqual(['ev-keep']);
+    const remainingMuts = await listPendingMutations();
+    expect(remainingMuts.map((m) => m.mutationId)).toEqual(['mut-keep']);
+
+    // Org-wide allowAllOrgTeams retains all org teams for same (userId, orgId) while purging other users/orgs
+    await saveTrailheadPack({
+      ...makePack('ev-org-team-c'),
+      userId: 'user-1',
+      organizationId: 'org-1',
+      teamId: 'team-c',
+      event: { ...makePack('ev-org-team-c').event, teamId: 'team-c' },
+    });
+    await saveTrailheadPack({
+      ...makePack('ev-other-org'),
+      userId: 'user-1',
+      organizationId: 'org-2',
+      teamId: 'team-b',
+      event: { ...makePack('ev-other-org').event, teamId: 'team-b' },
+    });
+    await purgeUnauthorizedTeamCaches('user-1', 'org-1', [], {
+      allowAllOrgTeams: true,
+    });
+    const orgWidePacks = await listCachedTrailheadPacks();
+    expect(orgWidePacks.map((p) => p.eventId).sort()).toEqual([
+      'ev-keep',
+      'ev-org-team-c',
+    ]);
+  });
+
   it('degrades gracefully when indexedDB is unavailable', async () => {
     vi.stubGlobal('indexedDB', undefined);
     await expect(saveTrailheadPack(makePack('ev-none'))).resolves.toBeUndefined();
     await expect(loadTrailheadPack('ev-none')).resolves.toBeNull();
     await expect(listCachedTrailheadPacks()).resolves.toEqual([]);
     await expect(listPendingMutations()).resolves.toEqual([]);
+    await expect(
+      purgeUnauthorizedTeamCaches('user-1', 'org-1', ['team-a']),
+    ).resolves.toBeUndefined();
     await expect(clearAllOfflineData()).resolves.toBeUndefined();
   });
 });

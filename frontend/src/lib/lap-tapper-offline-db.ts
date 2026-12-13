@@ -40,6 +40,8 @@ export interface LapTapperRiderProgress {
 
 export interface LapTapperSession {
   sessionId: string;
+  userId?: string;
+  organizationId?: string;
   teamId: string;
   raceId: string;
   raceName: string;
@@ -65,6 +67,8 @@ export interface LapTapperSyncEntry {
 
 export interface LapTapperOutboxItem {
   mutationId: string;
+  userId?: string;
+  organizationId?: string;
   teamId: string;
   raceId: string;
   raceName: string;
@@ -336,6 +340,98 @@ export async function flushLapTapperOutbox(
     failedCount,
     remainingCount: remaining.length,
   };
+}
+
+export interface PurgeLapTapperCachesOptions {
+  allowAllOrgTeams?: boolean;
+}
+
+/**
+ * Purges cached Lap Tapper sessions and queued outbox mutations belonging to
+ * untagged legacy records, mismatched userId/organizationId, or revoked teamIds
+ * (FR-017-AC-6). Safe in SSR / jsdom / no-IndexedDB environments.
+ */
+export async function purgeUnauthorizedTeamCaches(
+  userId: string,
+  organizationId: string,
+  activeTeamIds: string[],
+  options?: PurgeLapTapperCachesOptions,
+): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  const allowAllOrgTeams = Boolean(options?.allowAllOrgTeams);
+  const allowedTeams = new Set(activeTeamIds);
+
+  const isAuthorized = (record: {
+    userId?: string;
+    organizationId?: string;
+    teamId?: string;
+  }): boolean => {
+    if (!userId || !organizationId) return false;
+    if (record.userId !== userId || record.organizationId !== organizationId) {
+      return false;
+    }
+    if (!record.teamId) return false;
+    return allowAllOrgTeams || allowedTeams.has(record.teamId);
+  };
+
+  try {
+    await withDb(async (db) => {
+      const [sessions, outboxItems] = await Promise.all([
+        new Promise<LapTapperSession[]>((resolve, reject) => {
+          const tx = db.transaction(SESSIONS_STORE, 'readonly');
+          const req = tx.objectStore(SESSIONS_STORE).getAll();
+          req.onsuccess = () =>
+            resolve((req.result as LapTapperSession[]) ?? []);
+          req.onerror = () => reject(req.error);
+        }),
+        new Promise<LapTapperOutboxItem[]>((resolve, reject) => {
+          const tx = db.transaction(OUTBOX_STORE, 'readonly');
+          const req = tx.objectStore(OUTBOX_STORE).getAll();
+          req.onsuccess = () =>
+            resolve((req.result as LapTapperOutboxItem[]) ?? []);
+          req.onerror = () => reject(req.error);
+        }),
+      ]);
+
+      const sessionIdsToDelete = sessions
+        .filter(
+          (session) =>
+            !isAuthorized({
+              userId: session.userId,
+              organizationId: session.organizationId,
+              teamId: session.teamId,
+            }),
+        )
+        .map((session) => session.sessionId);
+
+      const mutationIdsToDelete = outboxItems
+        .filter(
+          (item) =>
+            !isAuthorized({
+              userId: item.userId,
+              organizationId: item.organizationId,
+              teamId: item.teamId,
+            }),
+        )
+        .map((item) => item.mutationId);
+
+      if (sessionIdsToDelete.length === 0 && mutationIdsToDelete.length === 0) {
+        return;
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction([SESSIONS_STORE, OUTBOX_STORE], 'readwrite');
+        const sessionsStore = tx.objectStore(SESSIONS_STORE);
+        const outboxStore = tx.objectStore(OUTBOX_STORE);
+        for (const id of sessionIdsToDelete) sessionsStore.delete(id);
+        for (const id of mutationIdsToDelete) outboxStore.delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    });
+  } catch {
+    // Ignore IndexedDB cleanup errors in unsupported/private environments
+  }
 }
 
 export async function clearAllLapTapperData(): Promise<void> {

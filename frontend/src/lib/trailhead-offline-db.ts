@@ -38,6 +38,9 @@ export interface CachedAttendance {
 
 export interface CachedTrailheadPack {
   eventId: string;
+  userId?: string;
+  organizationId?: string;
+  teamId?: string;
   cachedAt: number;
   generatedAt: string;
   event: {
@@ -75,6 +78,9 @@ export type OfflineMutation =
       mutationId: string;
       kind: 'attendance';
       eventId: string;
+      userId?: string;
+      organizationId?: string;
+      teamId?: string;
       payload: CachedAttendance;
       queuedAt: number;
     }
@@ -82,6 +88,8 @@ export type OfflineMutation =
       mutationId: string;
       kind: 'incident';
       teamId: string;
+      userId?: string;
+      organizationId?: string;
       payload: OfflineIncidentPayload;
       queuedAt: number;
     };
@@ -371,6 +379,98 @@ export async function flushPendingMutations(
     failedCount,
     remainingCount: remaining.length,
   };
+}
+
+export interface PurgeTeamCachesOptions {
+  allowAllOrgTeams?: boolean;
+}
+
+/**
+ * Purges cached Trailhead packs and queued outbox mutations belonging to
+ * untagged legacy records, mismatched userId/organizationId, or revoked teamIds
+ * (FR-017-AC-6). Safe in SSR / jsdom / no-IndexedDB environments.
+ */
+export async function purgeUnauthorizedTeamCaches(
+  userId: string,
+  organizationId: string,
+  activeTeamIds: string[],
+  options?: PurgeTeamCachesOptions,
+): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  const allowAllOrgTeams = Boolean(options?.allowAllOrgTeams);
+  const allowedTeams = new Set(activeTeamIds);
+
+  const isAuthorized = (record: {
+    userId?: string;
+    organizationId?: string;
+    teamId?: string;
+  }): boolean => {
+    if (!userId || !organizationId) return false;
+    if (record.userId !== userId || record.organizationId !== organizationId) {
+      return false;
+    }
+    if (!record.teamId) return false;
+    return allowAllOrgTeams || allowedTeams.has(record.teamId);
+  };
+
+  try {
+    await withDb(async (db) => {
+      const [packs, mutations] = await Promise.all([
+        new Promise<CachedTrailheadPack[]>((resolve, reject) => {
+          const tx = db.transaction(PACK_STORE, 'readonly');
+          const req = tx.objectStore(PACK_STORE).getAll();
+          req.onsuccess = () =>
+            resolve((req.result as CachedTrailheadPack[]) ?? []);
+          req.onerror = () => reject(req.error);
+        }),
+        new Promise<OfflineMutation[]>((resolve, reject) => {
+          const tx = db.transaction(OUTBOX_STORE, 'readonly');
+          const req = tx.objectStore(OUTBOX_STORE).getAll();
+          req.onsuccess = () =>
+            resolve((req.result as OfflineMutation[]) ?? []);
+          req.onerror = () => reject(req.error);
+        }),
+      ]);
+
+      const packIdsToDelete = packs
+        .filter(
+          (pack) =>
+            !isAuthorized({
+              userId: pack.userId,
+              organizationId: pack.organizationId,
+              teamId: pack.teamId ?? pack.event?.teamId,
+            }),
+        )
+        .map((pack) => pack.eventId);
+
+      const mutationIdsToDelete = mutations
+        .filter(
+          (mut) =>
+            !isAuthorized({
+              userId: mut.userId,
+              organizationId: mut.organizationId,
+              teamId: mut.teamId,
+            }),
+        )
+        .map((mut) => mut.mutationId);
+
+      if (packIdsToDelete.length === 0 && mutationIdsToDelete.length === 0) {
+        return;
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction([PACK_STORE, OUTBOX_STORE], 'readwrite');
+        const packStore = tx.objectStore(PACK_STORE);
+        const outboxStore = tx.objectStore(OUTBOX_STORE);
+        for (const id of packIdsToDelete) packStore.delete(id);
+        for (const id of mutationIdsToDelete) outboxStore.delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    });
+  } catch {
+    // Ignore IndexedDB cleanup errors in unsupported/private environments
+  }
 }
 
 export async function clearAllOfflineData(): Promise<void> {
