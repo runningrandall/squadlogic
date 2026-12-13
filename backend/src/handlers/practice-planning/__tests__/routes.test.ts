@@ -31,6 +31,12 @@ vi.mock('../../../adapters/group-member-dynamo-repository.js', () => ({
 vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({
   AthleteDynamoRepository: vi.fn(),
 }));
+vi.mock('../../../adapters/league-ruleset-dynamo-repository.js', () => ({
+  LeagueRulesetDynamoRepository: vi.fn(),
+}));
+vi.mock('../../../application/league-ruleset-service.js', () => ({
+  LeagueRulesetService: vi.fn(),
+}));
 vi.mock('../../../application/practice-planning-service.js', () => ({
   PracticePlanningService: vi.fn(() => mockService),
 }));

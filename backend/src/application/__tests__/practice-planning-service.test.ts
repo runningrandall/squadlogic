@@ -6,6 +6,10 @@ import type { PracticeEvent } from '../../domain/practice-event.js';
 import type { PracticeTemplate } from '../../domain/practice-template.js';
 import { NotFoundError, ValidationError } from '../../lib/errors.js';
 import { PracticePlanningService } from '../practice-planning-service.js';
+import { LeagueRulesetService } from '../league-ruleset-service.js';
+import { buildDefaultLeagueRuleset } from '../../domain/league-ruleset.js';
+import type { LeagueRulesetRepository } from '../../ports/league-ruleset-repository.js';
+import { trace } from '../../test-utils/trace.js';
 
 function makeCustomTemplate(overrides: Partial<PracticeTemplate> = {}): PracticeTemplate {
   return {
@@ -646,6 +650,172 @@ describe('PracticePlanningService', () => {
       expect(green.upcomingEvents[0].status).toBe('ready');
       expect(green.upcomingEvents[0].alerts).toEqual([]);
       expect(green.summary.eventsNeedingStaffing).toBe(0);
+    });
+
+    it('computes turnout forecast and staffing alerts from active 5:1 LeagueRuleset with zero hardcoded 6:1 strings', async () => {
+      trace("FR-022-AC-2");
+      const now = new Date('2026-05-10T12:00:00.000Z');
+      const rulesetRepo: vi.Mocked<LeagueRulesetRepository> = {
+        get: vi.fn().mockResolvedValueOnce({
+          ...buildDefaultLeagueRuleset('org-1', 'team-1'),
+          maxRiderToLeaderRatio: 5,
+          minLeadersPerGroup: 2,
+        }),
+        listByOrganization: vi.fn(),
+        upsert: vi.fn(),
+        delete: vi.fn(),
+      };
+      const rulesetService = new LeagueRulesetService(rulesetRepo);
+      const dynamicService = new PracticePlanningService(
+        templateRepo,
+        eventRepo,
+        attendanceRepo,
+        groupRepo,
+        groupMemberRepo,
+        athleteRepo,
+        rulesetService,
+      );
+
+      // 16 active athletes * 75% default = 12 expected riders; 2 assigned leaders => 5:1 capacity is 10 => +1 leader needed
+      const athletes = Array.from({ length: 16 }, (_, i) =>
+        makeAthlete({ athleteId: `ath-${i + 1}`, firstName: `Rider${i + 1}`, lastName: 'Test' }),
+      );
+      const group = makeGroup({
+        groupId: 'grp-1',
+        name: 'Varsity Blue',
+        leaderCoachIds: ['coach-1', 'coach-2'],
+        targetRatio: undefined,
+        minLeaders: undefined,
+      });
+
+      eventRepo.listByTeam.mockResolvedValueOnce({
+        items: [
+          makeEvent({
+            eventId: 'ev-5to1',
+            title: 'Wednesday Skills',
+            startsAt: '2026-05-13T23:30:00.000Z',
+            trailSyncBooked: true,
+            sessionPlan: { warmup: '', skillFocus: 'Cornering', mainSet: '', coachNotes: '' },
+          }),
+        ],
+      });
+      athleteRepo.listByOrganization.mockResolvedValueOnce({ items: athletes });
+      groupRepo.listByTeam.mockResolvedValueOnce({ items: [group] });
+      groupMemberRepo.listByGroup.mockResolvedValueOnce({
+        items: athletes.map((a, idx) =>
+          makeGroupMember({ groupMemberId: `gm-${idx}`, groupId: 'grp-1', athleteId: a.athleteId }),
+        ),
+      });
+
+      const forecast = await dynamicService.getTeamTurnoutForecast('org-1', 'team-1', 21, now);
+      expect(forecast.effectiveMaxRiderToLeaderRatio).toBe(5);
+      expect(forecast.effectiveMinLeadersPerGroup).toBe(2);
+
+      const ev = forecast.upcomingEvents[0];
+      expect(ev.expectedTotalRiders).toBe(12);
+      expect(ev.teamMaxRiderCapacity).toBe(10);
+      expect(ev.groups[0].targetRatio).toBe(5);
+      expect(ev.groups[0].maxRiderCapacity).toBe(10);
+      expect(ev.groups[0].additionalLeadersNeeded).toBe(1);
+
+      const groupAlert = ev.alerts.find((a) => a.code === 'RATIO_EXCEEDED');
+      const teamAlert = ev.alerts.find((a) => a.code === 'TEAM_RATIO_EXCEEDED');
+      expect(groupAlert?.message).toContain('5:1 capacity of 10');
+      expect(groupAlert?.message).toContain('+1 leader(s) needed');
+      expect(teamAlert?.message).toContain('5:1 capacity 10');
+      expect(teamAlert?.message).toContain('+1 leader(s) needed');
+      for (const alert of ev.alerts) {
+        expect(alert.message).not.toContain('6:1');
+      }
+    });
+
+    it('respects per-group 4:1 override over team 8:1 ruleset and falls back cleanly for unconfigured orgs', async () => {
+      trace("FR-022-AC-3");
+      const now = new Date('2026-05-10T12:00:00.000Z');
+      const rulesetRepo: vi.Mocked<LeagueRulesetRepository> = {
+        get: vi.fn(),
+        listByOrganization: vi.fn(),
+        upsert: vi.fn(),
+        delete: vi.fn(),
+      };
+      const rulesetService = new LeagueRulesetService(rulesetRepo);
+      const dynamicService = new PracticePlanningService(
+        templateRepo,
+        eventRepo,
+        attendanceRepo,
+        groupRepo,
+        groupMemberRepo,
+        athleteRepo,
+        rulesetService,
+      );
+
+      // Team ruleset 8:1; group A overrides to 4:1, group B inherits 8:1
+      rulesetRepo.get.mockResolvedValueOnce({
+        ...buildDefaultLeagueRuleset('org-1', 'team-1'),
+        maxRiderToLeaderRatio: 8,
+        minLeadersPerGroup: 2,
+      });
+      const athletes = Array.from({ length: 16 }, (_, i) =>
+        makeAthlete({ athleteId: `ath-${i + 1}` }),
+      );
+      eventRepo.listByTeam.mockResolvedValueOnce({
+        items: [
+          makeEvent({
+            eventId: 'ev-mix',
+            startsAt: '2026-05-13T23:30:00.000Z',
+            trailSyncBooked: true,
+            sessionPlan: { warmup: '', skillFocus: 'Skills', mainSet: '', coachNotes: '' },
+          }),
+        ],
+      });
+      athleteRepo.listByOrganization.mockResolvedValueOnce({ items: athletes });
+      groupRepo.listByTeam.mockResolvedValueOnce({
+        items: [
+          makeGroup({ groupId: 'grp-override', name: 'Devo', sortOrder: 1, targetRatio: 4, leaderCoachIds: ['c1', 'c2'] }),
+          makeGroup({ groupId: 'grp-inherit', name: 'Varsity', sortOrder: 2, targetRatio: undefined, leaderCoachIds: ['c3', 'c4'] }),
+        ],
+      });
+      groupMemberRepo.listByGroup
+        .mockResolvedValueOnce({
+          items: athletes.slice(0, 12).map((a, idx) =>
+            makeGroupMember({ groupMemberId: `gm-o-${idx}`, groupId: 'grp-override', athleteId: a.athleteId }),
+          ),
+        })
+        .mockResolvedValueOnce({
+          items: athletes.slice(0, 12).map((a, idx) =>
+            makeGroupMember({ groupMemberId: `gm-i-${idx}`, groupId: 'grp-inherit', athleteId: a.athleteId }),
+          ),
+        });
+
+      const mixedForecast = await dynamicService.getTeamTurnoutForecast('org-1', 'team-1', 21, now);
+      expect(mixedForecast.effectiveMaxRiderToLeaderRatio).toBe(8);
+      expect(mixedForecast.upcomingEvents[0].groups[0].targetRatio).toBe(4);
+      expect(mixedForecast.upcomingEvents[0].groups[0].meetsRatio).toBe(false);
+      expect(mixedForecast.upcomingEvents[0].groups[1].targetRatio).toBe(8);
+      expect(mixedForecast.upcomingEvents[0].groups[1].meetsRatio).toBe(true);
+
+      // Unconfigured org with zero persisted ruleset rows falls back cleanly
+      rulesetRepo.get.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+      eventRepo.listByTeam.mockResolvedValueOnce({
+        items: [
+          makeEvent({
+            eventId: 'ev-default',
+            startsAt: '2026-05-13T23:30:00.000Z',
+            trailSyncBooked: true,
+            sessionPlan: { warmup: '', skillFocus: 'Skills', mainSet: '', coachNotes: '' },
+          }),
+        ],
+      });
+      athleteRepo.listByOrganization.mockResolvedValueOnce({ items: [] });
+      groupRepo.listByTeam.mockResolvedValueOnce({
+        items: [makeGroup({ groupId: 'grp-1', targetRatio: undefined, leaderCoachIds: ['c1', 'c2'] })],
+      });
+      groupMemberRepo.listByGroup.mockResolvedValueOnce({ items: [] });
+
+      const defaultForecast = await dynamicService.getTeamTurnoutForecast('org-unconfigured', 'team-9', 21, now);
+      expect(Number.isFinite(defaultForecast.effectiveMaxRiderToLeaderRatio)).toBe(true);
+      expect(defaultForecast.effectiveMaxRiderToLeaderRatio).toBeGreaterThanOrEqual(2);
+      expect(defaultForecast.upcomingEvents[0].status).toBe('ready');
     });
   });
 });

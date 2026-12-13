@@ -46,12 +46,10 @@ export const GroupEntity = new Entity(
       targetRatio: {
         type: 'number',
         required: false,
-        default: 6,
       },
       minLeaders: {
         type: 'number',
         required: false,
-        default: 2,
       },
       leaderCoachIds: {
         type: 'list',

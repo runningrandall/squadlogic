@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
+import { trace } from '../../../test-utils/trace.js';
 
 const mockService = {
   getBoard: vi.fn(),
@@ -15,7 +16,9 @@ vi.mock('../../../adapters/coach-dynamo-repository.js', () => ({ CoachDynamoRepo
 vi.mock('../../../adapters/time-trial-dynamo-repository.js', () => ({ TimeTrialDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/skill-assessment-dynamo-repository.js', () => ({ SkillAssessmentDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/rider-activity-dynamo-repository.js', () => ({ RiderActivityDynamoRepository: vi.fn() }));
+vi.mock('../../../adapters/league-ruleset-dynamo-repository.js', () => ({ LeagueRulesetDynamoRepository: vi.fn() }));
 vi.mock('../../../adapters/eventbridge-publisher.js', () => ({ EventBridgePublisher: vi.fn() }));
+vi.mock('../../../application/league-ruleset-service.js', () => ({ LeagueRulesetService: vi.fn() }));
 vi.mock('../../../application/ride-group-board-service.js', () => ({
   RideGroupBoardService: vi.fn(() => mockService),
 }));
@@ -79,5 +82,39 @@ describe('RideGroupBoard routes', () => {
         payload: { leaderCoachIds: ['c1', 'c2'] },
       })).statusCode,
     ).toBe(403);
+  });
+
+  it('enforces targetRatio [2, 20] and minLeaders [2, 6] boundary validation on UpdateLeadersSchema', async () => {
+    trace("FR-022-AC-4");
+    mockService.updateGroupLeaders.mockResolvedValue({ groupId: 'g1', leaderCoachIds: ['c1', 'c2'] });
+
+    for (const validPayload of [
+      { leaderCoachIds: ['c1', 'c2'], targetRatio: 2, minLeaders: 2 },
+      { leaderCoachIds: ['c1', 'c2'], targetRatio: 20, minLeaders: 6 },
+    ]) {
+      const ok = await app.inject({
+        method: 'PUT',
+        url: '/teams/t1/ride-group-board/groups/g1/leaders',
+        headers: adminHeaders,
+        payload: validPayload,
+      });
+      expect(ok.statusCode).toBe(200);
+    }
+
+    for (const invalidPayload of [
+      { leaderCoachIds: ['c1', 'c2'], targetRatio: 1 },
+      { leaderCoachIds: ['c1', 'c2'], targetRatio: 21 },
+      { leaderCoachIds: ['c1', 'c2'], targetRatio: 4.5 },
+      { leaderCoachIds: ['c1', 'c2'], minLeaders: 1 },
+      { leaderCoachIds: ['c1', 'c2'], minLeaders: 7 },
+    ]) {
+      const bad = await app.inject({
+        method: 'PUT',
+        url: '/teams/t1/ride-group-board/groups/g1/leaders',
+        headers: adminHeaders,
+        payload: invalidPayload,
+      });
+      expect(bad.statusCode).toBe(400);
+    }
   });
 });

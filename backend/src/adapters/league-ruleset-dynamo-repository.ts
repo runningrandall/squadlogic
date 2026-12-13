@@ -1,5 +1,6 @@
 import {
   MIN_LEADERS_FLOOR,
+  getDefaultLeaguePreset,
   type LeagueCategory,
   type LeagueRuleset,
   type LeagueScoringRules,
@@ -12,24 +13,40 @@ import { LeagueRulesetEntity } from '../entities/league-ruleset.js';
 import type { LeagueRulesetRepository } from '../ports/league-ruleset-repository.js';
 
 function normalizeLeagueRuleset(raw: Record<string, unknown>): LeagueRuleset {
+  const defaultPreset = getDefaultLeaguePreset();
+  const rawRatio =
+    raw.maxRiderToLeaderRatio !== undefined
+      ? Number(raw.maxRiderToLeaderRatio)
+      : defaultPreset.maxRiderToLeaderRatio;
+
   return {
     organizationId: raw.organizationId as string,
     teamId: raw.teamId as string,
     presetId: (raw.presetId as string | undefined) ?? null,
     leagueName: raw.leagueName as string,
-    sportDiscipline: (raw.sportDiscipline as SportDiscipline | undefined) ?? 'mtb_nica',
-    registrationSystemLabel: (raw.registrationSystemLabel as string | undefined) ?? 'PitZone',
+    sportDiscipline:
+      (raw.sportDiscipline as SportDiscipline | undefined) ??
+      defaultPreset.sportDiscipline,
+    registrationSystemLabel:
+      (raw.registrationSystemLabel as string | undefined) ??
+      defaultPreset.registrationSystemLabel,
     requireRegistrationVerified:
       raw.requireRegistrationVerified !== undefined
         ? Boolean(raw.requireRegistrationVerified)
-        : true,
-    requiredTrailWorkHours: Number(raw.requiredTrailWorkHours ?? 3),
-    requiredTeamShifts: Number(raw.requiredTeamShifts ?? 1),
-    requiredLeagueShifts: Number(raw.requiredLeagueShifts ?? 1),
-    maxRiderToLeaderRatio: Number(raw.maxRiderToLeaderRatio ?? 6),
+        : defaultPreset.requireRegistrationVerified,
+    requiredTrailWorkHours: Number(
+      raw.requiredTrailWorkHours ?? defaultPreset.requiredTrailWorkHours,
+    ),
+    requiredTeamShifts: Number(
+      raw.requiredTeamShifts ?? defaultPreset.requiredTeamShifts,
+    ),
+    requiredLeagueShifts: Number(
+      raw.requiredLeagueShifts ?? defaultPreset.requiredLeagueShifts,
+    ),
+    maxRiderToLeaderRatio: Math.max(2, Math.min(20, rawRatio)),
     minLeadersPerGroup: Math.max(
       MIN_LEADERS_FLOOR,
-      Number(raw.minLeadersPerGroup ?? MIN_LEADERS_FLOOR),
+      Number(raw.minLeadersPerGroup ?? defaultPreset.minLeadersPerGroup),
     ),
     categoryLadder: Array.isArray(raw.categoryLadder)
       ? (raw.categoryLadder as LeagueCategory[])

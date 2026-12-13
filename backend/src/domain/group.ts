@@ -15,22 +15,24 @@ export interface GroupCoverage {
 export function computeGroupCoverage(
   riderCount: number,
   leaderCount: number,
-  targetRatio = 6,
-  minLeaders = 2,
+  targetRatio: number,
+  minLeaders: number,
 ): GroupCoverage {
-  const ratioNeeded = riderCount > 0 ? Math.ceil(riderCount / targetRatio) : 0;
-  const requiredLeaders = Math.max(minLeaders, ratioNeeded);
+  const safeRatio = Math.max(2, Math.min(20, targetRatio));
+  const safeMinLeaders = Math.max(2, minLeaders);
+  const ratioNeeded = riderCount > 0 ? Math.ceil(riderCount / safeRatio) : 0;
+  const requiredLeaders = Math.max(safeMinLeaders, ratioNeeded);
   const ratio = leaderCount > 0 ? Number((riderCount / leaderCount).toFixed(1)) : null;
 
   return {
     riderCount,
     leaderCount,
-    targetRatio,
-    minLeaders,
+    targetRatio: safeRatio,
+    minLeaders: safeMinLeaders,
     requiredLeaders,
     ratio,
     meetsRatio: leaderCount >= requiredLeaders,
-    meetsTwoAdultRule: leaderCount >= 2,
+    meetsTwoAdultRule: leaderCount >= safeMinLeaders,
     headcountForTrailSync: riderCount + leaderCount,
   };
 }
@@ -58,8 +60,8 @@ export const CreateGroupSchema = z.object({
   description: z.string().max(1000).default(''),
   aliases: z.string().array().default([]),
   sortOrder: z.number().int().min(0).max(100).optional(),
-  targetRatio: z.number().int().min(1).max(20).optional(),
-  minLeaders: z.number().int().min(1).max(10).optional(),
+  targetRatio: z.number().int().min(2).max(20).optional(),
+  minLeaders: z.number().int().min(2).max(6).optional(),
   leaderCoachIds: z.array(z.string().min(1)).optional(),
   teamsChannelId: z.string().max(200).optional(),
   teamsChannelName: z.string().max(200).optional(),
@@ -73,8 +75,8 @@ export const UpdateGroupSchema = z.object({
   description: z.string().max(1000).optional(),
   aliases: z.string().array().optional(),
   sortOrder: z.number().int().min(0).max(100).optional(),
-  targetRatio: z.number().int().min(1).max(20).optional(),
-  minLeaders: z.number().int().min(1).max(10).optional(),
+  targetRatio: z.number().int().min(2).max(20).optional(),
+  minLeaders: z.number().int().min(2).max(6).optional(),
   leaderCoachIds: z.array(z.string().min(1)).optional(),
   teamsChannelId: z.string().max(200).optional(),
   teamsChannelName: z.string().max(200).optional(),

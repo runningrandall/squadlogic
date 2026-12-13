@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
+import { trace } from '../../../test-utils/trace.js';
 
 const mockService = {
   createGroup: vi.fn(),
@@ -126,6 +127,40 @@ describe('Group routes', () => {
       });
       expect(res.statusCode).toBe(201);
     });
+
+    it('validates targetRatio [2, 20] and minLeaders [2, 6] boundaries on create', async () => {
+      trace("FR-022-AC-4");
+      mockService.createGroup.mockResolvedValue(mockGroup);
+
+      for (const valid of [
+        { name: 'Min Bounds', targetRatio: 2, minLeaders: 2 },
+        { name: 'Max Bounds', targetRatio: 20, minLeaders: 6 },
+      ]) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/teams/team-456/groups',
+          headers: orgAdminHeaders,
+          payload: valid,
+        });
+        expect(res.statusCode).toBe(201);
+      }
+
+      for (const invalid of [
+        { name: 'Low Ratio', targetRatio: 1 },
+        { name: 'High Ratio', targetRatio: 21 },
+        { name: 'Float Ratio', targetRatio: 4.5 },
+        { name: 'Low Leaders', minLeaders: 1 },
+        { name: 'High Leaders', minLeaders: 7 },
+      ]) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/teams/team-456/groups',
+          headers: orgAdminHeaders,
+          payload: invalid,
+        });
+        expect(res.statusCode).toBe(400);
+      }
+    });
   });
 
   describe('GET /teams/:teamId/groups', () => {
@@ -219,6 +254,25 @@ describe('Group routes', () => {
         payload: { name: 'Updated' },
       });
       expect(res.statusCode).toBe(403);
+    });
+
+    it('rejects out-of-range targetRatio and minLeaders on update with 400', async () => {
+      trace("FR-022-AC-4");
+      for (const invalid of [
+        { targetRatio: 1 },
+        { targetRatio: 21 },
+        { targetRatio: 4.5 },
+        { minLeaders: 1 },
+        { minLeaders: 7 },
+      ]) {
+        const res = await app.inject({
+          method: 'PUT',
+          url: '/groups/group-123',
+          headers: orgAdminHeaders,
+          payload: invalid,
+        });
+        expect(res.statusCode).toBe(400);
+      }
     });
   });
 

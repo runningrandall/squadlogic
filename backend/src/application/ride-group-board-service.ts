@@ -3,6 +3,10 @@ import type { Athlete } from '../domain/athlete.js';
 import type { Coach } from '../domain/coach.js';
 import { computeGroupCoverage, type Group, type GroupCoverage } from '../domain/group.js';
 import type { GroupMember } from '../domain/group-member.js';
+import {
+  buildDefaultLeagueRuleset,
+  type EffectiveLeagueRulesetResult,
+} from '../domain/league-ruleset.js';
 import { aggregateRiderVolume, type RiderActivity } from '../domain/strava-sync.js';
 import { NotFoundError } from '../lib/errors.js';
 import type { AthleteRepository } from '../ports/athlete-repository.js';
@@ -50,9 +54,18 @@ export interface TrailSyncSummary {
   totalGroups: number;
 }
 
+export interface EffectiveRulesetProvider {
+  getEffectiveRuleset(
+    organizationId: string,
+    teamId?: string,
+  ): Promise<EffectiveLeagueRulesetResult>;
+}
+
 export interface RideGroupBoard {
   teamId: string;
   latestTimeTrialName: string | null;
+  effectiveMaxRiderToLeaderRatio: number;
+  effectiveMinLeadersPerGroup: number;
   groups: RideGroupColumn[];
   unassignedAthletes: BoardRiderCard[];
   availableCoaches: BoardLeader[];
@@ -82,6 +95,7 @@ export class RideGroupBoardService {
     private readonly skillRepo: SkillAssessmentRepository,
     private readonly eventPublisher: EventPublisher,
     private readonly riderActivityRepo?: RiderActivityRepository,
+    private readonly leagueRulesetService?: EffectiveRulesetProvider,
   ) {}
 
   private async loadAllPages<T>(
@@ -98,7 +112,15 @@ export class RideGroupBoardService {
   }
 
   async getBoard(organizationId: string, teamId: string): Promise<RideGroupBoard> {
-    const [groups, athletes, coaches, timeTrials, assessments, activities] = await Promise.all([
+    const [
+      groups,
+      athletes,
+      coaches,
+      timeTrials,
+      assessments,
+      activities,
+      effectiveRulesetResult,
+    ] = await Promise.all([
       this.loadAllPages((cursor) =>
         this.groupRepo.listByTeam(organizationId, teamId, { limit: 100, cursor }),
       ),
@@ -119,7 +141,22 @@ export class RideGroupBoardService {
             this.riderActivityRepo!.listByTeam(organizationId, teamId, { limit: 200, cursor }),
           )
         : Promise.resolve<RiderActivity[]>([]),
+      this.leagueRulesetService
+        ? this.leagueRulesetService.getEffectiveRuleset(organizationId, teamId)
+        : Promise.resolve({
+            ruleset: buildDefaultLeagueRuleset(organizationId, teamId),
+            source: 'default' as const,
+          }),
     ]);
+
+    const effectiveMaxRiderToLeaderRatio = Math.max(
+      2,
+      Math.min(20, effectiveRulesetResult.ruleset.maxRiderToLeaderRatio),
+    );
+    const effectiveMinLeadersPerGroup = Math.max(
+      2,
+      effectiveRulesetResult.ruleset.minLeadersPerGroup,
+    );
 
     const activitiesByAthlete = new Map<string, RiderActivity[]>();
     for (const act of activities) {
@@ -222,11 +259,19 @@ export class RideGroupBoardService {
         .filter((c): c is Coach => Boolean(c))
         .map(toBoardLeader);
 
+      const effectiveRatio = Math.max(
+        2,
+        Math.min(20, group.targetRatio ?? effectiveMaxRiderToLeaderRatio),
+      );
+      const effectiveMinLeaders = Math.max(
+        2,
+        group.minLeaders ?? effectiveMinLeadersPerGroup,
+      );
       const coverage = computeGroupCoverage(
         riders.length,
         leaders.length,
-        group.targetRatio ?? 6,
-        group.minLeaders ?? 2,
+        effectiveRatio,
+        effectiveMinLeaders,
       );
 
       return { group, riders, leaders, coverage };
@@ -244,6 +289,8 @@ export class RideGroupBoardService {
     return {
       teamId,
       latestTimeTrialName: latestTrial?.name ?? null,
+      effectiveMaxRiderToLeaderRatio,
+      effectiveMinLeadersPerGroup,
       groups: columns,
       unassignedAthletes,
       availableCoaches: [...coachMap.values()].map(toBoardLeader),
