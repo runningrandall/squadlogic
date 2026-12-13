@@ -5,6 +5,7 @@ import { InvitationDynamoRepository } from '../../adapters/invitation-dynamo-rep
 import { OrganizationDynamoRepository } from '../../adapters/organization-dynamo-repository.js';
 import { TeamDynamoRepository } from '../../adapters/team-dynamo-repository.js';
 import { OnboardingService } from '../../application/onboarding-service.js';
+import type { TeamAuthorizationService } from '../../application/team-authorization-service.js';
 import {
   CreateInvitationSchema,
   CreateOnboardingOrgSchema,
@@ -14,24 +15,35 @@ import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { created, success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
 
-function createOnboardingService(): OnboardingService {
+export interface OnboardingRoutesOptions {
+  teamAuthorizationService?: TeamAuthorizationService;
+}
+
+function createOnboardingService(
+  teamAuthorizationService?: TeamAuthorizationService,
+): OnboardingService {
   return new OnboardingService(
     new InvitationDynamoRepository(),
     new OrganizationDynamoRepository(),
     new TeamDynamoRepository(),
     new CognitoIdentityAdapter(),
     new EventBridgePublisher(),
+    teamAuthorizationService,
   );
 }
 
 export default async function onboardingRoutes(
   fastify: FastifyInstance,
+  options: OnboardingRoutesOptions = {},
 ): Promise<void> {
-  const service = createOnboardingService();
+  const service = createOnboardingService(options.teamAuthorizationService);
 
   // ── Self-service onboarding routes (authenticated, no org required yet) ──
 
   fastify.get('/onboarding/status', async (request, reply) => {
+    const teamAccess = request.organizationId
+      ? await request.resolveTeamAccess()
+      : undefined;
     const status = await service.getStatus({
       userId: request.userId,
       username: request.cognitoUsername,
@@ -39,6 +51,8 @@ export default async function onboardingRoutes(
       organizationId: request.organizationId,
       teamId: request.teamId,
       role: request.userRole,
+      userGroups: request.userGroups,
+      teamAccess,
     });
     return success(reply, status);
   });

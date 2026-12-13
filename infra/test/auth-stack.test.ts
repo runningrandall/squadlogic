@@ -74,6 +74,30 @@ describe('AuthStack', () => {
     template.resourceCountIs('AWS::VerifiedPermissions::Policy', 10);
   });
 
+  test('enforces fail-closed teamId checks with zero empty-string wildcards on all team-scoped Cedar policies', () => {
+    const policies = template.findResources('AWS::VerifiedPermissions::Policy');
+    const teamPolicyIds = [
+      'PolicyTeamAdmin',
+      'PolicyTeamManager',
+      'PolicyTeamUser',
+      'PolicyAthlete',
+      'PolicyRideLeaderView',
+      'PolicyRideLeaderFieldOps',
+    ];
+
+    for (const [logicalId, resource] of Object.entries(policies)) {
+      const statement: string =
+        resource.Properties?.Definition?.Static?.Statement ?? '';
+      expect(statement).not.toContain('principal.teamId == ""');
+      expect(statement).not.toContain('resource.teamId == ""');
+
+      if (teamPolicyIds.some((prefix) => logicalId.startsWith(prefix))) {
+        expect(statement).toContain('resource.teamId != ""');
+        expect(statement).toContain('principal.teamId == resource.teamId');
+      }
+    }
+  });
+
   test('creates Cognito Identity Source for Verified Permissions', () => {
     template.hasResourceProperties(
       'AWS::VerifiedPermissions::IdentitySource',

@@ -3,8 +3,13 @@ import cors from '@fastify/cors';
 import sensible from '@fastify/sensible';
 import errorHandlerPlugin from './lib/errors.js';
 import authPlugin from './lib/auth.js';
+import { CognitoIdentityAdapter } from './adapters/cognito-identity-adapter.js';
+import { TeamDynamoRepository } from './adapters/team-dynamo-repository.js';
+import { UserTeamAccessDynamoRepository } from './adapters/user-team-access-dynamo-repository.js';
+import { TeamAuthorizationService } from './application/team-authorization-service.js';
 import organizationRoutes from './handlers/organizations/routes.js';
 import teamRoutes from './handlers/teams/routes.js';
+import teamAccessRoutes from './handlers/team-access/routes.js';
 import athleteRoutes from './handlers/athletes/routes.js';
 import coachRoutes from './handlers/coaches/routes.js';
 import groupRoutes from './handlers/groups/routes.js';
@@ -37,16 +42,29 @@ import petitionRoutes from './handlers/petitions/routes.js';
 import raceResultRoutes from './handlers/race-results/routes.js';
 import leagueRulesetRoutes from './handlers/league-rulesets/routes.js';
 
-export async function buildApp() {
+export interface BuildAppOptions {
+  teamAuthorizationService?: TeamAuthorizationService;
+}
+
+export async function buildApp(options?: BuildAppOptions) {
   const app = fastify({ logger: false });
+
+  const teamAuthorizationService =
+    options?.teamAuthorizationService ??
+    new TeamAuthorizationService(
+      new UserTeamAccessDynamoRepository(),
+      new TeamDynamoRepository(),
+      new CognitoIdentityAdapter(),
+    );
 
   await app.register(cors, { origin: true });
   await app.register(sensible);
   await app.register(errorHandlerPlugin);
-  await app.register(authPlugin);
+  await app.register(authPlugin, { teamAuthorizationService });
 
   await app.register(organizationRoutes);
   await app.register(teamRoutes);
+  await app.register(teamAccessRoutes, { service: teamAuthorizationService });
   await app.register(athleteRoutes);
   await app.register(coachRoutes);
   await app.register(groupRoutes);
@@ -73,7 +91,7 @@ export async function buildApp() {
   await app.register(raceEligibilityRoutes);
   await app.register(athleteTrainingRoutes);
   await app.register(athleteGoalRoutes);
-  await app.register(onboardingRoutes);
+  await app.register(onboardingRoutes, { teamAuthorizationService });
   await app.register(setupChecklistRoutes);
   await app.register(petitionRoutes);
   await app.register(raceResultRoutes);

@@ -8,7 +8,21 @@ import type {
 } from '../domain/invitation.js';
 import type { Organization } from '../domain/organization.js';
 import type { Team } from '../domain/team.js';
-import { ROLE_PRIORITY, type UserRole } from '../domain/auth.js';
+import {
+  getHighestOrgRole,
+  getHighestRole,
+  ROLE_PRIORITY,
+  type OrgRole,
+  type UserRole,
+} from '../domain/auth.js';
+import type {
+  TeamAccessContext,
+  TeamMembershipSummary,
+} from '../domain/user-team-access.js';
+import {
+  createTeamAccessContext,
+  type TeamAuthorizationService,
+} from './team-authorization-service.js';
 import {
   ConflictError,
   ForbiddenError,
@@ -53,6 +67,8 @@ export interface OnboardingUserContext {
   organizationId: string;
   teamId?: string;
   role: string;
+  userGroups?: string[];
+  teamAccess?: TeamAccessContext;
 }
 
 export interface OnboardingStatus {
@@ -61,6 +77,8 @@ export interface OnboardingStatus {
   organizationName?: string;
   teamId?: string;
   role: string;
+  orgRole?: OrgRole;
+  teamMemberships: TeamMembershipSummary[];
   email: string;
   pendingInvitations: Invitation[];
 }
@@ -86,39 +104,90 @@ export class OnboardingService {
     private readonly teamRepository: TeamRepository,
     private readonly identityProvider: IdentityProviderPort,
     private readonly eventPublisher: EventPublisher,
+    private readonly teamAuthorizationService?: TeamAuthorizationService,
   ) {}
 
   async getStatus(ctx: OnboardingUserContext): Promise<OnboardingStatus> {
-    if (ctx.organizationId) {
-      const org = await this.organizationRepository.getById(ctx.organizationId);
-      return {
-        hasOrganization: true,
-        organizationId: ctx.organizationId,
-        organizationName: org?.name,
-        teamId: ctx.teamId,
-        role: ctx.role,
-        email: ctx.email,
-        pendingInvitations: [],
-      };
-    }
-
     const nowMs = Date.now();
     const rawInvites = ctx.email
-      ? await this.invitationRepository.listByEmail(ctx.email)
+      ? ((await this.invitationRepository.listByEmail(ctx.email)) ?? [])
       : [];
 
-    const pendingInvitations = rawInvites.filter(
+    const activeInvites = rawInvites.filter(
       (inv) =>
         inv.status === 'pending' &&
         inv.useCount < inv.maxUses &&
         new Date(inv.expiresAt).getTime() > nowMs,
     );
 
+    if (ctx.organizationId) {
+      const org = await this.organizationRepository.getById(ctx.organizationId);
+      const effectiveGroups =
+        ctx.userGroups && ctx.userGroups.length > 0
+          ? ctx.userGroups
+          : ctx.role
+            ? [ctx.role]
+            : [];
+
+      let teamAccess = ctx.teamAccess;
+      if (!teamAccess) {
+        if (this.teamAuthorizationService) {
+          teamAccess = await this.teamAuthorizationService.resolveTeamAccess({
+            organizationId: ctx.organizationId,
+            userId: ctx.userId,
+            userGroups: effectiveGroups,
+            userRole: ctx.role,
+            legacyTeamId: ctx.teamId,
+          });
+        } else {
+          const fallbackOrgRole = getHighestOrgRole(effectiveGroups);
+          const fallbackTeamRoles: Record<string, UserRole> = {};
+          if (!fallbackOrgRole && ctx.teamId) {
+            fallbackTeamRoles[ctx.teamId] = getHighestRole(effectiveGroups);
+          }
+          teamAccess = createTeamAccessContext({
+            orgRole: fallbackOrgRole,
+            teamRoles: fallbackTeamRoles,
+            usedLegacyFallback: Boolean(!fallbackOrgRole && ctx.teamId),
+          });
+        }
+      }
+
+      const teamEntries = Object.entries(teamAccess.teamRoles);
+      const teamMemberships: TeamMembershipSummary[] = await Promise.all(
+        teamEntries.map(async ([teamId, role]) => {
+          const team = await this.teamRepository.getById(ctx.organizationId, teamId);
+          return {
+            teamId,
+            teamName: team?.name ?? teamId,
+            role,
+          };
+        }),
+      );
+
+      const sameOrgPendingInvitations = activeInvites.filter(
+        (inv) => inv.organizationId === ctx.organizationId,
+      );
+
+      return {
+        hasOrganization: true,
+        organizationId: ctx.organizationId,
+        organizationName: org?.name,
+        teamId: ctx.teamId,
+        role: ctx.role,
+        orgRole: teamAccess.orgRole,
+        teamMemberships,
+        email: ctx.email,
+        pendingInvitations: sameOrgPendingInvitations,
+      };
+    }
+
     return {
       hasOrganization: false,
       role: ctx.role,
+      teamMemberships: [],
       email: ctx.email,
-      pendingInvitations,
+      pendingInvitations: activeInvites,
     };
   }
 

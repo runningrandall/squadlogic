@@ -62,6 +62,10 @@ export const CoachEntity = new Entity(
         type: 'string',
         required: false,
       },
+      userId: {
+        type: 'string',
+        required: false,
+      },
       certifications: {
         type: 'list',
         items: {

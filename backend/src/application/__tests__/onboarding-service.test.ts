@@ -1,5 +1,9 @@
 import { OnboardingService } from '../onboarding-service.js';
 import {
+  createTeamAccessContext,
+  TeamAuthorizationService,
+} from '../team-authorization-service.js';
+import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
@@ -11,6 +15,7 @@ import type { IdentityProviderPort } from '../../ports/identity-provider.js';
 import type { InvitationRepository } from '../../ports/invitation-repository.js';
 import type { OrganizationRepository } from '../../ports/organization-repository.js';
 import type { TeamRepository } from '../../ports/team-repository.js';
+import { trace } from '../../test-utils/trace.js';
 
 const futureIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 const pastIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -100,9 +105,109 @@ describe('OnboardingService', () => {
         organizationName: 'Lehi MTB',
         teamId: 'team-1',
         role: 'OrgAdmin',
+        orgRole: 'OrgAdmin',
+        teamMemberships: [],
         email: 'coach@example.com',
         pendingInvitations: [],
       });
+    });
+
+    it('returns orgRole, resolved teamMemberships, and same-org pendingInvitations for onboarded multi-team users', async () => {
+      trace("FR-021-AC-6");
+      const teamAuthService = new TeamAuthorizationService({
+        listByUser: vi.fn().mockResolvedValueOnce([
+          {
+            organizationId: 'org-1',
+            userId: 'u-multi',
+            teamId: 'team-a',
+            role: 'TeamAdmin',
+            status: 'active',
+            createdAt: '2026-12-12T00:00:00.000Z',
+            updatedAt: '2026-12-12T00:00:00.000Z',
+          },
+          {
+            organizationId: 'org-1',
+            userId: 'u-multi',
+            teamId: 'team-b',
+            role: 'RideLeader',
+            status: 'active',
+            createdAt: '2026-12-12T00:00:00.000Z',
+            updatedAt: '2026-12-12T00:00:00.000Z',
+          },
+        ]),
+        listByTeam: vi.fn(),
+        getByUserAndTeam: vi.fn(),
+        upsert: vi.fn(),
+        softRevoke: vi.fn(),
+      });
+      const serviceWithAuth = new OnboardingService(
+        invitationRepo,
+        orgRepo,
+        teamRepo,
+        identityProvider,
+        eventPublisher,
+        teamAuthService,
+      );
+
+      orgRepo.getById.mockResolvedValueOnce({ organizationId: 'org-1', name: 'Lehi MTB' });
+      teamRepo.getById
+        .mockResolvedValueOnce({ teamId: 'team-a', name: 'Lehi High' })
+        .mockResolvedValueOnce(null);
+      invitationRepo.listByEmail.mockResolvedValueOnce([
+        baseInvite,
+        { ...baseInvite, invitationId: 'inv-other-org', organizationId: 'org-2' },
+      ]);
+
+      const status = await serviceWithAuth.getStatus({
+        userId: 'u-multi',
+        username: 'Google_multi',
+        email: 'coach@example.com',
+        organizationId: 'org-1',
+        role: 'OrgUser',
+        userGroups: ['OrgUser', 'TeamAdmin'],
+      });
+
+      expect(status.hasOrganization).toBe(true);
+      expect(status.orgRole).toBe('OrgUser');
+      expect(status.teamMemberships).toEqual([
+        { teamId: 'team-a', teamName: 'Lehi High', role: 'TeamAdmin' },
+        { teamId: 'team-b', teamName: 'team-b', role: 'RideLeader' },
+      ]);
+      expect(status.pendingInvitations).toHaveLength(1);
+      expect(status.pendingInvitations[0]?.organizationId).toBe('org-1');
+    });
+
+    it('uses pre-resolved teamAccess and legacy fallback when TeamAuthorizationService is omitted', async () => {
+      orgRepo.getById.mockResolvedValue({ organizationId: 'org-1', name: 'Lehi MTB' });
+      teamRepo.getById.mockResolvedValue({ teamId: 'team-1', name: 'Lehi High' });
+
+      const withLegacy = await service.getStatus({
+        userId: 'u-legacy',
+        username: 'u-legacy',
+        email: '',
+        organizationId: 'org-1',
+        teamId: 'team-1',
+        role: 'TeamAdmin',
+      });
+      expect(withLegacy.orgRole).toBeUndefined();
+      expect(withLegacy.teamMemberships).toEqual([
+        { teamId: 'team-1', teamName: 'Lehi High', role: 'TeamAdmin' },
+      ]);
+
+      const withExplicit = await service.getStatus({
+        userId: 'u-explicit',
+        username: 'u-explicit',
+        email: '',
+        organizationId: 'org-1',
+        role: '',
+        teamAccess: createTeamAccessContext({
+          teamRoles: { 'team-1': 'RideLeader' },
+          usedLegacyFallback: false,
+        }),
+      });
+      expect(withExplicit.teamMemberships).toEqual([
+        { teamId: 'team-1', teamName: 'Lehi High', role: 'RideLeader' },
+      ]);
     });
 
     it('returns active pending invitations matching user email', async () => {

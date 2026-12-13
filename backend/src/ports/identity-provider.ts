@@ -7,6 +7,15 @@ export interface AssignUserOrganizationParams {
   role: UserRole;
 }
 
+export interface ReconcileUserGroupsParams {
+  username: string;
+  organizationId: string;
+  role?: UserRole;
+  teamId?: string;
+  removeTeamIdAttribute?: boolean;
+}
+
 export interface IdentityProviderPort {
   assignUserOrganization(params: AssignUserOrganizationParams): Promise<void>;
+  reconcileUserGroups?(params: ReconcileUserGroupsParams): Promise<void>;
 }

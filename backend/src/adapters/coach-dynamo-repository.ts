@@ -21,6 +21,7 @@ export class CoachDynamoRepository implements CoachRepository {
       shadowRidesCompleted: coach.shadowRidesCompleted,
       shadowCleared: coach.shadowCleared,
       teamsUserId: coach.teamsUserId,
+      userId: coach.userId,
       notes: coach.notes,
     });
 

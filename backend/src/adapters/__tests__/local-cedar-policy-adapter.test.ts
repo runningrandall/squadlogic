@@ -1,5 +1,6 @@
 import { LocalCedarPolicyAdapter } from '../local-cedar-policy-adapter.js';
 import type { AuthorizationRequest } from '../../ports/authorization.js';
+import { trace } from '../../test-utils/trace.js';
 
 function makeRequest(opts: {
   roles: string[];
@@ -182,11 +183,88 @@ describe('LocalCedarPolicyAdapter', () => {
       ),
     ).toBe(false);
 
-    // TeamUser & Athlete: View allowed, Create denied
-    expect(await adapter.isAuthorized(makeRequest({ roles: ['TeamUser'], action: 'View' }))).toBe(true);
-    expect(await adapter.isAuthorized(makeRequest({ roles: ['TeamUser'], action: 'Create' }))).toBe(false);
-    expect(await adapter.isAuthorized(makeRequest({ roles: ['Athlete'], action: 'View' }))).toBe(true);
-    expect(await adapter.isAuthorized(makeRequest({ roles: ['Athlete'], action: 'Update' }))).toBe(false);
+    // TeamUser & Athlete: View allowed within matching team, Create/Update denied
+    expect(
+      await adapter.isAuthorized(
+        makeRequest({
+          roles: ['TeamUser'],
+          action: 'View',
+          principalTeamId: 'team-1',
+          resourceTeamId: 'team-1',
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      await adapter.isAuthorized(
+        makeRequest({
+          roles: ['TeamUser'],
+          action: 'Create',
+          principalTeamId: 'team-1',
+          resourceTeamId: 'team-1',
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      await adapter.isAuthorized(
+        makeRequest({
+          roles: ['Athlete'],
+          action: 'View',
+          principalTeamId: 'team-1',
+          resourceTeamId: 'team-1',
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      await adapter.isAuthorized(
+        makeRequest({
+          roles: ['Athlete'],
+          action: 'Update',
+          principalTeamId: 'team-1',
+          resourceTeamId: 'team-1',
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('fails closed when principalTeamId or resourceTeamId is empty for all team-scoped roles', async () => {
+    trace("FR-021-AC-2", "FR-021-AC-3");
+    for (const role of ['TeamAdmin', 'TeamManager', 'TeamUser', 'Athlete', 'RideLeader']) {
+      // Empty principalTeamId with concrete resourceTeamId -> denied
+      expect(
+        await adapter.isAuthorized(
+          makeRequest({
+            roles: [role],
+            action: 'View',
+            principalTeamId: '',
+            resourceTeamId: 'team-1',
+          }),
+        ),
+      ).toBe(false);
+
+      // Concrete principalTeamId with empty resourceTeamId -> denied
+      expect(
+        await adapter.isAuthorized(
+          makeRequest({
+            roles: [role],
+            action: 'View',
+            principalTeamId: 'team-1',
+            resourceTeamId: '',
+          }),
+        ),
+      ).toBe(false);
+
+      // Both empty -> denied (no wildcard bypass)
+      expect(
+        await adapter.isAuthorized(
+          makeRequest({
+            roles: [role],
+            action: 'View',
+            principalTeamId: '',
+            resourceTeamId: '',
+          }),
+        ),
+      ).toBe(false);
+    }
   });
 
   it('enforces RideLeader View and FieldOps (Create/Update on Resource only; Delete denied)', async () => {

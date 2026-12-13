@@ -50,11 +50,14 @@ describe('CoachDynamoRepository', () => {
   });
 
   describe('create', () => {
-    it('creates coach via ElectroDB entity', async () => {
-      mockGo.mockResolvedValueOnce({ data: mockCoach });
-      const result = await repo.create({ ...mockCoach });
-      expect(CoachEntity.create).toHaveBeenCalled();
-      expect(result).toEqual(mockCoach);
+    it('creates coach via ElectroDB entity including optional userId', async () => {
+      const linkedCoach = { ...mockCoach, userId: 'cognito-sub-1' };
+      mockGo.mockResolvedValueOnce({ data: linkedCoach });
+      const result = await repo.create({ ...linkedCoach });
+      expect(CoachEntity.create).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'cognito-sub-1' }),
+      );
+      expect(result).toEqual(linkedCoach);
     });
 
     it('creates coach without certifications/specialties/phone (uses ?? defaults)', async () => {
