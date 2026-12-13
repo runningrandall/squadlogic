@@ -36,7 +36,7 @@ The system SHALL allow a user to configure team branding that is applied to expo
 - The system SHALL validate that the logo file is PNG, JPG, or SVG format and does not exceed 2 MB.
 - When a logo is uploaded, the system SHALL store it in S3 and persist the S3 URL in the branding configuration.
 - When a logo is removed, the system SHALL delete the S3 object and set the logoUrl to null.
-- The system SHALL persist the branding configuration in DynamoDB, keyed by the user's identity, so it is available across sessions.
+- The system SHALL persist the team branding configuration (`TeamBrandProfile`) in DynamoDB keyed by `(organizationId, teamId)` via `PUT /teams/:teamId/brand-profile` per [FR-017](./FR-017-team-scoped-race-day-and-operations.md) so each team in an organization maintains independent branding across sessions, public hubs, and exports.
 - The system SHALL display a live preview of the branding as colors and logo are configured.
 - When no branding has been configured, the system SHALL use the default colors (primaryColor "#333333", tertiaryColor "#F5F5F5") and no logo.
 

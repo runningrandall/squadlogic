@@ -43,6 +43,10 @@ Athletes and coaches legitimately belong to multiple teams within a club (for ex
 
 **Upstream**: [StR-002](../stakeholder/StR-002-team-workspace-segmentation-and-multi-team-access.md). **Downstream**: [FR-018](../functional/FR-018-org-directories-and-multi-team-roster-views.md) and [FR-021](../functional/FR-021-per-team-authorization-and-scoping.md).
 
+## Priority and Risk (Informative)
+
+Priority: **P1 (High)**. Risk if unmet: team-scoped coaches view or modify athletes and medical records belonging to sibling teams outside their authority, or duplicate people across rosters.
+
 ## Traceability (Informative)
 
-Traces to [StR-002](../stakeholder/StR-002-team-workspace-segmentation-and-multi-team-access.md); drives [FR-018](../functional/FR-018-org-directories-and-multi-team-roster-views.md).
+Traces to [StR-002](../stakeholder/StR-002-team-workspace-segmentation-and-multi-team-access.md); drives [FR-018](../functional/FR-018-org-directories-and-multi-team-roster-views.md) and [FR-021](../functional/FR-021-per-team-authorization-and-scoping.md).

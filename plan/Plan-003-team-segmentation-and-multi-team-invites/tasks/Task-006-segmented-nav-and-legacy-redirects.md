@@ -1,11 +1,13 @@
 ---
 id: Task-006
-title: "FR-016 / FR-021 — Segmented sidebar, team-aware RoleGuard, and legacy route redirectors"
+title: "FR-016 / FR-021 — Frontend Enablement: AuthContext memberships, team-aware RoleGuard, and TeamRouteRedirector"
 type: Task
 status: todo
 track: C
 priority: P0
 relationships:
+  - target: "ix://squadlogic/squadlogic/Task-001"
+    type: "depends_on"
   - target: "ix://squadlogic/squadlogic/Task-002"
     type: "depends_on"
   - target: "ix://squadlogic/squadlogic/FR-016"
@@ -14,21 +16,20 @@ relationships:
     type: "references"
 ---
 
-# Task-006: FR-016 / FR-021 — Segmented sidebar, team-aware RoleGuard, and legacy route redirectors
+# Task-006: FR-016 / FR-021 — Frontend Enablement: AuthContext memberships, team-aware RoleGuard, and TeamRouteRedirector
 
 ## Scope
 
-Refactor the dashboard navigation shell into clear **Organization** and **Team Workspace** sections, hydrate per-team memberships into `AuthContext` and `RoleGuard`, preserve the active section when switching teams, persist/clear `lastSelectedTeamId` safely, and turn legacy top-level operational routes into context-aware redirectors/choosers.
+Build the non-breaking frontend enablement layer BEFORE route cutover (zero 404 risk): hydrate `orgRole` and `teamMemberships` from `GET /onboarding/status`, make `RoleGuard` evaluate per-team role, persist/validate/clear `lastSelectedTeamId` in `NavProvider`, and build the reusable `TeamRouteRedirector` component.
 
 ## Subtasks
 
-- [ ] Extend `AuthContext` to fetch `GET /onboarding/me` and expose `orgRole`, `teamMemberships`, and `getEffectiveRole(teamId?)`; update `RoleGuard` to evaluate against the active route's `:teamId` role (`FR-021-AC-6`).
-- [ ] Update `NavProvider` to validate/persist `lastSelectedTeamId` per user and clear it on sign-out (`FR-016-AC-6`).
-- [ ] Refactor `frontend/src/app/(dashboard)/layout.tsx` into **Organization** (`Dashboard`, `Teams`, `All Athletes`, `All Coaches & Invites`) and **Team Workspace** (`/teams/[teamId]/*` including `Schedule & Plans`, `Practice Plans`, `Trailhead Check-In`, `Strava Sync`, `Communications`, `Race Day`, `Petitions`, `League Rulesets`, plus existing team links) (`FR-016-AC-1`).
-- [ ] Update team switcher `handleTeamChange` to preserve the current `/teams/[oldTeamId]/[section]` sub-path when switching teams (`FR-016-AC-2`), and update mobile header Trailhead quick-action link.
-- [ ] Build reusable `TeamRouteRedirector` component and replace top-level `/schedule`, `/trailhead`, `/strava`, `/communications`, `/race-day`, `/race-day/lap-tapper`, `/race-day/results`, and `/race-day/branding` pages with redirect/chooser pages that never silently load `teams[0]` for multi-team users (`FR-016-AC-3`, `FR-016-AC-4`, `FR-016-AC-5`).
-- [ ] Add Vitest component tests tagged with `trace("FR-016-AC-1")` through `trace("FR-016-AC-6")` and `trace("FR-021-AC-6")`.
+- [ ] Extend `AuthContext` (`frontend/src/lib/auth-context.tsx`) to fetch `GET /onboarding/status`, expose `orgRole`, `teamMemberships`, and `getEffectiveRole(teamId?)`, await offline IndexedDB cleanup on sign-out, and trigger active-membership IndexedDB purge on membership refresh (`FR-021-AC-6`, `FR-017-AC-6`).
+- [ ] Update `RoleGuard` (`frontend/src/components/role-guard.tsx`) to evaluate permissions against `getEffectiveRole(activeTeamId)` whenever rendered inside `/teams/[teamId]/*` (`FR-021-AC-6`).
+- [ ] Update `NavProvider` (`frontend/src/lib/nav-context.tsx`) to persist `lastSelectedTeamId` keyed by `(userId, organizationId)`, discard stale IDs absent from `GET /teams`, and clear storage on sign-out (`FR-016-AC-6`).
+- [ ] Implement reusable `TeamRouteRedirector` component supporting: automatic redirect when `selectedTeam` is active or `teams.length === 1`, explicit team chooser when `teams.length >= 2` (zero `teams[0]` API calls), empty-state `/teams` link when `teams.length === 0` with org, `/onboarding` redirect when no org, and offline `lastSelectedTeamId` resolution (`FR-016-AC-3`, `FR-016-AC-4`, `FR-016-AC-5`, `FR-017-AC-8`).
+- [ ] Add Vitest component tests tagged with `trace("FR-016-AC-3")`..`trace("FR-016-AC-6")` and `trace("FR-021-AC-6")`.
 
 ## Deliverables
 
-- Updated `auth-context.tsx`, `role-guard.tsx`, `nav-context.tsx`, `(dashboard)/layout.tsx`, `TeamRouteRedirector.tsx`, legacy redirect pages, and frontend unit tests.
+- Updated `auth-context.tsx`, `role-guard.tsx`, `nav-context.tsx`, new `team-route-redirector.tsx`, and Vitest suites.

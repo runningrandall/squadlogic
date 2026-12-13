@@ -97,7 +97,7 @@ flowchart TB
         end
         subgraph InfraStack["TeamManager-Infra-{stage}"]
             ApiGw["HTTP / REST API Gateway + WAF"]
-            BackendFn["BackendFn Lambda (Node.js 26)"]
+            BackendFn["BackendFn Lambda (Node.js)"]
             Table[("TeamManager-Table-{stage}")]
             Secrets["Secrets Manager (squadlogic/org/*)"]
             LogoBucket["S3 Logos Bucket"]
@@ -125,9 +125,9 @@ flowchart TB
 
 | Component | Workspace | Responsibility |
 |---|---|---|
-| `frontend` | `frontend/` | Next.js 16 App Router dashboard, public zero-login pages, and offline Trailhead / Lap Tapper PWA |
-| `backend` | `backend/` | Fastify hexagonal API on Node.js 26 Lambda, ElectroDB repositories, domain services, and async workers |
-| `infra` | `infra/` | AWS CDK v2 stacks (`AuthStack`, `InfraStack`, `FrontendStack`), Cedar policies, EventBridge schedules, and CloudWatch alarms |
+| `frontend` | `frontend/` | Next.js App Router dashboard, public zero-login pages, and offline Trailhead / Lap Tapper PWA |
+| `backend` | `backend/` | Fastify hexagonal API on AWS Lambda (Node.js), ElectroDB repositories, domain services, and async workers |
+| `infra` | `infra/` | AWS CDK stacks (`AuthStack`, `InfraStack`, `FrontendStack`), Cedar policies, EventBridge schedules, and CloudWatch alarms |
 
 ---
 
@@ -137,9 +137,11 @@ flowchart TB
 
 | Role | Capabilities | Restrictions |
 |---|---|---|
-| `anonymous` | View public `.ics` calendar feeds, public team hubs (`/t/[slug]`), and submit HMAC-signed guardian Strava/goal intake forms | Cannot access authenticated API routes, roster PII, medical cards, or organization settings |
-| `user` (`Athlete`, `TeamUser`, `RideLeader`) | Read assigned team roster/schedules; `RideLeader` may view offline medical cards, sync trailhead attendance, and file trailhead incidents within assigned teams | Strictly restricted to authorized `teamIds` and per-team roles via `UserTeamAccess`; cannot modify org settings, billing/dues, integrations, league rulesets, or access unassigned teams/other organizations |
-| `admin` (`TeamAdmin`, `TeamManager`, `OrgAdmin`, `OrgManager`) | `OrgAdmin`/`OrgManager`: full CRUD across all teams within `organizationId`. `TeamAdmin`/`TeamManager`: CRUD strictly within assigned `teamIds` at per-team role privilege | Strictly isolated to own `organizationId` (and assigned `teamIds` for team-scoped admins); cannot escalate roles on invite or run cross-tenant GSI2 queries |
+| `anonymous` | View opt-in public team hubs (`/t/[slug]`), subscribe to opaque-token `.ics` calendar feeds, and submit single-use HMAC-SHA256 signed guardian Strava (age >= 13) and goal intake forms | Cannot access authenticated API routes, roster PII, medical cards, or organization settings; rate-limited and fail-closed on missing/under-13 DOB ([FR-023](functional/FR-023-zero-login-public-surface-security.md)) |
+| `staff-readonly` (`OrgUser`, `TeamUser`) | `OrgUser`: read-only visibility across all teams in `organizationId`. `TeamUser`: read-only visibility strictly within assigned `teamIds` (never counted as adult ride leader) | Cannot mutate roster, schedules, branding, or settings; `TeamUser` strictly isolated to assigned `teamIds` via `UserTeamAccess` |
+| `field-staff` (`RideLeader`) | Authenticate via Cognito; read assigned team rosters/schedules, view offline Trailhead medical cards (24h TTL), record attendance, and file trailhead incidents strictly within assigned `teamIds` | Strictly restricted to authorized `teamIds` via `UserTeamAccess`; cannot modify org settings, billing/dues, integrations, invitations, league rulesets, or access unassigned teams |
+| `manager` (`OrgManager`, `TeamManager`) | `OrgManager`: Create/Read/Update (no Delete) across all teams in `organizationId`. `TeamManager`: Create/Read/Update (no Delete) and invite creation (`<= TeamManager`) strictly within assigned `teamIds` | No Delete authority; cannot modify org-level OAuth/Graph secrets or access unassigned teams (`TeamManager`); effective per-team role is `maxRank(orgRole, teamRoles[teamId])` |
+| `admin` (`OrgAdmin`, `TeamAdmin`) | `OrgAdmin`: full CRUD across all teams, org-level secrets/integrations, and org-wide exports within `organizationId`. `TeamAdmin`: full CRUD strictly within assigned `teamIds` | Strictly isolated to own `organizationId` (and assigned `teamIds` for `TeamAdmin`); `TeamAdmin` cannot modify org-level OAuth secrets or escalate roles on invite |
 | `operator` (`SuperAdmin`) | Cross-organization administrative inspection (`GSI2`), platform support, and AWS CDK deployment via GitHub Actions OIDC | Must operate through audited CI/CD and IAM least-privilege roles; bound by youth privacy and Two-Adult guardrails |
 
 ---
@@ -174,8 +176,10 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 | US-004 | Export and customize race day schedule | Team Manager | [US-004](usecase/US-004-export-and-customize.md) |
 | US-005 | Navigate team-scoped operational features inside a dedicated team workspace | Coach / Team Manager | [US-005](usecase/US-005-team-scoped-navigation-and-workspace.md) |
 | US-006 | Distinguish organization people directories from team-scoped rosters and coach lists | Org Admin / Coach | [US-006](usecase/US-006-org-vs-team-people-directories.md) |
-| US-007 | Invite a coach or athlete to multiple teams with per-team roles | Org Admin / Team Manager | [US-007](usecase/US-007-multi-team-per-team-role-invitations.md) |
-| US-008 | Auto-provision multi-team profile and enforce per-team access on invitation acceptance | Invited Coach / Athlete | [US-008](usecase/US-008-auto-provision-and-team-scoped-access.md) |
+| US-007 | Invite a coach or ride leader to multiple teams with per-team roles | Org Admin / Team Manager | [US-007](usecase/US-007-multi-team-per-team-role-invitations.md) |
+| US-008 | Auto-provision multi-team staff profile and enforce per-team access on invitation acceptance | Invited Coach / Ride Leader | [US-008](usecase/US-008-auto-provision-and-team-scoped-access.md) |
+| US-009 | Apply configurable league and group rider-to-leader ratios dynamically | Head Coach / League Admin | [US-009](usecase/US-009-configurable-league-staffing-ratios.md) |
+| US-010 | Harden zero-login family links with single-use tokens, fail-closed age checks, and rate limits | Parent / Youth Director | [US-010](usecase/US-010-hardened-zero-login-family-links.md) |
 
 ### Functional Requirements
 
@@ -203,6 +207,7 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 | FR-020 | Invitation acceptance auto-provisioning for profiles and multi-team memberships | behavioral | [FR-020](functional/FR-020-invitation-acceptance-auto-provisioning.md) |
 | FR-021 | Per-team authorization and API scoping for multi-team users | behavioral | [FR-021](functional/FR-021-per-team-authorization-and-scoping.md) |
 | FR-022 | Configurable rider-to-leader ratio and safety threshold resolution | behavioral | [FR-022](functional/FR-022-configurable-ratio-and-safety-thresholds.md) |
+| FR-023 | Zero-login public surface security, expiring single-use tokens, DOB enforcement, and rate limiting | behavioral | [FR-023](functional/FR-023-zero-login-public-surface-security.md) |
 
 ### Non-Functional Requirements
 

@@ -47,6 +47,10 @@ Mobile PWA coaches must still reach Trailhead Check-In quickly from the mobile h
 
 **Upstream**: [StR-002](../stakeholder/StR-002-team-workspace-segmentation-and-multi-team-access.md). **Downstream**: Functional requirements [FR-016](../functional/FR-016-team-scoped-workspace-navigation-and-routing.md) and [FR-017](../functional/FR-017-team-scoped-race-day-and-operations.md).
 
+## Priority and Risk (Informative)
+
+Priority: **P0 (High)**. Risk if unmet: coaches in multi-team clubs accidentally check in riders, send urgent alerts, or export race schedules for the wrong squad, or lose offline Trailhead access during route migration.
+
 ## Traceability (Informative)
 
 Traces to [StR-002](../stakeholder/StR-002-team-workspace-segmentation-and-multi-team-access.md); drives [FR-016](../functional/FR-016-team-scoped-workspace-navigation-and-routing.md) and [FR-017](../functional/FR-017-team-scoped-race-day-and-operations.md).

@@ -67,7 +67,7 @@ The system SHALL store a wave schedule configuration in DynamoDB that maps each 
 
 ## Behavior
 
-- The system SHALL store the wave schedule configuration in a DynamoDB entity with `organizationId = "GLOBAL"` to indicate league-wide scope.
+- The system SHALL store the wave schedule configuration in DynamoDB partitioned by `(organizationId, teamId)` with an organization default (`__org_default__`) seeded from the league-default schedule on first access, replacing the legacy cross-tenant `"GLOBAL"` partition per [ADR-004](../decisions/ADR-004-multi-team-membership-and-workspace-routing.md) and [FR-017](./FR-017-team-scoped-race-day-and-operations.md).
 - The system SHALL seed the configuration with the default schedule on first access if no configuration exists.
 - The system SHALL allow admin users to update wave-to-category assignments and lap counts.
 - The system SHALL continue to validate `stageTime`/`startTime` as HH:MM 24-hour format when present on an entry, for backward structural compatibility, even though these fields are not read by wave schedule generation.
@@ -84,7 +84,7 @@ The system SHALL store a wave schedule configuration in DynamoDB that maps each 
 | FR-008-AC-4 | A wave schedule is generated for a team — the wave schedule configuration only contributes wave-name grouping and lap count to the result; stageTime/startTime on the schedule come from the uploaded call-up list instead | Test |
 | FR-008-AC-5 | Given a category "JV A Boys" assigned to Wave 2, attempting to also assign it to Wave 3 is rejected as a duplicate | Test |
 | FR-008-AC-6 | Given a start time value of "25:00" on an entry, the system rejects with a validation error (backward-compatible schema validation) | Test |
-| FR-008-AC-7 | The configuration is stored with organizationId "GLOBAL" and is accessible to all authenticated users | Test |
+| FR-008-AC-7 | The configuration is partitioned by `(organizationId, teamId)` (with `__org_default__` org fallback) so no organization can read or mutate another organization's wave schedule configuration | Test |
 
 ## Dependencies
 

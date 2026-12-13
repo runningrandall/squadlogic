@@ -1,6 +1,6 @@
 ---
 id: Task-009
-title: "FR-019 / FR-020 — Multi-team per-team-role invitation UI and onboarding confirmation"
+title: "FR-019 / FR-020 — Multi-team per-team-role TeamInvitationsPanel and onboarding confirmation"
 type: Task
 status: todo
 track: D
@@ -18,20 +18,20 @@ relationships:
     type: "references"
 ---
 
-# Task-009: FR-019 / FR-020 — Multi-team per-team-role invitation UI and onboarding confirmation
+# Task-009: FR-019 / FR-020 — Multi-team per-team-role TeamInvitationsPanel and onboarding confirmation
 
 ## Scope
 
-Upgrade `TeamInvitationsPanel` to allow selecting multiple teams with an independent per-team role selector (restricted to roles the inviter can grant on each team) and optional org-level role for org admins, plus update `/onboarding` to display all provisioned teams and roles upon acceptance.
+Upgrade the reusable `TeamInvitationsPanel` component for staff-only multi-team per-team-role assignment building and update `/onboarding/page.tsx` so both new and same-org existing staff can accept multi-team invitations via `POST /onboarding/join` and view all provisioned team-role links.
 
 ## Subtasks
 
-- [ ] Refactor `frontend/src/components/team-invitations-panel.tsx` to render a multi-team checklist/row builder where each checked team has its own role dropdown (`TeamAdmin`, `TeamManager`, `RideLeader`, `TeamUser`, `Athlete`) filtered to roles <= the inviter's effective role on that team (`FR-019-AC-6`).
-- [ ] Support optional `defaultTeamId` prop so opening the invite panel from `/teams/[teamId]/coaches` or `/teams/[teamId]/roster` pre-selects `:teamId` while allowing additional authorized teams to be added.
-- [ ] Render team-role assignment badges on every row of the pending/accepted invitations table (handling both new `teamAssignments` and legacy single-`teamId` invitations).
-- [ ] Update `frontend/src/app/onboarding/page.tsx` to display every team and per-team role provisioned on `POST /invitations/accept` with direct workspace navigation links.
-- [ ] Add Vitest component tests tagged with `trace("FR-019-AC-6")` and onboarding acceptance rendering tests.
+- [ ] Refactor `frontend/src/components/team-invitations-panel.tsx` into a multi-team assignment builder where each checked authorized team has its own staff role dropdown (`TeamAdmin`, `TeamManager`, `RideLeader`, `TeamUser` — excluding `Athlete`) filtered to roles `<=` the inviter's effective role on that team, plus optional `orgRole` picker for `OrgAdmin`/`OrgManager` (`FR-019-AC-7`).
+- [ ] Add `defaultTeamId?: string` prop on `TeamInvitationsPanel` so team pages (wired in `Task-008`) pre-select `:teamId` while allowing additional authorized teams.
+- [ ] Render team-role badges on every row of the invitations table (supporting both `teamAssignments` and legacy single-`teamId` items).
+- [ ] Update `frontend/src/app/onboarding/page.tsx` to allow already-onboarded same-org users arriving with `?invite=<code>` or pending invitations to accept via `POST /onboarding/join` without auto-redirecting away, and render every provisioned team + role with direct `/teams/[teamId]` links (`FR-020-AC-8`).
+- [ ] Add Vitest component tests tagged with `trace("FR-019-AC-7")` and `trace("FR-020-AC-8")`.
 
 ## Deliverables
 
-- Updated `TeamInvitationsPanel` component, updated `/onboarding/page.tsx`, and frontend unit tests.
+- Updated `frontend/src/components/team-invitations-panel.tsx`, `frontend/src/app/onboarding/page.tsx`, and Vitest suites.

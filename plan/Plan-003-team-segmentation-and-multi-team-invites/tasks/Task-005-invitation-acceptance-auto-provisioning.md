@@ -1,11 +1,13 @@
 ---
 id: Task-005
-title: "FR-020 — Invitation acceptance auto-provisioning for profiles and multi-team memberships"
+title: "FR-020 — Atomic POST /onboarding/join auto-provisioning and Cognito reconciliation"
 type: Task
 status: todo
 track: B
 priority: P0
 relationships:
+  - target: "ix://squadlogic/squadlogic/Task-001"
+    type: "depends_on"
   - target: "ix://squadlogic/squadlogic/Task-004"
     type: "depends_on"
   - target: "ix://squadlogic/squadlogic/FR-020"
@@ -14,21 +16,21 @@ relationships:
     type: "references"
 ---
 
-# Task-005: FR-020 — Invitation acceptance auto-provisioning for profiles and multi-team memberships
+# Task-005: FR-020 — Atomic POST /onboarding/join auto-provisioning and Cognito reconciliation
 
 ## Scope
 
-Upgrade `OnboardingService.acceptInvitation` so accepting a single- or multi-team invitation idempotently creates or links the user's `Coach` or `Athlete` profile, upserts `UserTeamAccess` and `TeamMember` rows for every invited team without clobbering existing memberships, updates Cognito groups/org attributes, and publishes the enriched `InvitationAccepted` event.
+Upgrade `POST /onboarding/join` (`OnboardingService.acceptInvitation`, supporting both `code` and `invitationId`) to atomically claim invitations via DynamoDB `TransactWriteItems` with per-user acceptance receipts, enforce cross-org `409 Conflict` while allowing same-org multi-team acceptance, idempotently link `CoachEntity.userId`, map `TeamUser` safely to `role_lead`, and reconcile Cognito attributes and groups.
 
 ## Subtasks
 
-- [ ] Implement idempotent profile lookup/creation by case-insensitive email in `organizationId` (`Coach` for staff roles, `Athlete` for Athlete-only invites) (`FR-020-AC-1`, `FR-020-AC-2`, `FR-020-AC-3`).
-- [ ] Implement role mapping (`TeamAdmin` -> `head_coach`, `TeamManager` -> `manager`, `RideLeader`/`TeamUser` -> `assistant_coach`, `Athlete` -> `player`) and idempotent `TeamMember` + `UserTeamAccess` upsert loop across all `teamAssignments`.
-- [ ] Ensure existing memberships on unrelated teams remain untouched when accepting an additional invitation (`FR-020-AC-3`).
-- [ ] Update Cognito `assignUserOrganization` with `organizationId` and highest effective role across all active memberships (omitting `custom:teamId` for multi-team users).
-- [ ] Verify negative acceptance paths (wrong email `403`, expired/revoked/exhausted `400`) mutate zero records (`FR-020-AC-4`, `FR-020-AC-5`).
-- [ ] Add service and route tests tagged with `trace("FR-020-AC-1")` through `trace("FR-020-AC-5")`.
+- [ ] Enforce exact validation errors on `POST /onboarding/join`: `404` missing invite, `403` email mismatch or missing verified JWT email, `409 Conflict` when `caller.organizationId` belongs to a different org, `400` expired/revoked/exhausted (`FR-020-AC-3`, `FR-020-AC-4`, `FR-020-AC-5`).
+- [ ] Add per-user acceptance receipt `(invitationId, userId)` so repeated acceptance by the same user never re-increments `useCount` and allows idempotent Cognito retry (`FR-020-AC-6`).
+- [ ] Execute conditional invitation claim (`status = 'pending' AND useCount = :prev AND useCount < maxUses AND expiresAt > :now`), receipt write, `Coach` create/link (`userId` first, then unique non-empty email match), `TeamMember` upserts (`TeamUser -> role_lead`, never counted as ride leader), and `UserTeamAccess` upserts (preserving higher existing role on same team and preserving unrelated teams) inside DynamoDB `TransactWriteItems` (`FR-020-AC-1`, `FR-020-AC-2`, `FR-020-AC-6`, `FR-020-AC-7`).
+- [ ] Update `CognitoIdentityAdapter` to delete stale `custom:teamId` via `AdminDeleteUserAttributesCommand` when transitioning to multi-team/org-wide and remove superseded Cognito groups (`FR-020-AC-2`).
+- [ ] Make `EventPublisher.publish('InvitationAccepted', ...)` resilient (log errors without rolling back provisioned access) and include full `teamAssignments`.
+- [ ] Write service, adapter, and route tests tagged with `trace("FR-020-AC-1")` through `trace("FR-020-AC-7")`.
 
 ## Deliverables
 
-- Updated `backend/src/application/onboarding-service.ts`, `backend/src/handlers/onboarding/routes.ts`, and comprehensive tests.
+- Updated `onboarding-service.ts`, `invitation-dynamo-repository.ts`, `cognito-identity-adapter.ts`, and `onboarding/routes.ts` with `>= 95%` coverage.

@@ -1,31 +1,29 @@
 ---
 id: Task-010
-title: "FR-022 — Wire dynamic LeagueRuleset rider-to-leader ratio across backend and frontend"
+title: "FR-022 — Wire dynamic LeagueRuleset rider-to-leader ratio across backend, templates, and frontend"
 type: Task
 status: todo
-track: C
+track: E
 priority: P1
 relationships:
-  - target: "ix://squadlogic/squadlogic/Task-007"
-    type: "depends_on"
   - target: "ix://squadlogic/squadlogic/FR-022"
     type: "references"
 ---
 
-# Task-010: FR-022 — Wire dynamic LeagueRuleset rider-to-leader ratio across backend and frontend
+# Task-010: FR-022 — Wire dynamic LeagueRuleset rider-to-leader ratio across backend, templates, and frontend
 
 ## Scope
 
-Replace all remaining hardcoded `6` / `"6:1"` staffing ratio fallbacks and UI copy with dynamic resolution from `group.targetRatio ?? activeLeagueRuleset.maxRiderToLeaderRatio` and `Math.max(2, group.minLeaders ?? activeLeagueRuleset.minLeadersPerGroup)`.
+Independently parallelizable track replacing every remaining hardcoded `6` / `"6:1"` ratio fallback, template note, and UI label with dynamic resolution from `LeagueRulesetService.getEffectiveRuleset(organizationId, teamId)` and per-group overrides, while tightening group schema bounds (`targetRatio` in `2..20`, `minLeaders` in `2..6`).
 
 ## Subtasks
 
-- [ ] Inject `LeagueRulesetService` (or ruleset resolution port) into `RideGroupBoardService` and `PracticePlanningService` to resolve each team's active `maxRiderToLeaderRatio` and `minLeadersPerGroup` dynamically (`FR-022-AC-1`, `FR-022-AC-2`, `FR-022-AC-3`).
-- [ ] Replace hardcoded `"6:1 capacity"` alert text in `backend/src/application/practice-planning-service.ts` with `${effectiveRatio}:1 capacity` and expose `effectiveMaxRiderToLeaderRatio` in board & forecast payloads.
-- [ ] Remove hardcoded `"6:1"` strings from `/teams/[teamId]/ride-groups/page.tsx`, `/teams/[teamId]/schedule/page.tsx`, and `/teams/[teamId]/practice-plans/page.tsx`, rendering `${ratio}:1` from API data (`FR-022-AC-5`).
-- [ ] Verify boundary validation (`minLeadersPerGroup >= 2`, `maxRiderToLeaderRatio` in `2..20`) (`FR-022-AC-4`).
+- [ ] Inject `LeagueRulesetService` into `RideGroupBoardService` and `PracticePlanningService` to resolve each team's effective `maxRiderToLeaderRatio` and `minLeadersPerGroup` dynamically (with defensive clamping of legacy `< 2` records) (`FR-022-AC-1`, `FR-022-AC-2`, `FR-022-AC-3`).
+- [ ] Update `backend/src/domain/group.ts` (`CreateGroupSchema`, `UpdateGroupSchema`, `computeGroupCoverage`), `backend/src/handlers/ride-group-board/routes.ts` (`UpdateLeadersSchema`), `backend/src/adapters/league-ruleset-dynamo-repository.ts`, and `backend/src/application/setup-checklist-service.ts` to harmonize bounds (`targetRatio: 2..20`, `minLeaders: 2..6`), enforce `Math.max(2, minLeaders)`, and remove `?? 6` defaults (`FR-022-AC-4`, `FR-022-CON-1`).
+- [ ] Replace hardcoded `"6:1 capacity"` alerts in `practice-planning-service.ts` and hardcoded `"6:1"` safety notes in `backend/src/domain/practice-template.ts` with dynamic `${effectiveRatio}:1` / active-league wording (`FR-022-AC-2`).
+- [ ] Remove hardcoded `"6:1"` labels in `ride-groups/page.tsx`, `practice-plans/page.tsx`, and `schedule/page.tsx` (rendering `${ratio}:1` from API data) (`FR-022-AC-5`).
 - [ ] Add backend & frontend unit tests tagged with `trace("FR-022-AC-1")` through `trace("FR-022-AC-5")`.
 
 ## Deliverables
 
-- Updated `ride-group-board-service.ts`, `practice-planning-service.ts`, `group.ts`, frontend ride-groups/schedule/practice-plans pages, and automated tests.
+- Updated backend services/domain/adapters/routes, frontend pages, and unit tests.
