@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { trace } from '@/lib/quoin-trace';
 import {
   LAP_TAPPER_DB_NAME,
   clearAllLapTapperData,
@@ -13,6 +14,7 @@ import {
   listPendingLapTapperMutations,
   loadLapTapperSession,
   makeLapTapperSessionId,
+  purgeUnauthorizedTeamCaches,
   removeLapTapperMutations,
   saveLapTapperSession,
   type LapTapperOutboxItem,
@@ -310,6 +312,47 @@ describe('lap-tapper-offline-db', () => {
     expect(result).toEqual({ syncedCount: 105, failedCount: 0, remainingCount: 0 });
   });
 
+  it('purges unauthorized, mismatched, and untagged Lap Tapper sessions/outbox via purgeUnauthorizedTeamCaches', async () => {
+    trace("FR-017-AC-6");
+    await saveLapTapperSession({
+      ...makeSession('race-keep', 3000),
+      sessionId: makeLapTapperSessionId('team-b', 'race-keep'),
+      userId: 'user-1',
+      organizationId: 'org-1',
+      teamId: 'team-b',
+    });
+    await saveLapTapperSession({
+      ...makeSession('race-revoked', 2000),
+      sessionId: makeLapTapperSessionId('team-a', 'race-revoked'),
+      userId: 'user-1',
+      organizationId: 'org-1',
+      teamId: 'team-a',
+    });
+    await saveLapTapperSession(makeSession('race-untagged', 1000));
+
+    await enqueueLapTapperMutation(
+      makeOutboxItem('lap-keep', 1000, {
+        userId: 'user-1',
+        organizationId: 'org-1',
+        teamId: 'team-b',
+      }),
+    );
+    await enqueueLapTapperMutation(
+      makeOutboxItem('lap-revoked', 2000, {
+        userId: 'user-1',
+        organizationId: 'org-1',
+        teamId: 'team-a',
+      }),
+    );
+
+    await purgeUnauthorizedTeamCaches('user-1', 'org-1', ['team-b']);
+
+    const remainingSessions = await listLapTapperSessions();
+    expect(remainingSessions.map((s) => s.raceId)).toEqual(['race-keep']);
+    const remainingOutbox = await listPendingLapTapperMutations();
+    expect(remainingOutbox.map((m) => m.mutationId)).toEqual(['lap-keep']);
+  });
+
   it('supports removeLapTapperMutations, clearAllLapTapperData, and missing indexedDB', async () => {
     await saveLapTapperSession(makeSession('race-clear'));
     await enqueueLapTapperMutation(makeOutboxItem('m-clear', 1000));
@@ -331,6 +374,9 @@ describe('lap-tapper-offline-db', () => {
     await expect(loadLapTapperSession('none')).resolves.toBeNull();
     await expect(listLapTapperSessions()).resolves.toEqual([]);
     await expect(listPendingLapTapperMutations()).resolves.toEqual([]);
+    await expect(
+      purgeUnauthorizedTeamCaches('user-1', 'org-1', ['team-b']),
+    ).resolves.toBeUndefined();
     await expect(clearAllLapTapperData()).resolves.toBeUndefined();
   });
 });
