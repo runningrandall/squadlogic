@@ -5,10 +5,16 @@ import { TeamBrandingDynamoRepository } from '../../adapters/team-branding-dynam
 import { TeamBrandingService } from '../../application/team-branding-service.js';
 import { CreateBrandingSchema } from '../../domain/team-branding.js';
 import { ValidationError } from '../../lib/errors.js';
-import { requireOrgContext } from '../../lib/middleware.js';
+import { requireOrgContext, requireRole } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
 import type { LogoStoragePort } from '../../ports/logo-storage.js';
+
+const ORG_BRAND_WRITE_ROLES = [
+  'SuperAdmin',
+  'OrgAdmin',
+  'OrgManager',
+] as const;
 
 function createBrandingService(): TeamBrandingService {
   const repository = new TeamBrandingDynamoRepository();
@@ -40,25 +46,22 @@ export default async function brandingRoutes(
     },
   );
 
-  // PUT /branding — create or update organization branding
-  fastify.put(
+  // PUT /branding — create or update organization branding (org admins/managers only)
+  fastify.put<{ Body: unknown }>(
     '/branding',
-    async (request: FastifyRequest<{ Body: unknown }>, reply) => {
+    { preHandler: requireRole(...ORG_BRAND_WRITE_ROLES) },
+    async (request, reply) => {
       const dto = validate(CreateBrandingSchema, request.body);
       const branding = await service.createOrUpdateBranding(request.organizationId, dto);
       return success(reply, branding);
     },
   );
 
-  // POST /branding/logo/upload-url — get a presigned S3 upload URL
-  fastify.post(
+  // POST /branding/logo/upload-url — get a presigned S3 upload URL (org admins/managers only)
+  fastify.post<{ Body: { mimeType: string; sizeBytes: number; filename: string } }>(
     '/branding/logo/upload-url',
-    async (
-      request: FastifyRequest<{
-        Body: { mimeType: string; sizeBytes: number; filename: string };
-      }>,
-      reply,
-    ) => {
+    { preHandler: requireRole(...ORG_BRAND_WRITE_ROLES) },
+    async (request, reply) => {
       const { mimeType, sizeBytes, filename } = request.body as {
         mimeType: string;
         sizeBytes: number;
@@ -76,15 +79,11 @@ export default async function brandingRoutes(
     },
   );
 
-  // POST /branding/logo — confirm upload and set logo URL
-  fastify.post(
+  // POST /branding/logo — confirm upload and set logo URL (org admins/managers only)
+  fastify.post<{ Body: { logoUrl: string } }>(
     '/branding/logo',
-    async (
-      request: FastifyRequest<{
-        Body: { logoUrl: string };
-      }>,
-      reply,
-    ) => {
+    { preHandler: requireRole(...ORG_BRAND_WRITE_ROLES) },
+    async (request, reply) => {
       const { logoUrl } = request.body as { logoUrl: string };
 
       if (!logoUrl) {
@@ -96,9 +95,10 @@ export default async function brandingRoutes(
     },
   );
 
-  // DELETE /branding/logo — remove logo and delete from S3
+  // DELETE /branding/logo — remove logo and delete from S3 (org admins/managers only)
   fastify.delete(
     '/branding/logo',
+    { preHandler: requireRole(...ORG_BRAND_WRITE_ROLES) },
     async (request: FastifyRequest, reply) => {
       const existing = await service.getBranding(request.organizationId);
 

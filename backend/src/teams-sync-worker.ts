@@ -113,6 +113,7 @@ export function createDefaultTeamsSyncService(): TeamsSyncService {
     new AthleteDynamoRepository(),
     new GroupDynamoRepository(),
     new GroupMemberDynamoRepository(),
+    new TeamMemberDynamoRepository(),
   );
 }
 

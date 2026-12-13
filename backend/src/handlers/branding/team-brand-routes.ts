@@ -11,14 +11,28 @@ import {
   BrandLogoUploadUrlSchema,
   UpsertTeamBrandProfileSchema,
 } from '../../domain/team-brand-profile.js';
-import { requireOrgContext, requireRole } from '../../lib/middleware.js';
+import { requirePermission } from '../../lib/authorize.js';
+import { requireOrgContext, requireTeamRole } from '../../lib/middleware.js';
 import { success } from '../../lib/response.js';
 import { validate } from '../../lib/validation.js';
 import type { LogoStoragePort } from '../../ports/logo-storage.js';
 
+const BRAND_READER_ROLES = [
+  'SuperAdmin',
+  'OrgAdmin',
+  'OrgManager',
+  'OrgUser',
+  'TeamAdmin',
+  'TeamManager',
+  'RideLeader',
+  'TeamUser',
+  'Athlete',
+] as const;
+
 const BRAND_EDITOR_ROLES = [
   'SuperAdmin',
   'OrgAdmin',
+  'OrgManager',
   'TeamAdmin',
   'TeamManager',
 ] as const;
@@ -62,9 +76,21 @@ export default async function teamBrandRoutes(fastify: FastifyInstance): Promise
     authed.addHook('preHandler', requireOrgContext());
 
     // GET /teams/:teamId/brand-profile
-    authed.get(
+    authed.get<{ Params: { teamId: string } }>(
       '/teams/:teamId/brand-profile',
-      async (request: FastifyRequest<{ Params: { teamId: string } }>, reply) => {
+      {
+        preHandler: [
+          requireTeamRole(...BRAND_READER_ROLES),
+          requirePermission(
+            'View',
+            'Resource',
+            (req) => (req.params as { teamId: string }).teamId,
+            undefined,
+            (req) => (req.params as { teamId: string }).teamId,
+          ),
+        ],
+      },
+      async (request, reply) => {
         const profile = await service.getBrandProfile(
           request.organizationId,
           request.params.teamId,
@@ -83,13 +109,21 @@ export default async function teamBrandRoutes(fastify: FastifyInstance): Promise
     );
 
     // PUT /teams/:teamId/brand-profile
-    authed.put(
+    authed.put<{ Params: { teamId: string }; Body: unknown }>(
       '/teams/:teamId/brand-profile',
-      async (
-        request: FastifyRequest<{ Params: { teamId: string }; Body: unknown }>,
-        reply,
-      ) => {
-        await requireRole(...BRAND_EDITOR_ROLES)(request);
+      {
+        preHandler: [
+          requireTeamRole(...BRAND_EDITOR_ROLES),
+          requirePermission(
+            'Update',
+            'Resource',
+            (req) => (req.params as { teamId: string }).teamId,
+            undefined,
+            (req) => (req.params as { teamId: string }).teamId,
+          ),
+        ],
+      },
+      async (request, reply) => {
         const dto = validate(UpsertTeamBrandProfileSchema, request.body);
         const profile = await service.upsertBrandProfile(
           request.organizationId,
@@ -101,13 +135,21 @@ export default async function teamBrandRoutes(fastify: FastifyInstance): Promise
     );
 
     // POST /teams/:teamId/brand-profile/logo/upload-url — presigned S3 upload URL
-    authed.post(
+    authed.post<{ Params: { teamId: string }; Body: unknown }>(
       '/teams/:teamId/brand-profile/logo/upload-url',
-      async (
-        request: FastifyRequest<{ Params: { teamId: string }; Body: unknown }>,
-        reply,
-      ) => {
-        await requireRole(...BRAND_EDITOR_ROLES)(request);
+      {
+        preHandler: [
+          requireTeamRole(...BRAND_EDITOR_ROLES),
+          requirePermission(
+            'Update',
+            'Resource',
+            (req) => (req.params as { teamId: string }).teamId,
+            undefined,
+            (req) => (req.params as { teamId: string }).teamId,
+          ),
+        ],
+      },
+      async (request, reply) => {
         const { mimeType, sizeBytes, filename } = validate(
           BrandLogoUploadUrlSchema,
           request.body,
@@ -124,13 +166,21 @@ export default async function teamBrandRoutes(fastify: FastifyInstance): Promise
     );
 
     // POST /teams/:teamId/brand-profile/logo — supports direct validated base64 upload OR confirming presigned S3 logoUrl
-    authed.post(
+    authed.post<{ Params: { teamId: string }; Body: unknown }>(
       '/teams/:teamId/brand-profile/logo',
-      async (
-        request: FastifyRequest<{ Params: { teamId: string }; Body: unknown }>,
-        reply,
-      ) => {
-        await requireRole(...BRAND_EDITOR_ROLES)(request);
+      {
+        preHandler: [
+          requireTeamRole(...BRAND_EDITOR_ROLES),
+          requirePermission(
+            'Update',
+            'Resource',
+            (req) => (req.params as { teamId: string }).teamId,
+            undefined,
+            (req) => (req.params as { teamId: string }).teamId,
+          ),
+        ],
+      },
+      async (request, reply) => {
         const rawBody = (request.body ?? {}) as Record<string, unknown>;
 
         if (typeof rawBody.contentBase64 === 'string') {
@@ -171,10 +221,21 @@ export default async function teamBrandRoutes(fastify: FastifyInstance): Promise
     );
 
     // DELETE /teams/:teamId/brand-profile/logo — remove logo and delete from S3
-    authed.delete(
+    authed.delete<{ Params: { teamId: string } }>(
       '/teams/:teamId/brand-profile/logo',
-      async (request: FastifyRequest<{ Params: { teamId: string } }>, reply) => {
-        await requireRole(...BRAND_EDITOR_ROLES)(request);
+      {
+        preHandler: [
+          requireTeamRole(...BRAND_EDITOR_ROLES),
+          requirePermission(
+            'Update',
+            'Resource',
+            (req) => (req.params as { teamId: string }).teamId,
+            undefined,
+            (req) => (req.params as { teamId: string }).teamId,
+          ),
+        ],
+      },
+      async (request, reply) => {
         const existing = await service.getBrandProfile(
           request.organizationId,
           request.params.teamId,

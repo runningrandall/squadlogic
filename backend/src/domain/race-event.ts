@@ -67,6 +67,8 @@ export interface CategorySchedule {
   startTime: string;
 }
 
+export const LEGACY_ORG_RACE_SESSION_TEAM_ID = '__org__';
+
 export interface RaceSessionData {
   metadata: RaceEventMetadata;
   participants: RaceParticipant[];
