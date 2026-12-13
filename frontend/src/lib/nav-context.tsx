@@ -251,3 +251,7 @@ export function useNav(): NavContextType {
   if (!context) throw new Error('useNav must be used within NavProvider');
   return context;
 }
+
+export function useOptionalNav(): NavContextType | null {
+  return useContext(NavContext);
+}
