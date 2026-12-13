@@ -3,7 +3,7 @@ id: US-006
 title: "Distinguish organization people directories from team-scoped rosters and coach lists"
 type: US
 relationships:
-  - target: "ix://switchback/squadlogic/StR-002"
+  - target: "ix://squadlogic/squadlogic/StR-002"
     type: "traces_to"
 ---
 

@@ -6,11 +6,11 @@ status: done
 track: A
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-015
+  - target: ix://squadlogic/race-day-wave-schedule/Task-015
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/FR-013
+  - target: ix://squadlogic/race-day-wave-schedule/FR-013
     type: references
-  - target: ix://switchback/race-day-wave-schedule/IT-008
+  - target: ix://squadlogic/race-day-wave-schedule/IT-008
     type: verifies
 ---
 # Task-016: FR-013 — Call-up list category schedule parsing

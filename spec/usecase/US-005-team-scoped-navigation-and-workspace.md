@@ -3,7 +3,7 @@ id: US-005
 title: "Navigate team-scoped operational features inside a dedicated team workspace"
 type: US
 relationships:
-  - target: "ix://switchback/squadlogic/StR-002"
+  - target: "ix://squadlogic/squadlogic/StR-002"
     type: "traces_to"
 ---
 

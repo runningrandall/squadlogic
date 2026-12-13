@@ -3,13 +3,13 @@ id: StR-002
 title: "Multi-team organizations need clean team workspace segmentation and multi-team access"
 type: StR
 relationships:
-  - target: "ix://switchback/squadlogic/US-005"
+  - target: "ix://squadlogic/squadlogic/US-005"
     type: "satisfied_by"
-  - target: "ix://switchback/squadlogic/US-006"
+  - target: "ix://squadlogic/squadlogic/US-006"
     type: "satisfied_by"
-  - target: "ix://switchback/squadlogic/US-007"
+  - target: "ix://squadlogic/squadlogic/US-007"
     type: "satisfied_by"
-  - target: "ix://switchback/squadlogic/US-008"
+  - target: "ix://squadlogic/squadlogic/US-008"
     type: "satisfied_by"
 ---
 

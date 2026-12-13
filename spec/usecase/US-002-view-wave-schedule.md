@@ -3,7 +3,7 @@ id: US-002
 title: "View team wave schedule grouped by wave and category"
 type: US
 relationships:
-  - target: "ix://switchback/squadlogic/StR-001"
+  - target: "ix://squadlogic/squadlogic/StR-001"
     type: "traces_to"
 ---
 

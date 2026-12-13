@@ -4,7 +4,7 @@ title: "Multi-tenant domain model and bounded context"
 type: FR
 object: domain
 relationships:
-  - target: "ix://switchback/squadlogic/StR-001"
+  - target: "ix://squadlogic/squadlogic/StR-001"
     type: "implements"
 ---
 

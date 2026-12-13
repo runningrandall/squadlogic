@@ -6,27 +6,27 @@ status: done
 track: D
 priority: P1
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-008
+  - target: ix://squadlogic/race-day-wave-schedule/Task-008
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/Task-009
+  - target: ix://squadlogic/race-day-wave-schedule/Task-009
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/FR-009
+  - target: ix://squadlogic/race-day-wave-schedule/FR-009
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-062
+  - target: ix://squadlogic/race-day-wave-schedule/TC-062
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-063
+  - target: ix://squadlogic/race-day-wave-schedule/TC-063
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-064
+  - target: ix://squadlogic/race-day-wave-schedule/TC-064
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-065
+  - target: ix://squadlogic/race-day-wave-schedule/TC-065
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-066
+  - target: ix://squadlogic/race-day-wave-schedule/TC-066
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-067
+  - target: ix://squadlogic/race-day-wave-schedule/TC-067
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-068
+  - target: ix://squadlogic/race-day-wave-schedule/TC-068
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-069
+  - target: ix://squadlogic/race-day-wave-schedule/TC-069
     type: verifies
 ---
 # Task-010: FR-009 — PDF export

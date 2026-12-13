@@ -96,7 +96,7 @@ export class InfraStack extends cdk.Stack {
 
     // S3 Bucket for Team Logos (publicly readable for PDFs and UI display)
     this.logoBucket = new s3.Bucket(this, 'TeamLogoBucket', {
-      bucketName: `switchback-team-logos-${stageName}`,
+      bucketName: `squadlogic-team-logos-${stageName}`,
       blockPublicAccess: new s3.BlockPublicAccess({
         blockPublicAcls: false,
         ignorePublicAcls: false,

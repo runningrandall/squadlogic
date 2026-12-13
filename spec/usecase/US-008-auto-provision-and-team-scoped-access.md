@@ -3,7 +3,7 @@ id: US-008
 title: "Auto-provision multi-team profile and enforce per-team access on invitation acceptance"
 type: US
 relationships:
-  - target: "ix://switchback/squadlogic/StR-002"
+  - target: "ix://squadlogic/squadlogic/StR-002"
     type: "traces_to"
 ---
 

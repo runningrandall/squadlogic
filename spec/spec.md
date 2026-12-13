@@ -1,7 +1,7 @@
 ---
 type: master-requirements
 name: squadlogic
-org: switchback
+org: squadlogic
 component_type: application
 security_critical: true
 tags:
@@ -25,7 +25,7 @@ standards_alignment:
 
 ## Purpose
 
-SquadLogic is a multi-tenant, zero-per-rider-fee operating system for NICA mountain bike teams and youth cycling clubs that unifies roster readiness, 6:1 ride-group management, offline trailhead safety, TrainingPeaks-style progression, Race Day logistics, and configurable league rulesets. It enables coaches and ride leaders to run safe practices and races without forcing parents or youth athletes to create and maintain another login account. This document is the top-level application specification governing system boundaries, architecture, security trust boundaries, decisions, and traceable requirements.
+SquadLogic is a multi-tenant, zero-per-rider-fee operating system for youth cycling clubs and adaptable multi-sport teams that unifies roster readiness, configurable ride-group staffing management, offline trailhead safety, TrainingPeaks-style progression, Race Day logistics, and configurable league rulesets. It enables coaches and ride leaders to run safe practices and races without forcing parents or youth athletes to create and maintain another login account. This document is the top-level application specification governing system boundaries, architecture, security trust boundaries, decisions, and traceable requirements.
 
 ---
 
@@ -34,7 +34,7 @@ SquadLogic is a multi-tenant, zero-per-rider-fee operating system for NICA mount
 ### In Scope
 
 - **Multi-Tenant Roster & Readiness** — Organization and team isolation, athlete/coach onboarding, guardian medical cards, PitZone/Zeffy CSV sync, and configurable league obligation/eligibility tracking.
-- **Coaching, Ride Groups & Petitions** — 6:1 ride-group placement board with Two-Adult Rule validation, time trials, skill rubrics, reusable practice templates, turnout forecasting, and evidence-backed placement/category petitions.
+- **Coaching, Ride Groups & Petitions** — Configurable rider-to-leader ratio ride-group placement board with Two-Adult Rule validation, time trials, skill rubrics, reusable practice templates, turnout forecasting, and evidence-backed placement/category petitions.
 - **Offline Trailhead & Race Day Operations** — Practice scheduling, public `.ics` feeds, offline-first Trailhead check-in PWA (24-hour TTL medical cards), restricted incident logs, Call-Up List `.xlsx`/PDF parsing, combined wave schedules, branded PDFs/Sheets export, season race results, and offline Feed-Zone Lap Tapper.
 - **Privacy-Safe Training & Communications** — Guardian-consented Strava aggregate sync (age >= 13, zero GPS stored), PMC (`CTL`/`ATL`/`TSB`) and youth ACWR guardrails, athlete-driven goals, white-label team branding (`/t/[slug]`), and unified Teams/Slack/SES urgent notifications.
 - **Configurable League Rulesets** — Per-organization defaults and per-team overrides for trail-work hours, volunteer shifts, registration labels, category ladders, series stages, and wave templates across NICA, CX, and gravel leagues.
@@ -202,6 +202,7 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 | FR-019 | Multi-team invitations with per-team role assignments | behavioral | [FR-019](functional/FR-019-multi-team-invitations-with-per-team-roles.md) |
 | FR-020 | Invitation acceptance auto-provisioning for profiles and multi-team memberships | behavioral | [FR-020](functional/FR-020-invitation-acceptance-auto-provisioning.md) |
 | FR-021 | Per-team authorization and API scoping for multi-team users | behavioral | [FR-021](functional/FR-021-per-team-authorization-and-scoping.md) |
+| FR-022 | Configurable rider-to-leader ratio and safety threshold resolution | behavioral | [FR-022](functional/FR-022-configurable-ratio-and-safety-thresholds.md) |
 
 ### Non-Functional Requirements
 

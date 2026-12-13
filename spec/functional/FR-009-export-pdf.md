@@ -3,11 +3,11 @@ id: FR-009
 title: "Export schedule as PDF"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-004"
+  - target: "ix://squadlogic/squadlogic/US-004"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-007"
+  - target: "ix://squadlogic/squadlogic/FR-007"
     type: "depends_on"
-  - target: "ix://switchback/squadlogic/FR-011"
+  - target: "ix://squadlogic/squadlogic/FR-011"
     type: "depends_on"
 ---
 

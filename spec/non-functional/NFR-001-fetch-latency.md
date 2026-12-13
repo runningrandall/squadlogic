@@ -4,9 +4,9 @@ title: "External data fetch latency"
 type: NFR
 quality_attribute: performance_efficiency
 relationships:
-  - target: "ix://switchback/squadlogic/FR-002"
+  - target: "ix://squadlogic/squadlogic/FR-002"
     type: "constrains"
-  - target: "ix://switchback/squadlogic/FR-003"
+  - target: "ix://squadlogic/squadlogic/FR-003"
     type: "constrains"
 ---
 

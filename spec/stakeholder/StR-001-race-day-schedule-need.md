@@ -3,11 +3,11 @@ id: StR-001
 title: "Team managers need automated race day schedules from registration data"
 type: StR
 relationships:
-  - target: "ix://switchback/squadlogic/US-001"
+  - target: "ix://squadlogic/squadlogic/US-001"
     type: "satisfied_by"
-  - target: "ix://switchback/squadlogic/US-002"
+  - target: "ix://squadlogic/squadlogic/US-002"
     type: "satisfied_by"
-  - target: "ix://switchback/squadlogic/US-003"
+  - target: "ix://squadlogic/squadlogic/US-003"
     type: "satisfied_by"
 ---
 
@@ -31,7 +31,7 @@ The primary stakeholders are **team managers and coaches** who are responsible f
 
 ## Context and Assumptions
 
-Race events are published on RaceResult with publicly accessible participant lists. Each event has defined waves with start times, and participants are assigned to categories and waves. It is assumed that the RaceResult page structure provides sufficient data to extract participant names, teams, categories, and wave assignments. The team name on RaceResult matches or can be matched to the team managed in Switchback.
+Race events are published on RaceResult with publicly accessible participant lists. Each event has defined waves with start times, and participants are assigned to categories and waves. It is assumed that the RaceResult page structure provides sufficient data to extract participant names, teams, categories, and wave assignments. The team name on RaceResult matches or can be matched to the team managed in SquadLogic.
 
 ## Stakeholder Constraints (Contextual)
 

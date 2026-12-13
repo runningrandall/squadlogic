@@ -3,7 +3,7 @@ id: IT-003
 title: "RaceResult URL validation"
 type: IT
 relationships:
-  - target: "ix://switchback/squadlogic/FR-001"
+  - target: "ix://squadlogic/squadlogic/FR-001"
     type: "verifies"
 ---
 
@@ -21,7 +21,7 @@ The service under test is the race event import endpoint's URL validation layer.
 
 ## Preconditions
 
-- The Switchback backend service is running and reachable.
+- The SquadLogic backend service is running and reachable.
 - An authenticated user session is established.
 
 ## Inputs

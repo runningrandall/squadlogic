@@ -4,9 +4,9 @@ title: "Manage wave schedule configuration"
 type: FR
 object: configuration
 relationships:
-  - target: "ix://switchback/squadlogic/US-002"
+  - target: "ix://squadlogic/squadlogic/US-002"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-005"
+  - target: "ix://squadlogic/squadlogic/FR-005"
     type: "specifies"
 ---
 

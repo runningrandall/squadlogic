@@ -6,23 +6,23 @@ status: done
 track: C
 priority: P1
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/FR-011
+  - target: ix://squadlogic/race-day-wave-schedule/FR-011
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-077
+  - target: ix://squadlogic/race-day-wave-schedule/TC-077
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-078
+  - target: ix://squadlogic/race-day-wave-schedule/TC-078
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-079
+  - target: ix://squadlogic/race-day-wave-schedule/TC-079
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-080
+  - target: ix://squadlogic/race-day-wave-schedule/TC-080
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-081
+  - target: ix://squadlogic/race-day-wave-schedule/TC-081
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-082
+  - target: ix://squadlogic/race-day-wave-schedule/TC-082
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-083
+  - target: ix://squadlogic/race-day-wave-schedule/TC-083
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-084
+  - target: ix://squadlogic/race-day-wave-schedule/TC-084
     type: verifies
 ---
 # Task-009: FR-011 — Team branding configuration

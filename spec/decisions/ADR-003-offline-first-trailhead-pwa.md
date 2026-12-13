@@ -3,9 +3,9 @@ id: ADR-003
 title: "Offline-first Next.js PWA with IndexedDB queues instead of native mobile apps"
 type: ADR
 relationships:
-  - target: "ix://switchback/squadlogic/NFR-004"
+  - target: "ix://squadlogic/squadlogic/NFR-004"
     type: "realizes_requirement"
-  - target: "ix://switchback/squadlogic/NFR-003"
+  - target: "ix://squadlogic/squadlogic/NFR-003"
     type: "realizes_requirement"
 ---
 

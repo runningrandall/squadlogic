@@ -3,9 +3,9 @@ id: FR-002
 title: "Parse race event metadata from RaceResult"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-001"
+  - target: "ix://squadlogic/squadlogic/US-001"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-001"
+  - target: "ix://squadlogic/squadlogic/FR-001"
     type: "depends_on"
 ---
 

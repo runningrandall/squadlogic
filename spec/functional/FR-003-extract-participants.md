@@ -3,9 +3,9 @@ id: FR-003
 title: "Extract participant list from RaceResult event data"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-001"
+  - target: "ix://squadlogic/squadlogic/US-001"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-002"
+  - target: "ix://squadlogic/squadlogic/FR-002"
     type: "depends_on"
 ---
 

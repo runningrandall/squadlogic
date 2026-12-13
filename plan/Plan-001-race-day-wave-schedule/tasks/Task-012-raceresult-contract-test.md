@@ -6,33 +6,33 @@ status: RETIRED
 track: C
 priority: P1
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/IT-006
+  - target: ix://squadlogic/race-day-wave-schedule/IT-006
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-093
+  - target: ix://squadlogic/race-day-wave-schedule/TC-093
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-094
+  - target: ix://squadlogic/race-day-wave-schedule/TC-094
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-095
+  - target: ix://squadlogic/race-day-wave-schedule/TC-095
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-096
+  - target: ix://squadlogic/race-day-wave-schedule/TC-096
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-097
+  - target: ix://squadlogic/race-day-wave-schedule/TC-097
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-098
+  - target: ix://squadlogic/race-day-wave-schedule/TC-098
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-099
+  - target: ix://squadlogic/race-day-wave-schedule/TC-099
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-100
+  - target: ix://squadlogic/race-day-wave-schedule/TC-100
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-101
+  - target: ix://squadlogic/race-day-wave-schedule/TC-101
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-102
+  - target: ix://squadlogic/race-day-wave-schedule/TC-102
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-103
+  - target: ix://squadlogic/race-day-wave-schedule/TC-103
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-104
+  - target: ix://squadlogic/race-day-wave-schedule/TC-104
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-105
+  - target: ix://squadlogic/race-day-wave-schedule/TC-105
     type: verifies
 ---
 # Task-012: IT-006 — RaceResult structure validation

@@ -3,11 +3,11 @@ id: FR-007
 title: "Calculate per-athlete logistics timeline"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-003"
+  - target: "ix://squadlogic/squadlogic/US-003"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-005"
+  - target: "ix://squadlogic/squadlogic/FR-005"
     type: "depends_on"
-  - target: "ix://switchback/squadlogic/FR-006"
+  - target: "ix://squadlogic/squadlogic/FR-006"
     type: "depends_on"
 ---
 

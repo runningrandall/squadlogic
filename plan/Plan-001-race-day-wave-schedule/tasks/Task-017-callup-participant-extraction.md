@@ -6,11 +6,11 @@ status: done
 track: A
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-016
+  - target: ix://squadlogic/race-day-wave-schedule/Task-016
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/FR-014
+  - target: ix://squadlogic/race-day-wave-schedule/FR-014
     type: references
-  - target: ix://switchback/race-day-wave-schedule/IT-008
+  - target: ix://squadlogic/race-day-wave-schedule/IT-008
     type: verifies
 ---
 # Task-017: FR-014 — Call-up list participant extraction

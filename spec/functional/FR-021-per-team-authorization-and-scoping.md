@@ -3,11 +3,11 @@ id: FR-021
 title: "Per-team authorization and API scoping for multi-team users"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-008"
+  - target: "ix://squadlogic/squadlogic/US-008"
     type: "satisfies"
-  - target: "ix://switchback/squadlogic/US-006"
+  - target: "ix://squadlogic/squadlogic/US-006"
     type: "satisfies"
-  - target: "ix://switchback/squadlogic/ADR-004"
+  - target: "ix://squadlogic/squadlogic/ADR-004"
     type: "traces_to"
 ---
 

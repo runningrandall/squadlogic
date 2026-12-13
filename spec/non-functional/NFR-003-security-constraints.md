@@ -6,7 +6,7 @@ quality_attribute: security
 tags:
   - security
 relationships:
-  - target: "ix://switchback/squadlogic/FR-015"
+  - target: "ix://squadlogic/squadlogic/FR-015"
     type: "constrains"
 ---
 

@@ -4,9 +4,9 @@ title: "Parsed data presentation accuracy"
 type: NFR
 quality_attribute: functional_suitability
 relationships:
-  - target: "ix://switchback/squadlogic/FR-014"
+  - target: "ix://squadlogic/squadlogic/FR-014"
     type: "constrains"
-  - target: "ix://switchback/squadlogic/FR-005"
+  - target: "ix://squadlogic/squadlogic/FR-005"
     type: "constrains"
 ---
 

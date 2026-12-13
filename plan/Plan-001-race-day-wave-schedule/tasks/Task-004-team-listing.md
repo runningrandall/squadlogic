@@ -6,23 +6,23 @@ status: done
 track: A
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-002
+  - target: ix://squadlogic/race-day-wave-schedule/Task-002
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/Task-003
+  - target: ix://squadlogic/race-day-wave-schedule/Task-003
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/FR-004
+  - target: ix://squadlogic/race-day-wave-schedule/FR-004
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-022
+  - target: ix://squadlogic/race-day-wave-schedule/TC-022
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-023
+  - target: ix://squadlogic/race-day-wave-schedule/TC-023
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-024
+  - target: ix://squadlogic/race-day-wave-schedule/TC-024
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-025
+  - target: ix://squadlogic/race-day-wave-schedule/TC-025
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-026
+  - target: ix://squadlogic/race-day-wave-schedule/TC-026
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/IT-004
+  - target: ix://squadlogic/race-day-wave-schedule/IT-004
     type: verifies
 ---
 # Task-004: FR-004 — Team listing

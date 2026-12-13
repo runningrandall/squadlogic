@@ -6,37 +6,37 @@ status: done
 track: S
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-005
+  - target: ix://squadlogic/race-day-wave-schedule/Task-005
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/Task-006
+  - target: ix://squadlogic/race-day-wave-schedule/Task-006
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/FR-006
+  - target: ix://squadlogic/race-day-wave-schedule/FR-006
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-036
+  - target: ix://squadlogic/race-day-wave-schedule/TC-036
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-037
+  - target: ix://squadlogic/race-day-wave-schedule/TC-037
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-038
+  - target: ix://squadlogic/race-day-wave-schedule/TC-038
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-039
+  - target: ix://squadlogic/race-day-wave-schedule/TC-039
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-040
+  - target: ix://squadlogic/race-day-wave-schedule/TC-040
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-041
+  - target: ix://squadlogic/race-day-wave-schedule/TC-041
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-042
+  - target: ix://squadlogic/race-day-wave-schedule/TC-042
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-043
+  - target: ix://squadlogic/race-day-wave-schedule/TC-043
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-044
+  - target: ix://squadlogic/race-day-wave-schedule/TC-044
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-045
+  - target: ix://squadlogic/race-day-wave-schedule/TC-045
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-046
+  - target: ix://squadlogic/race-day-wave-schedule/TC-046
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-047
+  - target: ix://squadlogic/race-day-wave-schedule/TC-047
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/IT-005
+  - target: ix://squadlogic/race-day-wave-schedule/IT-005
     type: verifies
 ---
 # Task-007: FR-006 — Logistics parameters

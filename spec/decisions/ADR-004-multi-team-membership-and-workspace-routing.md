@@ -3,15 +3,15 @@ id: ADR-004
 title: "Team-scoped workspace routing and DynamoDB-backed per-team authorization"
 type: ADR
 relationships:
-  - target: "ix://switchback/squadlogic/FR-016"
+  - target: "ix://squadlogic/squadlogic/FR-016"
     type: "realizes_requirement"
-  - target: "ix://switchback/squadlogic/FR-021"
+  - target: "ix://squadlogic/squadlogic/FR-021"
     type: "realizes_requirement"
-  - target: "ix://switchback/squadlogic/NFR-006"
+  - target: "ix://squadlogic/squadlogic/NFR-006"
     type: "realizes_requirement"
-  - target: "ix://switchback/squadlogic/ADR-001"
+  - target: "ix://squadlogic/squadlogic/ADR-001"
     type: "relates_to"
-  - target: "ix://switchback/squadlogic/ADR-002"
+  - target: "ix://squadlogic/squadlogic/ADR-002"
     type: "relates_to"
 ---
 

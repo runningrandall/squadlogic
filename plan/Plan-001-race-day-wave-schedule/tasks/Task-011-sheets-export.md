@@ -6,23 +6,23 @@ status: done
 track: D
 priority: P1
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-008
+  - target: ix://squadlogic/race-day-wave-schedule/Task-008
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/FR-010
+  - target: ix://squadlogic/race-day-wave-schedule/FR-010
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-070
+  - target: ix://squadlogic/race-day-wave-schedule/TC-070
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-071
+  - target: ix://squadlogic/race-day-wave-schedule/TC-071
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-072
+  - target: ix://squadlogic/race-day-wave-schedule/TC-072
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-073
+  - target: ix://squadlogic/race-day-wave-schedule/TC-073
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-074
+  - target: ix://squadlogic/race-day-wave-schedule/TC-074
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-075
+  - target: ix://squadlogic/race-day-wave-schedule/TC-075
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-076
+  - target: ix://squadlogic/race-day-wave-schedule/TC-076
     type: verifies
 ---
 # Task-011: FR-010 — Google Sheets export

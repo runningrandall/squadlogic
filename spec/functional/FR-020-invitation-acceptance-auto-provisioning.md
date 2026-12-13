@@ -3,11 +3,11 @@ id: FR-020
 title: "Invitation acceptance auto-provisioning for profiles and multi-team memberships"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-008"
+  - target: "ix://squadlogic/squadlogic/US-008"
     type: "satisfies"
-  - target: "ix://switchback/squadlogic/FR-019"
+  - target: "ix://squadlogic/squadlogic/FR-019"
     type: "depends_on"
-  - target: "ix://switchback/squadlogic/FR-021"
+  - target: "ix://squadlogic/squadlogic/FR-021"
     type: "depends_on"
 ---
 

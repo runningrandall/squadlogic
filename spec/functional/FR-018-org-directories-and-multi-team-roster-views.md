@@ -3,9 +3,9 @@ id: FR-018
 title: "Organization people directories and team-scoped roster views"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-006"
+  - target: "ix://squadlogic/squadlogic/US-006"
     type: "satisfies"
-  - target: "ix://switchback/squadlogic/FR-021"
+  - target: "ix://squadlogic/squadlogic/FR-021"
     type: "depends_on"
 ---
 

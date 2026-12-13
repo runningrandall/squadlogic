@@ -6,25 +6,25 @@ status: RETIRED
 track: A
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-002
+  - target: ix://squadlogic/race-day-wave-schedule/Task-002
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/FR-003
+  - target: ix://squadlogic/race-day-wave-schedule/FR-003
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-015
+  - target: ix://squadlogic/race-day-wave-schedule/TC-015
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-016
+  - target: ix://squadlogic/race-day-wave-schedule/TC-016
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-017
+  - target: ix://squadlogic/race-day-wave-schedule/TC-017
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-018
+  - target: ix://squadlogic/race-day-wave-schedule/TC-018
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-019
+  - target: ix://squadlogic/race-day-wave-schedule/TC-019
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-020
+  - target: ix://squadlogic/race-day-wave-schedule/TC-020
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-021
+  - target: ix://squadlogic/race-day-wave-schedule/TC-021
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/IT-001
+  - target: ix://squadlogic/race-day-wave-schedule/IT-001
     type: verifies
 ---
 # Task-003: FR-003 — Participant extraction

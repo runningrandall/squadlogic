@@ -19,3 +19,4 @@ okf_version: "0.1"
 * [Task-007: Team-scoped operational pages and IndexedDB teamId partitioning](./tasks/Task-007-team-scoped-ops-pages-and-offline-db.md) — Track C, FR-017, NFR-006.
 * [Task-008: Organization people directory badges, filters, and team roster linking](./tasks/Task-008-org-directory-badges-and-team-rosters.md) — Track D, FR-018.
 * [Task-009: Multi-team per-team-role invitation UI and onboarding confirmation](./tasks/Task-009-multi-team-invitation-ui-and-onboarding.md) — Track D, FR-019, FR-020.
+* [Task-010: Wire dynamic LeagueRuleset rider-to-leader ratio across backend and frontend](./tasks/Task-010-dynamic-ruleset-ratio-wiring.md) — Track C, FR-022.

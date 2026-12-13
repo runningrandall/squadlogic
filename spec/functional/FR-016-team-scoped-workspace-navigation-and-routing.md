@@ -3,9 +3,9 @@ id: FR-016
 title: "Team-scoped workspace navigation and legacy route redirection"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-005"
+  - target: "ix://squadlogic/squadlogic/US-005"
     type: "satisfies"
-  - target: "ix://switchback/squadlogic/ADR-004"
+  - target: "ix://squadlogic/squadlogic/ADR-004"
     type: "traces_to"
 ---
 

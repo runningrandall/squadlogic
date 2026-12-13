@@ -6,49 +6,49 @@ status: done
 track: E
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-010
+  - target: ix://squadlogic/race-day-wave-schedule/Task-010
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/IT-007
+  - target: ix://squadlogic/race-day-wave-schedule/IT-007
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-106
+  - target: ix://squadlogic/race-day-wave-schedule/TC-106
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-107
+  - target: ix://squadlogic/race-day-wave-schedule/TC-107
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-108
+  - target: ix://squadlogic/race-day-wave-schedule/TC-108
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-109
+  - target: ix://squadlogic/race-day-wave-schedule/TC-109
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-110
+  - target: ix://squadlogic/race-day-wave-schedule/TC-110
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-111
+  - target: ix://squadlogic/race-day-wave-schedule/TC-111
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-112
+  - target: ix://squadlogic/race-day-wave-schedule/TC-112
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-113
+  - target: ix://squadlogic/race-day-wave-schedule/TC-113
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-114
+  - target: ix://squadlogic/race-day-wave-schedule/TC-114
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-115
+  - target: ix://squadlogic/race-day-wave-schedule/TC-115
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-116
+  - target: ix://squadlogic/race-day-wave-schedule/TC-116
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-117
+  - target: ix://squadlogic/race-day-wave-schedule/TC-117
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-118
+  - target: ix://squadlogic/race-day-wave-schedule/TC-118
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-119
+  - target: ix://squadlogic/race-day-wave-schedule/TC-119
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-120
+  - target: ix://squadlogic/race-day-wave-schedule/TC-120
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-121
+  - target: ix://squadlogic/race-day-wave-schedule/TC-121
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-122
+  - target: ix://squadlogic/race-day-wave-schedule/TC-122
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-123
+  - target: ix://squadlogic/race-day-wave-schedule/TC-123
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-124
+  - target: ix://squadlogic/race-day-wave-schedule/TC-124
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-125
+  - target: ix://squadlogic/race-day-wave-schedule/TC-125
     type: verifies
 ---
 # Task-013: IT-007 — E2E URL-to-export flow

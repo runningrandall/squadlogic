@@ -3,11 +3,11 @@ id: FR-019
 title: "Multi-team invitations with per-team role assignments"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-007"
+  - target: "ix://squadlogic/squadlogic/US-007"
     type: "satisfies"
-  - target: "ix://switchback/squadlogic/FR-021"
+  - target: "ix://squadlogic/squadlogic/FR-021"
     type: "depends_on"
-  - target: "ix://switchback/squadlogic/ADR-004"
+  - target: "ix://squadlogic/squadlogic/ADR-004"
     type: "traces_to"
 ---
 

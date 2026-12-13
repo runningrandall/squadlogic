@@ -4,7 +4,7 @@ title: "Configure team branding"
 type: FR
 object: configuration
 relationships:
-  - target: "ix://switchback/squadlogic/US-004"
+  - target: "ix://squadlogic/squadlogic/US-004"
     type: "implements"
 ---
 

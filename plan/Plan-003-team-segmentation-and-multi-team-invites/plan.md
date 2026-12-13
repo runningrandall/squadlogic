@@ -4,23 +4,25 @@ title: "Team Workspace Segmentation & Multi-Team Invitations — Implementation 
 type: Plan
 status: active
 relationships:
-  - target: "ix://switchback/squadlogic/StR-002"
+  - target: "ix://squadlogic/squadlogic/StR-002"
     type: "references"
-  - target: "ix://switchback/squadlogic/ADR-004"
+  - target: "ix://squadlogic/squadlogic/ADR-004"
     type: "references"
-  - target: "ix://switchback/squadlogic/FR-016"
+  - target: "ix://squadlogic/squadlogic/FR-016"
     type: "references"
-  - target: "ix://switchback/squadlogic/FR-017"
+  - target: "ix://squadlogic/squadlogic/FR-017"
     type: "references"
-  - target: "ix://switchback/squadlogic/FR-018"
+  - target: "ix://squadlogic/squadlogic/FR-018"
     type: "references"
-  - target: "ix://switchback/squadlogic/FR-019"
+  - target: "ix://squadlogic/squadlogic/FR-019"
     type: "references"
-  - target: "ix://switchback/squadlogic/FR-020"
+  - target: "ix://squadlogic/squadlogic/FR-020"
     type: "references"
-  - target: "ix://switchback/squadlogic/FR-021"
+  - target: "ix://squadlogic/squadlogic/FR-021"
     type: "references"
-  - target: "ix://switchback/squadlogic/NFR-006"
+  - target: "ix://squadlogic/squadlogic/FR-022"
+    type: "references"
+  - target: "ix://squadlogic/squadlogic/NFR-006"
     type: "references"
 ---
 
@@ -36,6 +38,7 @@ relationships:
 - [ ] **FR-019**: Multi-team invitations with independent per-team role assignments and anti-escalation validation
 - [ ] **FR-020**: Invitation acceptance auto-provisioning (`Coach`/`Athlete` profile + `TeamMember` + `UserTeamAccess` + Cognito group update)
 - [ ] **FR-021**: Request-time per-team authorization and API scoping for multi-team users (with zero-downtime `custom:teamId` fallback)
+- [ ] **FR-022**: Configurable rider-to-leader ratio and safety threshold resolution from active `LeagueRuleset` (zero hardcoded `6:1`)
 - [ ] **NFR-006**: Team-boundary isolation, single-query DynamoDB membership lookup, offline cache isolation, and backward compatibility
 
 ## Dependency Graph
@@ -49,6 +52,7 @@ flowchart TD
     T2 --> T6["Task-006: Segmented Nav + RoleGuard + Redirects (Track C)"]
     T3 --> T7["Task-007: Team-Scoped Ops Pages + Offline DB (Track C)"]
     T6 --> T7
+    T7 --> T10["Task-010: Dynamic Ruleset Ratio Wiring (Track C)"]
     T2 --> T8["Task-008: Org Directory Badges + Team Rosters (Track D)"]
     T6 --> T8
     T4 --> T9["Task-009: Multi-Team Invite UI + Onboarding (Track D)"]
@@ -72,14 +76,14 @@ flowchart TD
   - Acceptance tests confirm idempotent `Coach`/`Athlete` + `TeamMember` + `UserTeamAccess` provisioning and preservation of pre-existing memberships on unrelated teams.
 - **Gate 3 — End-to-End Frontend Segmentation & Matrix Closure (after Tracks C & D: Tasks 006–009):**
   - `pnpm check` (`lint` + `typecheck` + `quoin validate --strict`), `backend test:coverage`, `frontend test`, `infra test`, and `dev`/`prod` CDK synth all pass.
-  - `pnpm quoin:matrix` shows every acceptance criterion (`FR-016-AC-1` through `FR-021-AC-6` and `NFR-006-AC-1` through `NFR-006-AC-4`) traced to automated tests.
+  - `pnpm quoin:matrix` shows every acceptance criterion (`FR-016-AC-1` through `FR-022-AC-5` and `NFR-006-AC-1` through `NFR-006-AC-4`) traced to automated tests.
   - Zero `selectedTeam ?? teams[0]` silent fallbacks remain in `frontend/src/`.
 
 ## Execution Tracks
 
 - **Track A (Backend Foundation & Team Isolation):** Task-001 -> (Task-002 || Task-003)
 - **Track B (Backend Multi-Team Invitations):** Task-004 -> Task-005
-- **Track C (Frontend Navigation, Routing & Offline Caches):** Task-006 -> Task-007
+- **Track C (Frontend Navigation, Routing & Offline Caches):** Task-006 -> Task-007 -> Task-010
 - **Track D (Frontend Directories & Multi-Team Invite UX):** Task-008 || Task-009
 
 ## Test Plan

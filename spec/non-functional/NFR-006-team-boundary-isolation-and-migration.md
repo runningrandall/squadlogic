@@ -4,13 +4,13 @@ title: "Team-boundary isolation, zero-downtime migration, and membership lookup 
 type: NFR
 quality_attribute: security
 relationships:
-  - target: "ix://switchback/squadlogic/FR-017"
+  - target: "ix://squadlogic/squadlogic/FR-017"
     type: "constrains"
-  - target: "ix://switchback/squadlogic/FR-019"
+  - target: "ix://squadlogic/squadlogic/FR-019"
     type: "constrains"
-  - target: "ix://switchback/squadlogic/FR-020"
+  - target: "ix://squadlogic/squadlogic/FR-020"
     type: "constrains"
-  - target: "ix://switchback/squadlogic/FR-021"
+  - target: "ix://squadlogic/squadlogic/FR-021"
     type: "constrains"
 ---
 

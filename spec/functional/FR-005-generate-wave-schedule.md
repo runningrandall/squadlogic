@@ -4,11 +4,11 @@ title: "Generate team wave schedule grouped by wave and category"
 type: FR
 object: process
 relationships:
-  - target: "ix://switchback/squadlogic/US-002"
+  - target: "ix://squadlogic/squadlogic/US-002"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-004"
+  - target: "ix://squadlogic/squadlogic/FR-004"
     type: "depends_on"
-  - target: "ix://switchback/squadlogic/FR-008"
+  - target: "ix://squadlogic/squadlogic/FR-008"
     type: "depends_on"
 ---
 

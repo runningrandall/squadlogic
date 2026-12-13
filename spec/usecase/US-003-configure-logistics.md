@@ -3,7 +3,7 @@ id: US-003
 title: "Configure logistics timing for race day preparation"
 type: US
 relationships:
-  - target: "ix://switchback/squadlogic/StR-001"
+  - target: "ix://squadlogic/squadlogic/StR-001"
     type: "traces_to"
 ---
 

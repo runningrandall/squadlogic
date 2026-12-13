@@ -3,11 +3,11 @@ id: FR-017
 title: "Team-scoped Race Day, Trailhead, Schedule, Strava, and Communications workflows"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-005"
+  - target: "ix://squadlogic/squadlogic/US-005"
     type: "satisfies"
-  - target: "ix://switchback/squadlogic/FR-016"
+  - target: "ix://squadlogic/squadlogic/FR-016"
     type: "depends_on"
-  - target: "ix://switchback/squadlogic/ADR-004"
+  - target: "ix://squadlogic/squadlogic/ADR-004"
     type: "traces_to"
 ---
 

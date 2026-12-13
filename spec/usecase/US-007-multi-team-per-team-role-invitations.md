@@ -3,7 +3,7 @@ id: US-007
 title: "Invite a coach or athlete to multiple teams with per-team roles"
 type: US
 relationships:
-  - target: "ix://switchback/squadlogic/StR-002"
+  - target: "ix://squadlogic/squadlogic/StR-002"
     type: "traces_to"
 ---
 

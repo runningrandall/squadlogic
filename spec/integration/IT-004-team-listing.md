@@ -3,7 +3,7 @@ id: IT-004
 title: "Team listing from event data"
 type: IT
 relationships:
-  - target: "ix://switchback/squadlogic/FR-004"
+  - target: "ix://squadlogic/squadlogic/FR-004"
     type: "verifies"
 ---
 
@@ -19,7 +19,7 @@ The service under test is the team listing endpoint. The integration exercised i
 
 ## Preconditions
 
-- The Switchback backend service is running and reachable.
+- The SquadLogic backend service is running and reachable.
 - A previously imported event is stored in DynamoDB with:
   - Teams array: ["Zephyr Racing", "Alpine Riders", "Brighton Blazers", "Ghost Team"]
   - Participant records: 5 from "Brighton Blazers", 3 from "Alpine Riders", 2 from "Zephyr Racing", 0 from "Ghost Team"

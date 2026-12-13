@@ -13,7 +13,7 @@ const mockService = {
 const mockLogoStorage = {
   createPresignedUploadUrl: vi.fn().mockResolvedValue({
     uploadUrl: 'https://s3.presigned.url/test',
-    logoUrl: 'https://switchback-team-logos-dev.s3.amazonaws.com/logos/org-123/test.png',
+    logoUrl: 'https://squadlogic-team-logos-dev.s3.amazonaws.com/logos/org-123/test.png',
     key: 'logos/org-123/test.png',
   }),
   uploadLogoDirect: vi.fn(),
@@ -171,7 +171,7 @@ describe('Branding routes', () => {
     it('deletes from logo storage when an existing logo URL is set', async () => {
       const brandingWithLogo = {
         ...sampleBranding,
-        logoUrl: 'https://switchback-team-logos-dev.s3.amazonaws.com/logos/org-123/abc.png',
+        logoUrl: 'https://squadlogic-team-logos-dev.s3.amazonaws.com/logos/org-123/abc.png',
       };
       mockService.getBranding.mockResolvedValue(brandingWithLogo);
       mockService.updateLogo.mockResolvedValue({ ...sampleBranding, logoUrl: null });

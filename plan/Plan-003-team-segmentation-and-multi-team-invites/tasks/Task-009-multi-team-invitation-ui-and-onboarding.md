@@ -6,15 +6,15 @@ status: todo
 track: D
 priority: P1
 relationships:
-  - target: "ix://switchback/squadlogic/Task-004"
+  - target: "ix://squadlogic/squadlogic/Task-004"
     type: "depends_on"
-  - target: "ix://switchback/squadlogic/Task-005"
+  - target: "ix://squadlogic/squadlogic/Task-005"
     type: "depends_on"
-  - target: "ix://switchback/squadlogic/Task-006"
+  - target: "ix://squadlogic/squadlogic/Task-006"
     type: "depends_on"
-  - target: "ix://switchback/squadlogic/FR-019"
+  - target: "ix://squadlogic/squadlogic/FR-019"
     type: "references"
-  - target: "ix://switchback/squadlogic/FR-020"
+  - target: "ix://squadlogic/squadlogic/FR-020"
     type: "references"
 ---
 

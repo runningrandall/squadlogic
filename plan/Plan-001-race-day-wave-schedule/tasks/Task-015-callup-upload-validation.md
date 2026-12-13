@@ -6,9 +6,9 @@ status: done
 track: A
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/FR-012
+  - target: ix://squadlogic/race-day-wave-schedule/FR-012
     type: references
-  - target: ix://switchback/race-day-wave-schedule/IT-008
+  - target: ix://squadlogic/race-day-wave-schedule/IT-008
     type: verifies
 ---
 # Task-015: FR-012 — Call-up list upload validation
