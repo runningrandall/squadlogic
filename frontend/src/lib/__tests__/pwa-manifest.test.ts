@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { trace } from '@/lib/quoin-trace';
 
 const PUBLIC_DIR = resolve(__dirname, '../../../public');
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -88,13 +89,18 @@ describe('Trailhead PWA manifest, icons, and service worker', () => {
     expect(height).toBe(180);
   });
 
-  it('pre-caches PWA icons in sw.js with bumped cache version and excludes /api/ from CacheStorage', () => {
+  it('pre-caches PWA icons and team-scoped Trailhead/Lap Tapper shells in sw.js with bumped cache version and excludes /api/ from CacheStorage', () => {
+    trace("FR-017-AC-8");
     const swPath = resolve(PUBLIC_DIR, 'sw.js');
     expect(existsSync(swPath)).toBe(true);
     const sw = readFileSync(swPath, 'utf-8');
 
-    expect(sw).toContain("const CACHE_NAME = 'squadlogic-pwa-v3'");
+    expect(sw).toContain("const CACHE_NAME = 'squadlogic-pwa-v4'");
+    expect(sw).toContain("'/trailhead'");
     expect(sw).toContain("'/race-day/lap-tapper'");
+    expect(sw).toContain('TEAM_TRAILHEAD_ROUTE');
+    expect(sw).toContain('TEAM_LAP_TAPPER_ROUTE');
+    expect(sw).toContain('/teams\\/');
     expect(sw).toContain("'/icons/icon-192.png'");
     expect(sw).toContain("'/icons/icon-512.png'");
     expect(sw).toContain("'/icons/icon-maskable-512.png'");

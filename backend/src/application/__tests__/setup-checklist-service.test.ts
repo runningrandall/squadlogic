@@ -196,11 +196,11 @@ describe('SetupChecklistService', () => {
     const byId = Object.fromEntries(parsed.steps.map((s) => [s.id, s]));
     expect(byId.coaches_invited.completed).toBe(false);
     expect(byId.coaches_invited.warning).toMatch(/Two-Adult Rule/i);
-    expect(byId.coaches_invited.href).toBe('/coaches');
+    expect(byId.coaches_invited.href).toBe('/teams/team-1/coaches');
     expect(byId.coaches_invited.metricSummary).toBe('0 active coaches');
 
     expect(byId.roster_imported.completed).toBe(false);
-    expect(byId.roster_imported.href).toBe('/athletes');
+    expect(byId.roster_imported.href).toBe('/teams/team-1/roster');
     expect(byId.roster_imported.metricSummary).toBe('0 active athletes');
 
     expect(byId.ride_groups_ready.completed).toBe(false);
@@ -208,14 +208,14 @@ describe('SetupChecklistService', () => {
     expect(byId.ride_groups_ready.warning).toBeUndefined();
 
     expect(byId.first_practice_scheduled.completed).toBe(false);
-    expect(byId.first_practice_scheduled.href).toBe('/schedule');
+    expect(byId.first_practice_scheduled.href).toBe('/teams/team-1/schedule');
 
     expect(byId.comms_connected.completed).toBe(false);
-    expect(byId.comms_connected.href).toBe('/communications');
+    expect(byId.comms_connected.href).toBe('/teams/team-1/communications');
 
     expect(byId.strava_configured.completed).toBe(false);
     expect(byId.strava_configured.optional).toBe(true);
-    expect(byId.strava_configured.href).toBe('/strava');
+    expect(byId.strava_configured.href).toBe('/teams/team-1/strava');
   });
 
   it('counts pending valid staff invitations toward coaches_invited and filters invalid ones', async () => {
@@ -228,6 +228,30 @@ describe('SetupChecklistService', () => {
     invitationRepo.listByOrganization.mockResolvedValue([
       makeInvitation({ invitationId: 'valid-team', teamId: 'team-1', role: 'RideLeader' }),
       makeInvitation({ invitationId: 'valid-org', teamId: undefined, role: 'TeamAdmin' }),
+      makeInvitation({
+        invitationId: 'valid-multi-team',
+        teamId: undefined,
+        role: 'RideLeader',
+        teamAssignments: [
+          { teamId: 'team-2', teamName: 'Team Two', role: 'TeamUser' },
+          { teamId: 'team-1', teamName: 'Lehi High Pioneers', role: 'RideLeader' },
+        ],
+      }),
+      makeInvitation({
+        invitationId: 'valid-org-role',
+        teamId: undefined,
+        orgRole: 'OrgManager',
+        role: 'OrgManager',
+        teamAssignments: [],
+      }),
+      makeInvitation({
+        invitationId: 'other-multi-team',
+        teamId: undefined,
+        role: 'RideLeader',
+        teamAssignments: [
+          { teamId: 'team-2', teamName: 'Team Two', role: 'RideLeader' },
+        ],
+      }),
       makeInvitation({ invitationId: 'expired', expiresAt: PAST }),
       makeInvitation({ invitationId: 'revoked', status: 'revoked' }),
       makeInvitation({ invitationId: 'maxed', useCount: 1, maxUses: 1 }),
@@ -241,7 +265,7 @@ describe('SetupChecklistService', () => {
     expect(step.completed).toBe(true);
     expect(step.warning).toBeUndefined();
     expect(step.ctaLabel).toBe('Manage Coaches');
-    expect(step.metricSummary).toBe('1 active coach · 2 pending invites');
+    expect(step.metricSummary).toBe('1 active coach · 4 pending invites');
   });
 
   it('flags understaffed ride groups with a Two-Adult Rule warning', async () => {

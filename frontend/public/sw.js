@@ -1,4 +1,4 @@
-const CACHE_NAME = 'squadlogic-pwa-v3';
+const CACHE_NAME = 'squadlogic-pwa-v4';
 const APP_SHELL = [
   '/trailhead',
   '/schedule',
@@ -9,6 +9,11 @@ const APP_SHELL = [
   '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon.png',
 ];
+
+const TEAM_TRAILHEAD_ROUTE = /^\/teams\/[^/]+\/trailhead(?:\/|$)/;
+const TEAM_LAP_TAPPER_ROUTE = /^\/teams\/[^/]+\/race-day\/lap-tapper(?:\/|$)/;
+const TEAM_TRAILHEAD_SHELL_KEY = '/__shell__/teams-trailhead';
+const TEAM_LAP_TAPPER_SHELL_KEY = '/__shell__/teams-lap-tapper';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -81,14 +86,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with offline cache fallback for pages
+  // Network-first with offline cache fallback for pages, including
+  // team-scoped /teams/*/trailhead and /teams/*/race-day/lap-tapper shells.
   if (request.mode === 'navigate') {
+    const isTeamTrailhead = TEAM_TRAILHEAD_ROUTE.test(url.pathname);
+    const isTeamLapTapper = TEAM_LAP_TAPPER_ROUTE.test(url.pathname);
+    const isLegacyLapTapper = url.pathname.startsWith('/race-day/lap-tapper');
+
     event.respondWith(
       fetch(request)
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            const shellCopy = isTeamTrailhead || isTeamLapTapper ? res.clone() : null;
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(request, copy);
+              if (shellCopy && isTeamTrailhead) {
+                cache.put(TEAM_TRAILHEAD_SHELL_KEY, shellCopy);
+              } else if (shellCopy && isTeamLapTapper) {
+                cache.put(TEAM_LAP_TAPPER_SHELL_KEY, shellCopy);
+              }
+            });
           }
           return res;
         })
@@ -96,13 +114,27 @@ self.addEventListener('fetch', (event) => {
           caches
             .match(request)
             .then((m) => m || caches.match(request, { ignoreSearch: true }))
-            .then(
-              (m) =>
-                m ||
-                (url.pathname.startsWith('/race-day/lap-tapper')
-                  ? caches.match('/race-day/lap-tapper')
-                  : caches.match('/trailhead')),
-            ),
+            .then((m) => {
+              if (m) return m;
+              if (isTeamLapTapper) {
+                return caches
+                  .match(TEAM_LAP_TAPPER_SHELL_KEY)
+                  .then((shell) => shell || caches.match('/race-day/lap-tapper'))
+                  .then((shell) => shell || caches.match('/trailhead'));
+              }
+              if (isLegacyLapTapper) {
+                return caches
+                  .match('/race-day/lap-tapper')
+                  .then((shell) => shell || caches.match(TEAM_LAP_TAPPER_SHELL_KEY))
+                  .then((shell) => shell || caches.match('/trailhead'));
+              }
+              if (isTeamTrailhead) {
+                return caches
+                  .match(TEAM_TRAILHEAD_SHELL_KEY)
+                  .then((shell) => shell || caches.match('/trailhead'));
+              }
+              return caches.match('/trailhead');
+            }),
         ),
     );
   }

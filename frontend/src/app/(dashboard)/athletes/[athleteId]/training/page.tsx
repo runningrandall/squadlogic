@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useNav } from '@/lib/nav-context';
@@ -163,11 +163,14 @@ function formatDuration(sec: number): string {
   return `${mins}:${rem.toString().padStart(2, '0')}`;
 }
 
-export default function AthleteTrainingDashboardPage() {
+function AthleteTrainingDashboardInner() {
   const { athleteId } = useParams<{ athleteId: string }>();
+  const searchParams = useSearchParams();
+  const queryTeamId = searchParams.get('teamId') ?? '';
   const { user } = useAuth();
   const { selectedTeam, teams } = useNav();
-  const activeTeam = selectedTeam ?? teams[0] ?? null;
+  const soleTeamId = teams.length === 1 ? teams.at(0)?.teamId ?? '' : '';
+  const resolvedTeamId = queryTeamId || selectedTeam?.teamId || soleTeamId;
 
   const currentYear = new Date().getUTCFullYear();
   const [seasonStart, setSeasonStart] = useState(`${currentYear}-01-01`);
@@ -216,13 +219,13 @@ export default function AthleteTrainingDashboardPage() {
   }, [user, athleteId, loadDashboard]);
 
   async function handleBackfill365() {
-    if (!activeTeam || !athleteId) return;
+    if (!resolvedTeamId || !athleteId) return;
     try {
       setIsSyncing(true);
       setError(null);
       setStatusMsg(null);
       const res = await api.post<{ activitiesUpserted: number; days: number }>(
-        `/teams/${activeTeam.teamId}/strava/athletes/${athleteId}/sync`,
+        `/teams/${resolvedTeamId}/strava/athletes/${athleteId}/sync`,
         { days: 365 },
       );
       setStatusMsg(`Backfilled ${res.activitiesUpserted} Strava activity total(s) across the last ${res.days} days.`);
@@ -264,9 +267,15 @@ export default function AthleteTrainingDashboardPage() {
           <Link href={`/athletes/${athleteId}`} className="text-blue-600 hover:underline">
             &larr; Athlete Profile
           </Link>
-          <Link href="/strava" className="text-gray-600 hover:underline">
-            Team Strava Watchlist
-          </Link>
+          {resolvedTeamId ? (
+            <Link href={`/teams/${resolvedTeamId}/strava`} className="text-gray-600 hover:underline">
+              Team Strava Watchlist
+            </Link>
+          ) : (
+            <Link href="/teams" className="text-gray-600 hover:underline">
+              Select Team
+            </Link>
+          )}
         </div>
       </div>
 
@@ -287,8 +296,8 @@ export default function AthleteTrainingDashboardPage() {
           </p>
         </div>
 
-        {data?.athlete.stravaConnected && activeTeam && (
-          <RoleGuard allowedRoles={MANAGER_ROLES}>
+        {data?.athlete.stravaConnected && resolvedTeamId && (
+          <RoleGuard allowedRoles={MANAGER_ROLES} teamId={resolvedTeamId}>
             <button
               type="button"
               disabled={isSyncing}
@@ -369,7 +378,7 @@ export default function AthleteTrainingDashboardPage() {
           {/* Athlete Season Goal & Personal Baseline Card */}
           <AthleteGoalCard
             athleteId={athleteId}
-            teamId={activeTeam?.teamId ?? ''}
+            teamId={resolvedTeamId}
             seasonYear={parseInt(seasonStart.slice(0, 4), 10) || currentYear}
             goalSummary={data.goalSummary ?? null}
             onUpdated={loadDashboard}
@@ -693,12 +702,14 @@ export default function AthleteTrainingDashboardPage() {
                   Fitness (CTL), Fatigue (ATL), and Form (TSB).
                 </p>
               </div>
-              <Link
-                href="/race-day/results"
-                className="text-xs font-semibold text-blue-600 hover:underline"
-              >
-                Team Race Results &rarr;
-              </Link>
+              {resolvedTeamId && (
+                <Link
+                  href={`/teams/${resolvedTeamId}/race-day/results`}
+                  className="text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  Team Race Results &rarr;
+                </Link>
+              )}
             </div>
 
             {!raceHistory || raceHistory.races.length === 0 ? (
@@ -871,5 +882,19 @@ export default function AthleteTrainingDashboardPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function AthleteTrainingDashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-xl bg-white border border-gray-200 p-10 text-center text-sm text-gray-500">
+          Loading athlete training analytics...
+        </div>
+      }
+    >
+      <AthleteTrainingDashboardInner />
+    </Suspense>
   );
 }
