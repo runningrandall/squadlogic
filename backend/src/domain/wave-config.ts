@@ -9,9 +9,12 @@ export interface WaveConfigEntry {
   laps: number | null;
 }
 
+export const ORG_DEFAULT_WAVE_TEAM_ID = '__org_default__';
+
 export interface WaveConfig {
   configId: string;
   organizationId: string;
+  teamId?: string;
   waveName: string;
   entries: WaveConfigEntry[];
   createdAt: string;

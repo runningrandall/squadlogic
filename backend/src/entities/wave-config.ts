@@ -17,6 +17,10 @@ export const WaveConfigEntity = new Entity(
         type: 'string',
         required: true,
       },
+      teamId: {
+        type: 'string',
+        required: true,
+      },
       waveName: {
         type: 'string',
         required: true,
@@ -65,11 +69,11 @@ export const WaveConfigEntity = new Entity(
       primary: {
         pk: {
           field: 'pk',
-          composite: ['organizationId', 'configId'],
+          composite: ['organizationId', 'teamId'],
         },
         sk: {
           field: 'sk',
-          composite: [],
+          composite: ['configId'],
         },
       },
       byOrganization: {
@@ -80,7 +84,7 @@ export const WaveConfigEntity = new Entity(
         },
         sk: {
           field: 'gsi1sk',
-          composite: ['configId'],
+          composite: ['teamId', 'configId'],
         },
       },
       allConfigs: {
@@ -91,7 +95,7 @@ export const WaveConfigEntity = new Entity(
         },
         sk: {
           field: 'gsi2sk',
-          composite: ['organizationId', 'configId'],
+          composite: ['organizationId', 'teamId', 'configId'],
         },
       },
     },

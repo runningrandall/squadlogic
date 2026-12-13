@@ -18,13 +18,41 @@ import {
 import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { LeagueRulesetRepository } from '../ports/league-ruleset-repository.js';
 import type { ObligationRepository } from '../ports/obligation-repository.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 
 export class RaceEligibilityService {
   constructor(
     private readonly athleteRepo: AthleteRepository,
     private readonly obligationRepo: ObligationRepository,
     private readonly rulesetRepo?: LeagueRulesetRepository,
+    private readonly teamMemberRepo?: TeamMemberRepository,
   ) {}
+
+  private async resolveActiveTeamAthleteIds(
+    organizationId: string,
+    teamId?: string,
+  ): Promise<Set<string> | null> {
+    if (!teamId || teamId === ORG_DEFAULT_TEAM_ID || !this.teamMemberRepo) {
+      return null;
+    }
+
+    const activeIds = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = await this.teamMemberRepo.listByTeam(organizationId, teamId, {
+        limit: 500,
+        ...(cursor && { cursor }),
+      });
+      for (const member of page.items) {
+        if (member.status === 'active' && member.memberType === 'athlete') {
+          activeIds.add(member.memberId);
+        }
+      }
+      cursor = page.cursor;
+    } while (cursor);
+
+    return activeIds;
+  }
 
   private async resolveThresholds(
     organizationId: string,
@@ -55,16 +83,21 @@ export class RaceEligibilityService {
   ): Promise<RaceEligibilityReport> {
     const seasonYear = dto.seasonYear ?? new Date().getUTCFullYear();
 
-    const [athletesPage, obligationsPage, thresholds] = await Promise.all([
+    const [athletesPage, obligationsPage, thresholds, teamAthleteIds] = await Promise.all([
       this.athleteRepo.listByOrganization(organizationId, { limit: 200 }),
       this.obligationRepo.listBySeason(organizationId, seasonYear, { limit: 200 }),
       this.resolveThresholds(organizationId, dto.teamId),
+      this.resolveActiveTeamAthleteIds(organizationId, dto.teamId),
     ]);
 
     const registrationLabel = thresholds.registrationSystemLabel ?? 'PitZone';
 
+    const scopedAthletes = teamAthleteIds
+      ? athletesPage.items.filter((athlete) => teamAthleteIds.has(athlete.athleteId))
+      : athletesPage.items;
+
     const athleteByName = new Map<string, Athlete>();
-    for (const athlete of athletesPage.items) {
+    for (const athlete of scopedAthletes) {
       const key = normalizeRiderNameKey(athlete.firstName, athlete.lastName);
       if (!athleteByName.has(key) || athlete.status === 'active') {
         athleteByName.set(key, athlete);
@@ -73,7 +106,9 @@ export class RaceEligibilityService {
 
     const obligationByAthlete = new Map<string, ObligationRecord>();
     for (const obl of obligationsPage.items) {
-      obligationByAthlete.set(obl.athleteId, obl);
+      if (!teamAthleteIds || teamAthleteIds.has(obl.athleteId)) {
+        obligationByAthlete.set(obl.athleteId, obl);
+      }
     }
 
     const results: Record<string, EligibilityCheckItem> = {};

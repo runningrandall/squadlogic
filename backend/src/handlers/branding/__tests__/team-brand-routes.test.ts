@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { TeamAuthorizationService } from '../../../application/team-authorization-service.js';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin, {
   ConflictError,
@@ -62,8 +63,21 @@ vi.mock('../../../lib/dynamodb.js', () => ({
 const { default: teamBrandRoutes } = await import('../team-brand-routes.js');
 
 const adminHeaders = { 'x-user-role': 'OrgAdmin', 'x-organization-id': 'org-1' };
-const managerHeaders = { 'x-user-role': 'TeamManager', 'x-organization-id': 'org-1' };
-const rideLeaderHeaders = { 'x-user-role': 'RideLeader', 'x-organization-id': 'org-1' };
+const managerHeaders = {
+  'x-user-role': 'TeamManager',
+  'x-user-id': 'manager-team-1',
+  'x-organization-id': 'org-1',
+};
+const teamAdminHeaders = {
+  'x-user-role': 'TeamAdmin',
+  'x-user-id': 'admin-team-1',
+  'x-organization-id': 'org-1',
+};
+const rideLeaderHeaders = {
+  'x-user-role': 'RideLeader',
+  'x-user-id': 'rl-team-1',
+  'x-organization-id': 'org-1',
+};
 
 const sampleProfile = {
   organizationId: 'org-1',
@@ -89,9 +103,57 @@ describe('Team brand profile routes', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     mockRateLimiter.enforce.mockResolvedValue(undefined);
+    const teamAuthService = new TeamAuthorizationService({
+      listByUser: vi.fn(async (_orgId: string, userId: string) => {
+        if (userId === 'manager-team-1') {
+          return [
+            {
+              organizationId: 'org-1',
+              userId,
+              teamId: 'team-1',
+              role: 'TeamManager' as const,
+              status: 'active' as const,
+              createdAt: '2027-01-01T00:00:00.000Z',
+              updatedAt: '2027-01-01T00:00:00.000Z',
+            },
+          ];
+        }
+        if (userId === 'admin-team-1') {
+          return [
+            {
+              organizationId: 'org-1',
+              userId,
+              teamId: 'team-1',
+              role: 'TeamAdmin' as const,
+              status: 'active' as const,
+              createdAt: '2027-01-01T00:00:00.000Z',
+              updatedAt: '2027-01-01T00:00:00.000Z',
+            },
+          ];
+        }
+        if (userId === 'rl-team-1') {
+          return [
+            {
+              organizationId: 'org-1',
+              userId,
+              teamId: 'team-1',
+              role: 'RideLeader' as const,
+              status: 'active' as const,
+              createdAt: '2027-01-01T00:00:00.000Z',
+              updatedAt: '2027-01-01T00:00:00.000Z',
+            },
+          ];
+        }
+        return [];
+      }),
+      listByTeam: vi.fn(),
+      getByUserAndTeam: vi.fn(),
+      upsert: vi.fn(),
+      softRevoke: vi.fn(),
+    });
     app = Fastify();
     await app.register(errorHandlerPlugin);
-    await app.register(authPlugin);
+    await app.register(authPlugin, { teamAuthorizationService: teamAuthService });
     await app.register(teamBrandRoutes);
   });
 
@@ -311,5 +373,55 @@ describe('Team brand profile routes', () => {
       headers: adminHeaders,
     });
     expect(delWithoutLogo.statusCode).toBe(200);
+  });
+
+  it('enforces per-team isolation so team-1 TeamAdmin can update team-1 brand profile but gets 403 on team-2', async () => {
+    trace("FR-017-AC-5");
+    mockService.upsertBrandProfile.mockResolvedValueOnce(sampleProfile);
+    const ownTeam = await app.inject({
+      method: 'PUT',
+      url: '/teams/team-1/brand-profile',
+      headers: teamAdminHeaders,
+      payload: { teamDisplayName: 'Lehi MTB', primaryColor: '#1d4ed8' },
+    });
+    expect(ownTeam.statusCode).toBe(200);
+
+    const otherTeamPut = await app.inject({
+      method: 'PUT',
+      url: '/teams/team-2/brand-profile',
+      headers: teamAdminHeaders,
+      payload: { teamDisplayName: 'Hijacked', primaryColor: '#1d4ed8' },
+    });
+    expect(otherTeamPut.statusCode).toBe(403);
+
+    const otherTeamUploadUrl = await app.inject({
+      method: 'POST',
+      url: '/teams/team-2/brand-profile/logo/upload-url',
+      headers: teamAdminHeaders,
+      payload: { mimeType: 'image/png', sizeBytes: 5000, filename: 'crest.png' },
+    });
+    expect(otherTeamUploadUrl.statusCode).toBe(403);
+
+    const otherTeamLogo = await app.inject({
+      method: 'POST',
+      url: '/teams/team-2/brand-profile/logo',
+      headers: teamAdminHeaders,
+      payload: { logoUrl: 'https://s3/other.png' },
+    });
+    expect(otherTeamLogo.statusCode).toBe(403);
+
+    const otherTeamDeleteLogo = await app.inject({
+      method: 'DELETE',
+      url: '/teams/team-2/brand-profile/logo',
+      headers: teamAdminHeaders,
+    });
+    expect(otherTeamDeleteLogo.statusCode).toBe(403);
+
+    const otherTeamRead = await app.inject({
+      method: 'GET',
+      url: '/teams/team-2/brand-profile',
+      headers: rideLeaderHeaders,
+    });
+    expect(otherTeamRead.statusCode).toBe(403);
   });
 });
