@@ -6,23 +6,23 @@ status: RETIRED
 track: A
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/FR-001
+  - target: ix://squadlogic/race-day-wave-schedule/FR-001
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-001
+  - target: ix://squadlogic/race-day-wave-schedule/TC-001
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-002
+  - target: ix://squadlogic/race-day-wave-schedule/TC-002
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-003
+  - target: ix://squadlogic/race-day-wave-schedule/TC-003
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-004
+  - target: ix://squadlogic/race-day-wave-schedule/TC-004
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-005
+  - target: ix://squadlogic/race-day-wave-schedule/TC-005
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-006
+  - target: ix://squadlogic/race-day-wave-schedule/TC-006
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-007
+  - target: ix://squadlogic/race-day-wave-schedule/TC-007
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/IT-003
+  - target: ix://squadlogic/race-day-wave-schedule/IT-003
     type: verifies
 ---
 # Task-001: FR-001 — URL validation

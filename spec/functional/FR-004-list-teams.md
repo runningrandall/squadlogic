@@ -3,9 +3,9 @@ id: FR-004
 title: "List available teams from parsed event data"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-002"
+  - target: "ix://squadlogic/squadlogic/US-002"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-002"
+  - target: "ix://squadlogic/squadlogic/FR-002"
     type: "depends_on"
 ---
 

@@ -3,21 +3,21 @@ id: IT-007
 title: "End-to-end flow from URL submission to schedule export"
 type: IT
 relationships:
-  - target: "ix://switchback/squadlogic/FR-001"
+  - target: "ix://squadlogic/squadlogic/FR-001"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-002"
+  - target: "ix://squadlogic/squadlogic/FR-002"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-003"
+  - target: "ix://squadlogic/squadlogic/FR-003"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-004"
+  - target: "ix://squadlogic/squadlogic/FR-004"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-005"
+  - target: "ix://squadlogic/squadlogic/FR-005"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-006"
+  - target: "ix://squadlogic/squadlogic/FR-006"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-007"
+  - target: "ix://squadlogic/squadlogic/FR-007"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-009"
+  - target: "ix://squadlogic/squadlogic/FR-009"
     type: "verifies"
 ---
 
@@ -29,11 +29,11 @@ Verify the complete user journey from RaceResult URL submission through schedule
 
 ## Target Integration
 
-The full Switchback backend pipeline: Fastify route handlers → RaceResult external fetch → DynamoDB persistence → wave schedule configuration → logistics calculation → PDF generation. All services are real (no mocks). The external RaceResult dependency is live.
+The full SquadLogic backend pipeline: Fastify route handlers → RaceResult external fetch → DynamoDB persistence → wave schedule configuration → logistics calculation → PDF generation. All services are real (no mocks). The external RaceResult dependency is live.
 
 ## Preconditions
 
-- The Switchback backend service is running and reachable.
+- The SquadLogic backend service is running and reachable.
 - DynamoDB is running with the wave schedule configuration seeded (FR-008 defaults).
 - Network connectivity to `my.raceresult.com` and `my-us-1.raceresult.com` is available.
 - A known RaceResult event URL (`https://my.raceresult.com/411620/`) is accessible with at least one team having athletes across multiple waves.

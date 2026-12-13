@@ -3,9 +3,9 @@ id: FR-013
 title: "Extract per-category staging and start schedule from call-up list"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-001"
+  - target: "ix://squadlogic/squadlogic/US-001"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-012"
+  - target: "ix://squadlogic/squadlogic/FR-012"
     type: "depends_on"
 ---
 

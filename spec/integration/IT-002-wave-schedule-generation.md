@@ -3,9 +3,9 @@ id: IT-002
 title: "Wave schedule generation with logistics timing"
 type: IT
 relationships:
-  - target: "ix://switchback/squadlogic/FR-005"
+  - target: "ix://squadlogic/squadlogic/FR-005"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-007"
+  - target: "ix://squadlogic/squadlogic/FR-007"
     type: "verifies"
 ---
 
@@ -21,7 +21,7 @@ The service under test is the wave schedule generation service. The integration 
 
 ## Preconditions
 
-- The Switchback backend service is running and reachable.
+- The SquadLogic backend service is running and reachable.
 - The DynamoDB wave schedule configuration ([FR-008](../functional/FR-008-wave-schedule-config.md)) is seeded with the league-default schedule.
 - A set of parsed participant records is available (from a test fixture representing realistic RaceResult data).
 - The test fixture contains at least 15 participants across 3 teams, 4 categories, and 2 waves with known start times.

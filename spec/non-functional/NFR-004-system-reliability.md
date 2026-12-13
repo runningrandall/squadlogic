@@ -4,7 +4,7 @@ title: "System reliability, observability, and offline resilience"
 type: NFR
 quality_attribute: reliability
 relationships:
-  - target: "ix://switchback/squadlogic/FR-005"
+  - target: "ix://squadlogic/squadlogic/FR-005"
     type: "constrains"
 ---
 

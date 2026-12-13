@@ -61,13 +61,13 @@ describe('InfraStack', () => {
 
   test('creates S3 logo bucket with correct name pattern', () => {
     template.hasResourceProperties('AWS::S3::Bucket', {
-      BucketName: 'switchback-team-logos-test',
+      BucketName: 'squadlogic-team-logos-test',
     });
   });
 
   test('logo bucket has CORS configuration', () => {
     template.hasResourceProperties('AWS::S3::Bucket', {
-      BucketName: 'switchback-team-logos-test',
+      BucketName: 'squadlogic-team-logos-test',
       CorsConfiguration: {
         CorsRules: [
           {
@@ -84,7 +84,7 @@ describe('InfraStack', () => {
 
   test('logo bucket allows public read access (not blocked)', () => {
     template.hasResourceProperties('AWS::S3::Bucket', {
-      BucketName: 'switchback-team-logos-test',
+      BucketName: 'squadlogic-team-logos-test',
       PublicAccessBlockConfiguration: {
         BlockPublicAcls: false,
         BlockPublicPolicy: false,
@@ -96,7 +96,7 @@ describe('InfraStack', () => {
 
   test('logo bucket has lifecycle rule to delete objects after 365 days', () => {
     template.hasResourceProperties('AWS::S3::Bucket', {
-      BucketName: 'switchback-team-logos-test',
+      BucketName: 'squadlogic-team-logos-test',
       LifecycleConfiguration: {
         Rules: [
           {

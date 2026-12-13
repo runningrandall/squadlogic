@@ -3,7 +3,7 @@ id: US-004
 title: "Export and customize race day schedule"
 type: US
 relationships:
-  - target: "ix://switchback/squadlogic/StR-001"
+  - target: "ix://squadlogic/squadlogic/StR-001"
     type: "traces_to"
 ---
 

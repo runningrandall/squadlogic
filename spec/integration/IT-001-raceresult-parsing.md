@@ -3,9 +3,9 @@ id: IT-001
 title: "RaceResult page parsing end-to-end"
 type: IT
 relationships:
-  - target: "ix://switchback/squadlogic/FR-002"
+  - target: "ix://squadlogic/squadlogic/FR-002"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-003"
+  - target: "ix://squadlogic/squadlogic/FR-003"
     type: "verifies"
 ---
 
@@ -15,15 +15,15 @@ relationships:
 
 ## Objective
 
-Verify the integration boundary between the Switchback backend and the external RaceResult platform for the success path: a valid, publicly accessible RaceResult event URL is submitted, the system fetches and parses the page, and returns structured event metadata and a complete participant list. Without this test, parsing logic regressions against real RaceResult page structures would go undetected until production use.
+Verify the integration boundary between the SquadLogic backend and the external RaceResult platform for the success path: a valid, publicly accessible RaceResult event URL is submitted, the system fetches and parses the page, and returns structured event metadata and a complete participant list. Without this test, parsing logic regressions against real RaceResult page structures would go undetected until production use.
 
 ## Target Integration
 
-The service under test is the race event import service. The external dependency is the RaceResult platform at `my.raceresult.com`, reached over HTTPS. The integration type exercised is an outbound HTTP fetch from the Switchback backend to RaceResult, followed by HTML/JavaScript content parsing to extract structured data.
+The service under test is the race event import service. The external dependency is the RaceResult platform at `my.raceresult.com`, reached over HTTPS. The integration type exercised is an outbound HTTP fetch from the SquadLogic backend to RaceResult, followed by HTML/JavaScript content parsing to extract structured data.
 
 ## Preconditions
 
-- The Switchback backend service is running and reachable.
+- The SquadLogic backend service is running and reachable.
 - The test RaceResult event URL points to a publicly accessible event with at least 10 registered participants across at least 2 teams and 2 categories.
 - Network connectivity to `my.raceresult.com` is available from the test environment.
 - An authenticated user session with a valid `organizationId` is established.

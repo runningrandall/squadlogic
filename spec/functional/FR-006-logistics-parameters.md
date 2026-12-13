@@ -3,9 +3,9 @@ id: FR-006
 title: "Define race day logistics timing parameters"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-003"
+  - target: "ix://squadlogic/squadlogic/US-003"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-005"
+  - target: "ix://squadlogic/squadlogic/FR-005"
     type: "depends_on"
 ---
 

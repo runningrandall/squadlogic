@@ -3,9 +3,9 @@ id: FR-001
 title: "Accept and validate RaceResult event URL"
 type: FR
 relationships:
-  - target: "ix://switchback/squadlogic/US-001"
+  - target: "ix://squadlogic/squadlogic/US-001"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-002"
+  - target: "ix://squadlogic/squadlogic/FR-002"
     type: "blocks"
 ---
 

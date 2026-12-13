@@ -4,11 +4,11 @@ title: "Race Day Wave Schedule — Frontend & Infrastructure"
 type: Plan
 status: active
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/FR-004
+  - target: ix://squadlogic/race-day-wave-schedule/FR-004
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-009
+  - target: ix://squadlogic/race-day-wave-schedule/FR-009
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-011
+  - target: ix://squadlogic/race-day-wave-schedule/FR-011
     type: references
 ---
 # Implementation Plan: Frontend & Infrastructure

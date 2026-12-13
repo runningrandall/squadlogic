@@ -3,9 +3,9 @@ id: ADR-001
 title: "Single-table DynamoDB persistence with ElectroDB and organizationId tenant prefixing"
 type: ADR
 relationships:
-  - target: "ix://switchback/squadlogic/FR-015"
+  - target: "ix://squadlogic/squadlogic/FR-015"
     type: "realizes_requirement"
-  - target: "ix://switchback/squadlogic/NFR-003"
+  - target: "ix://squadlogic/squadlogic/NFR-003"
     type: "realizes_requirement"
 ---
 

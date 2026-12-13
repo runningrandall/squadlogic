@@ -3,7 +3,7 @@ id: ADR-002
 title: "Zero-login family access paired with Cognito and Cedar RBAC for staff"
 type: ADR
 relationships:
-  - target: "ix://switchback/squadlogic/NFR-003"
+  - target: "ix://squadlogic/squadlogic/NFR-003"
     type: "realizes_requirement"
 ---
 

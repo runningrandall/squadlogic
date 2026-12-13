@@ -6,35 +6,35 @@ status: done
 track: S
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-004
+  - target: ix://squadlogic/race-day-wave-schedule/Task-004
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/Task-005
+  - target: ix://squadlogic/race-day-wave-schedule/Task-005
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/Task-016
+  - target: ix://squadlogic/race-day-wave-schedule/Task-016
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/Task-017
+  - target: ix://squadlogic/race-day-wave-schedule/Task-017
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/FR-005
+  - target: ix://squadlogic/race-day-wave-schedule/FR-005
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-027
+  - target: ix://squadlogic/race-day-wave-schedule/TC-027
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-028
+  - target: ix://squadlogic/race-day-wave-schedule/TC-028
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-029
+  - target: ix://squadlogic/race-day-wave-schedule/TC-029
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-030
+  - target: ix://squadlogic/race-day-wave-schedule/TC-030
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-031
+  - target: ix://squadlogic/race-day-wave-schedule/TC-031
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-032
+  - target: ix://squadlogic/race-day-wave-schedule/TC-032
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-033
+  - target: ix://squadlogic/race-day-wave-schedule/TC-033
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-034
+  - target: ix://squadlogic/race-day-wave-schedule/TC-034
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-035
+  - target: ix://squadlogic/race-day-wave-schedule/TC-035
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/IT-002
+  - target: ix://squadlogic/race-day-wave-schedule/IT-002
     type: verifies
 ---
 # Task-006: FR-005 — Wave schedule generation

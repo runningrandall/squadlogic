@@ -4,33 +4,33 @@ title: "Race Day Wave Schedule — Implementation Plan"
 type: Plan
 status: complete
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/StR-001
+  - target: ix://squadlogic/race-day-wave-schedule/StR-001
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-001
+  - target: ix://squadlogic/race-day-wave-schedule/FR-001
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-002
+  - target: ix://squadlogic/race-day-wave-schedule/FR-002
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-003
+  - target: ix://squadlogic/race-day-wave-schedule/FR-003
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-004
+  - target: ix://squadlogic/race-day-wave-schedule/FR-004
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-005
+  - target: ix://squadlogic/race-day-wave-schedule/FR-005
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-006
+  - target: ix://squadlogic/race-day-wave-schedule/FR-006
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-007
+  - target: ix://squadlogic/race-day-wave-schedule/FR-007
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-008
+  - target: ix://squadlogic/race-day-wave-schedule/FR-008
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-009
+  - target: ix://squadlogic/race-day-wave-schedule/FR-009
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-010
+  - target: ix://squadlogic/race-day-wave-schedule/FR-010
     type: references
-  - target: ix://switchback/race-day-wave-schedule/FR-011
+  - target: ix://squadlogic/race-day-wave-schedule/FR-011
     type: references
-  - target: ix://switchback/race-day-wave-schedule/NFR-001
+  - target: ix://squadlogic/race-day-wave-schedule/NFR-001
     type: references
-  - target: ix://switchback/race-day-wave-schedule/NFR-002
+  - target: ix://squadlogic/race-day-wave-schedule/NFR-002
     type: references
 ---
 # Implementation Plan: Race Day Wave Schedule
@@ -99,7 +99,7 @@ relationships:
 - **Rate limiting** (CloudFront/WAF) applies to all outbound RaceResult requests. Configure as infrastructure before import pipeline goes live.
 
 ### The seams
-This is greenfield — no existing race day code exists in the Switchback codebase. New entities (wave config, race event import, logistics config, team branding) extend the existing DynamoDB single-table via ElectroDB. New Fastify route handlers follow the existing hexagonal pattern (`handlers/ → application/ → domain/ → ports/ → adapters/ → entities/`). The frontend adds new pages under `/(dashboard)/race-day/`. S3 is already used for frontend hosting; team logo uploads add a new bucket or prefix.
+This is greenfield — no existing race day code exists in the SquadLogic codebase. New entities (wave config, race event import, logistics config, team branding) extend the existing DynamoDB single-table via ElectroDB. New Fastify route handlers follow the existing hexagonal pattern (`handlers/ → application/ → domain/ → ports/ → adapters/ → entities/`). The frontend adds new pages under `/(dashboard)/race-day/`. S3 is already used for frontend hosting; team logo uploads add a new bucket or prefix.
 
 ---
 

@@ -14,11 +14,11 @@ const mockService = {
 const mockLogoStorage = {
   createPresignedUploadUrl: vi.fn(async ({ key }: { key: string }) => ({
     uploadUrl: 'https://s3.presigned.url/team-logo',
-    logoUrl: `https://switchback-team-logos-dev.s3.amazonaws.com/${key}`,
+    logoUrl: `https://squadlogic-team-logos-dev.s3.amazonaws.com/${key}`,
     key,
   })),
   uploadLogoDirect: vi.fn(async ({ key }: { key: string }) => ({
-    logoUrl: `https://switchback-team-logos-dev.s3.amazonaws.com/${key}`,
+    logoUrl: `https://squadlogic-team-logos-dev.s3.amazonaws.com/${key}`,
     key,
   })),
   deleteLogoByUrl: vi.fn().mockResolvedValue(undefined),
@@ -54,7 +54,7 @@ const sampleProfile = {
   teamId: 'team-1',
   teamDisplayName: 'Lehi MTB',
   tagline: 'Trail Strong',
-  logoUrl: 'https://switchback-team-logos-dev.s3.amazonaws.com/logos/teams/org-1/team-1/logo.png',
+  logoUrl: 'https://squadlogic-team-logos-dev.s3.amazonaws.com/logos/teams/org-1/team-1/logo.png',
   primaryColor: '#1d4ed8',
   accentColor: '#0f172a',
   tertiaryColor: '#f8fafc',
@@ -238,7 +238,7 @@ describe('Team brand profile routes', () => {
       method: 'POST',
       url: '/teams/team-1/brand-profile/logo',
       headers: managerHeaders,
-      payload: { logoUrl: 'https://switchback-team-logos-dev.s3.amazonaws.com/logos/team.png' },
+      payload: { logoUrl: 'https://squadlogic-team-logos-dev.s3.amazonaws.com/logos/team.png' },
     });
     expect(confirmRes.statusCode).toBe(200);
 

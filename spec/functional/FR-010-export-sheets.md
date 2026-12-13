@@ -6,9 +6,9 @@ object: integration
 tags:
   - integration
 relationships:
-  - target: "ix://switchback/squadlogic/US-004"
+  - target: "ix://squadlogic/squadlogic/US-004"
     type: "implements"
-  - target: "ix://switchback/squadlogic/FR-007"
+  - target: "ix://squadlogic/squadlogic/FR-007"
     type: "depends_on"
 ---
 

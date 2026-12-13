@@ -2,7 +2,7 @@ import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { LogoStoragePort, PresignedLogoUpload } from '../ports/logo-storage.js';
 
-const DEFAULT_LOGO_BUCKET = process.env.LOGO_BUCKET_NAME ?? 'switchback-team-logos-dev';
+const DEFAULT_LOGO_BUCKET = process.env.LOGO_BUCKET_NAME ?? 'squadlogic-team-logos-dev';
 
 /* v8 ignore next 10 */
 function createDefaultS3Client(): S3Client {

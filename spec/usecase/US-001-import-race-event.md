@@ -3,7 +3,7 @@ id: US-001
 title: "Import race event data from a call-up list upload"
 type: US
 relationships:
-  - target: "ix://switchback/squadlogic/StR-001"
+  - target: "ix://squadlogic/squadlogic/StR-001"
     type: "traces_to"
 ---
 

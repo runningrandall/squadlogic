@@ -3,7 +3,7 @@ id: IT-005
 title: "Logistics parameter validation and category-aware defaults"
 type: IT
 relationships:
-  - target: "ix://switchback/squadlogic/FR-006"
+  - target: "ix://squadlogic/squadlogic/FR-006"
     type: "verifies"
 ---
 
@@ -19,7 +19,7 @@ The service under test is the logistics parameter configuration endpoint. The in
 
 ## Preconditions
 
-- The Switchback backend service is running and reachable.
+- The SquadLogic backend service is running and reachable.
 - The DynamoDB wave schedule configuration is seeded with the league-default schedule (FR-008).
 - A previously imported event with a selected team is available in DynamoDB.
 - An authenticated user session is established.

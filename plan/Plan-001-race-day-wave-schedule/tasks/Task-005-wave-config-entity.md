@@ -6,21 +6,21 @@ status: done
 track: B
 priority: P0
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/FR-008
+  - target: ix://squadlogic/race-day-wave-schedule/FR-008
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-055
+  - target: ix://squadlogic/race-day-wave-schedule/TC-055
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-056
+  - target: ix://squadlogic/race-day-wave-schedule/TC-056
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-057
+  - target: ix://squadlogic/race-day-wave-schedule/TC-057
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-058
+  - target: ix://squadlogic/race-day-wave-schedule/TC-058
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-059
+  - target: ix://squadlogic/race-day-wave-schedule/TC-059
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-060
+  - target: ix://squadlogic/race-day-wave-schedule/TC-060
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-061
+  - target: ix://squadlogic/race-day-wave-schedule/TC-061
     type: verifies
 ---
 # Task-005: FR-008 — Wave schedule config entity

@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ## Project Overview
 
-**SquadLogic** (formerly Switchback) is a **multi-tenant** team management platform built for youth cycling / NICA mountain bike teams and adaptable to other sports. Multiple organizations with multiple teams operate independently in a single serverless deployment with strict `organizationId` tenant isolation.
+**SquadLogic** is a **multi-tenant** team management platform built for youth cycling / NICA mountain bike teams and adaptable to other sports. Multiple organizations with multiple teams operate independently in a single serverless deployment with strict `organizationId` tenant isolation.
 
 **Access Model:** Coaches, Team/Tech Directors, and Ride Leaders log into SquadLogic. Families and riders have **zero login friction** — they subscribe to public `.ics` calendar feeds, receive Microsoft Teams guest invitations on their personal emails, and connect optional Strava accounts via signed, expiring guardian-consent links.
 

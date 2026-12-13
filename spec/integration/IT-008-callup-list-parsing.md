@@ -3,11 +3,11 @@ id: IT-008
 title: "Call-up list XLSX parsing"
 type: IT
 relationships:
-  - target: "ix://switchback/squadlogic/FR-012"
+  - target: "ix://squadlogic/squadlogic/FR-012"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-013"
+  - target: "ix://squadlogic/squadlogic/FR-013"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-014"
+  - target: "ix://squadlogic/squadlogic/FR-014"
     type: "verifies"
 ---
 
@@ -23,7 +23,7 @@ The service under test is the call-up list import service (`CallUpListService`) 
 
 ## Preconditions
 
-- The Switchback backend service is running and reachable, or the parser module is exercised directly in-process.
+- The SquadLogic backend service is running and reachable, or the parser module is exercised directly in-process.
 - A set of fixture `.xlsx` files is available covering: a multi-category workbook, a workbook with PM-only and mixed AM/PM staging and start times, a workbook with blank rows between category blocks, a workbook whose literal STAGING/CALLUP/PLATE/... table-header row could be mistaken for a category header, and a malformed/empty workbook.
 
 ## Inputs

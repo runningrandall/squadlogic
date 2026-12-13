@@ -6,15 +6,15 @@ status: done
 track: E
 priority: P1
 relationships:
-  - target: ix://switchback/race-day-wave-schedule/Task-008
+  - target: ix://squadlogic/race-day-wave-schedule/Task-008
     type: depends_on
-  - target: ix://switchback/race-day-wave-schedule/NFR-002
+  - target: ix://squadlogic/race-day-wave-schedule/NFR-002
     type: references
-  - target: ix://switchback/race-day-wave-schedule/TC-087
+  - target: ix://squadlogic/race-day-wave-schedule/TC-087
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-088
+  - target: ix://squadlogic/race-day-wave-schedule/TC-088
     type: verifies
-  - target: ix://switchback/race-day-wave-schedule/TC-089
+  - target: ix://squadlogic/race-day-wave-schedule/TC-089
     type: verifies
 ---
 # Task-014: NFR-002 — Accuracy verification

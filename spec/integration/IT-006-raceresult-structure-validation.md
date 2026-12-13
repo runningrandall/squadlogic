@@ -3,9 +3,9 @@ id: IT-006
 title: "RaceResult page structure validation"
 type: IT
 relationships:
-  - target: "ix://switchback/squadlogic/FR-002"
+  - target: "ix://squadlogic/squadlogic/FR-002"
     type: "verifies"
-  - target: "ix://switchback/squadlogic/FR-003"
+  - target: "ix://squadlogic/squadlogic/FR-003"
     type: "verifies"
 ---
 
@@ -88,7 +88,7 @@ All structural contracts — HTML page elements, JSON-LD schema, RRPublish initi
 
 ## Notes
 
-This test SHOULD be run on a schedule (daily) in addition to on-deploy, since RaceResult can change their page structure at any time independent of Switchback deployments. When the test fails:
+This test SHOULD be run on a schedule (daily) in addition to on-deploy, since RaceResult can change their page structure at any time independent of SquadLogic deployments. When the test fails:
 
 1. **Investigate**: Compare the current page structure to the baseline to identify what changed.
 2. **Update parser**: Adjust FR-002/FR-003 parsing logic to handle the new structure.

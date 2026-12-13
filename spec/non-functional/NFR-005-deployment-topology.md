@@ -4,7 +4,7 @@ title: "Serverless AWS CDK deployment topology and stage isolation"
 type: NFR
 quality_attribute: portability
 relationships:
-  - target: "ix://switchback/squadlogic/FR-015"
+  - target: "ix://squadlogic/squadlogic/FR-015"
     type: "constrains"
 ---
 
