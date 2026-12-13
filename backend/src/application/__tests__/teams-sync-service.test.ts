@@ -1,7 +1,9 @@
 import type { Athlete } from '../../domain/athlete.js';
 import type { Group } from '../../domain/group.js';
+import type { TeamMember } from '../../domain/team-member.js';
 import type { TeamsSyncConfig } from '../../domain/teams-sync.js';
 import { ValidationError } from '../../lib/errors.js';
+import { trace } from '../../test-utils/trace.js';
 import { TeamsSyncService } from '../teams-sync-service.js';
 
 const fullConfig: TeamsSyncConfig = {
@@ -59,6 +61,21 @@ function makeGroup(overrides: Partial<Group> = {}): Group {
   };
 }
 
+function makeTeamMember(overrides: Partial<TeamMember> = {}): TeamMember {
+  return {
+    teamMemberId: 'tm-1',
+    teamId: 'team-1',
+    organizationId: 'org-1',
+    memberId: 'ath-1',
+    memberType: 'athlete',
+    status: 'active',
+    joinedAt: '2027-01-01T00:00:00.000Z',
+    createdAt: '2027-01-01T00:00:00.000Z',
+    updatedAt: '2027-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
 describe('TeamsSyncService', () => {
   const orgSecrets = {
     getTeamsConfig: vi.fn(),
@@ -98,6 +115,15 @@ describe('TeamsSyncService', () => {
     update: vi.fn(),
     remove: vi.fn(),
   };
+  const teamMemberRepo = {
+    add: vi.fn(),
+    getById: vi.fn(),
+    getByTeamAndMember: vi.fn(),
+    listByTeam: vi.fn(),
+    listByMember: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+  };
 
   let service: TeamsSyncService;
 
@@ -107,6 +133,16 @@ describe('TeamsSyncService', () => {
       ...log,
       createdAt: '2027-01-01T00:00:00.000Z',
     }));
+    teamMemberRepo.listByTeam.mockResolvedValue({
+      items: [
+        makeTeamMember({ memberId: 'ath-1' }),
+        makeTeamMember({ memberId: 'ath-2' }),
+        makeTeamMember({ memberId: 'ath-3' }),
+        makeTeamMember({ memberId: 'ath-4' }),
+        makeTeamMember({ memberId: 'ath-in', status: 'inactive' }),
+        makeTeamMember({ memberId: 'ath-act' }),
+      ],
+    });
     service = new TeamsSyncService(
       orgSecrets,
       teamsGateway,
@@ -114,6 +150,7 @@ describe('TeamsSyncService', () => {
       athleteRepo,
       groupRepo,
       groupMemberRepo,
+      teamMemberRepo,
     );
   });
 
@@ -499,6 +536,68 @@ describe('TeamsSyncService', () => {
       await service.handleDomainEvent('SomeOtherEvent', {
         organizationId: 'org-1',
         teamId: 'team-1',
+      }),
+    ).toEqual({ handled: false });
+  });
+
+  it('intersects athlete sync, offboarding, and channel updates strictly with TeamMemberRepository for the requested team', async () => {
+    trace("FR-017-AC-4");
+    const athA = makeAthlete({ athleteId: 'ath-a', firstName: 'Alice', email: 'alice@a.test', guardians: [] });
+    const athB = makeAthlete({ athleteId: 'ath-b', firstName: 'Bob', email: 'bob@b.test', guardians: [] });
+    const athInactiveA = makeAthlete({
+      athleteId: 'ath-in-a',
+      status: 'inactive',
+      teamsGuestUserId: 'guest-a',
+    });
+    const athInactiveB = makeAthlete({
+      athleteId: 'ath-in-b',
+      status: 'inactive',
+      teamsGuestUserId: 'guest-b',
+    });
+
+    athleteRepo.listByOrganization.mockResolvedValue({
+      items: [athA, athB, athInactiveA, athInactiveB],
+    });
+    groupRepo.listByTeam.mockResolvedValue({ items: [] });
+
+    // Paginated TeamMember list for team-a only contains ath-a (active) and ath-in-a (inactive)
+    teamMemberRepo.listByTeam
+      .mockResolvedValueOnce({
+        items: [makeTeamMember({ teamId: 'team-a', memberId: 'ath-a', status: 'active' })],
+        cursor: 'next-page',
+      })
+      .mockResolvedValueOnce({
+        items: [makeTeamMember({ teamId: 'team-a', memberId: 'ath-in-a', status: 'inactive' })],
+        cursor: undefined,
+      });
+
+    orgSecrets.getTeamsConfig.mockResolvedValueOnce(fullConfig);
+    const syncReport = await service.syncTeamGuestsAndChannels('org-1', 'team-a', { dryRun: true });
+    expect(syncReport.guestsInvited).toBe(1); // Only Alice, never Bob (team-b)
+    expect(syncReport.teamMembersAdded).toBe(1);
+
+    // Offboard on team-a must ONLY target ath-in-a, never ath-in-b (team-b)
+    teamMemberRepo.listByTeam.mockResolvedValueOnce({
+      items: [makeTeamMember({ teamId: 'team-a', memberId: 'ath-in-a', status: 'inactive' })],
+    });
+    orgSecrets.getTeamsConfig.mockResolvedValueOnce(fullConfig);
+    const offboardReport = await service.offboardInactiveGuests('org-1', 'team-a', { dryRun: true });
+    expect(offboardReport.candidateCount).toBe(1);
+    expect(offboardReport.athletes.map((a) => a.athleteId)).toEqual(['ath-in-a']);
+
+    // RideGroupPlacementChanged ignores group belonging to another team or non-member athlete
+    orgSecrets.getTeamsConfig.mockResolvedValue(fullConfig);
+    groupRepo.getById.mockResolvedValueOnce(makeGroup({ teamId: 'team-b', leaderCoachIds: ['c1', 'c2'] }));
+    athleteRepo.getById.mockResolvedValueOnce(makeAthlete({ athleteId: 'ath-a', teamsGuestUserId: 'g-a' }));
+    teamMemberRepo.listByTeam.mockResolvedValueOnce({
+      items: [makeTeamMember({ teamId: 'team-a', memberId: 'ath-a', status: 'active' })],
+    });
+    expect(
+      await service.handleDomainEvent('RideGroupPlacementChanged', {
+        organizationId: 'org-1',
+        teamId: 'team-a',
+        toGroupId: 'grp-b',
+        athleteId: 'ath-a',
       }),
     ).toEqual({ handled: false });
   });

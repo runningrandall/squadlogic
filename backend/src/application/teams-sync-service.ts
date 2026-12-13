@@ -14,8 +14,10 @@ import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { GroupMemberRepository } from '../ports/group-member-repository.js';
 import type { GroupRepository } from '../ports/group-repository.js';
 import type { OrgSecretsPort } from '../ports/org-secrets-port.js';
+import type { TeamMemberRepository } from '../ports/team-member-repository.js';
 import type { TeamsGatewayPort } from '../ports/teams-gateway-port.js';
 import type { TeamsSyncLogRepository } from '../ports/teams-sync-log-repository.js';
+import type { TeamMember } from '../domain/team-member.js';
 
 export interface SkippedGroupInfo {
   groupId: string;
@@ -93,7 +95,25 @@ export class TeamsSyncService {
     private readonly athleteRepo: AthleteRepository,
     private readonly groupRepo: GroupRepository,
     private readonly groupMemberRepo: GroupMemberRepository,
+    private readonly teamMemberRepo: TeamMemberRepository,
   ) {}
+
+  private async listAllTeamMembers(
+    organizationId: string,
+    teamId: string,
+  ): Promise<TeamMember[]> {
+    const members: TeamMember[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.teamMemberRepo.listByTeam(organizationId, teamId, {
+        limit: 500,
+        ...(cursor && { cursor }),
+      });
+      members.push(...page.items);
+      cursor = page.cursor;
+    } while (cursor);
+    return members;
+  }
 
   async getPublicConfig(organizationId: string): Promise<PublicTeamsSyncConfig> {
     const config = await this.orgSecrets.getTeamsConfig(organizationId);
@@ -171,12 +191,20 @@ export class TeamsSyncService {
       );
     }
 
-    const [athletesPage, groupsPage] = await Promise.all([
+    const [athletesPage, groupsPage, teamMembers] = await Promise.all([
       this.athleteRepo.listByOrganization(organizationId, { limit: 200 }),
       this.groupRepo.listByTeam(organizationId, teamId, { limit: 100 }),
+      this.listAllTeamMembers(organizationId, teamId),
     ]);
 
-    const activeAthletes = athletesPage.items.filter((a) => a.status === 'active');
+    const activeTeamAthleteIds = new Set(
+      teamMembers
+        .filter((m) => m.status === 'active' && m.memberType === 'athlete')
+        .map((m) => m.memberId),
+    );
+    const activeAthletes = athletesPage.items.filter(
+      (a) => a.status === 'active' && activeTeamAthleteIds.has(a.athleteId),
+    );
     const activeGroups = groupsPage.items.filter((g) => g.status === 'active');
 
     let guestsInvited = 0;
@@ -303,12 +331,23 @@ export class TeamsSyncService {
       );
     }
 
-    const athletesPage = await this.athleteRepo.listByOrganization(organizationId, {
-      limit: 200,
-    });
+    const [athletesPage, teamMembers] = await Promise.all([
+      this.athleteRepo.listByOrganization(organizationId, {
+        limit: 200,
+      }),
+      this.listAllTeamMembers(organizationId, teamId),
+    ]);
 
+    const teamAthleteIds = new Set(
+      teamMembers
+        .filter((m) => m.memberType === 'athlete')
+        .map((m) => m.memberId),
+    );
     const candidates = athletesPage.items.filter(
-      (a) => a.status === 'inactive' && Boolean(a.teamsGuestUserId),
+      (a) =>
+        a.status === 'inactive' &&
+        Boolean(a.teamsGuestUserId) &&
+        teamAthleteIds.has(a.athleteId),
     );
 
     const athletes: OffboardCandidate[] = [];
@@ -457,11 +496,20 @@ export class TeamsSyncService {
         return { handled: false };
       }
 
-      const [group, athlete] = await Promise.all([
+      const [group, athlete, teamMembers] = await Promise.all([
         this.groupRepo.getById(organizationId, toGroupId),
         this.athleteRepo.getById(organizationId, athleteId),
+        this.listAllTeamMembers(organizationId, teamId),
       ]);
-      if (!group?.teamsChannelId || !athlete?.teamsGuestUserId) {
+      const isTeamAthlete = teamMembers.some(
+        (m) => m.status === 'active' && m.memberType === 'athlete' && m.memberId === athleteId,
+      );
+      if (
+        !group?.teamsChannelId ||
+        group.teamId !== teamId ||
+        !athlete?.teamsGuestUserId ||
+        !isTeamAthlete
+      ) {
         return { handled: false };
       }
 

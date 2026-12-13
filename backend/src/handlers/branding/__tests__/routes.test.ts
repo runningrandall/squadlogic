@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
+import { trace } from '../../../test-utils/trace.js';
 
 const mockService = {
   getBranding: vi.fn(),
@@ -185,6 +186,74 @@ describe('Branding routes', () => {
       mockService.updateLogo.mockResolvedValue({ ...sampleBranding, logoUrl: null });
       const res = await app.inject({ method: 'DELETE', url: '/branding/logo', headers });
       expect(res.statusCode).toBe(200);
+    });
+  });
+
+  describe('Org-wide branding RBAC', () => {
+    it('rejects TeamAdmin and lower roles on all org-wide /branding write endpoints with 403', async () => {
+      trace("FR-017-AC-5");
+      const teamAdminHeaders = {
+        'x-user-role': 'TeamAdmin',
+        'x-organization-id': 'org-123',
+        'x-user-id': 'team-admin-1',
+        'x-team-id': 'team-a',
+      };
+
+      expect(
+        (
+          await app.inject({
+            method: 'PUT',
+            url: '/branding',
+            headers: teamAdminHeaders,
+            payload: { teamDisplayName: 'Hijacked', primaryColor: '#1E3A5F', tertiaryColor: '#FFFFFF' },
+          })
+        ).statusCode,
+      ).toBe(403);
+
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/branding/logo/upload-url',
+            headers: teamAdminHeaders,
+            payload: { mimeType: 'image/png', sizeBytes: 1000, filename: 'logo.png' },
+          })
+        ).statusCode,
+      ).toBe(403);
+
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/branding/logo',
+            headers: teamAdminHeaders,
+            payload: { logoUrl: 'https://s3/logo.png' },
+          })
+        ).statusCode,
+      ).toBe(403);
+
+      expect(
+        (
+          await app.inject({
+            method: 'DELETE',
+            url: '/branding/logo',
+            headers: teamAdminHeaders,
+          })
+        ).statusCode,
+      ).toBe(403);
+
+      // OrgManager is permitted on org-wide branding writes
+      mockService.createOrUpdateBranding.mockResolvedValueOnce(sampleBranding);
+      expect(
+        (
+          await app.inject({
+            method: 'PUT',
+            url: '/branding',
+            headers: { 'x-user-role': 'OrgManager', 'x-organization-id': 'org-123' },
+            payload: { teamDisplayName: 'Brighton', primaryColor: '#1E3A5F', tertiaryColor: '#FFFFFF' },
+          })
+        ).statusCode,
+      ).toBe(200);
     });
   });
 });

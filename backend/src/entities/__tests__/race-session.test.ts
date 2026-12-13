@@ -21,16 +21,16 @@ describe('RaceSessionEntity', () => {
     expect(model.version).toBe('1');
   });
 
-  it('has required attributes including organizationId, eventId, data, and ttl', () => {
+  it('has required attributes including organizationId, teamId, eventId, data, and ttl', () => {
     const attrs = RaceSessionEntity.schema.attributes;
-    for (const a of ['organizationId', 'eventId', 'data', 'ttl', 'createdAt', 'updatedAt']) {
+    for (const a of ['organizationId', 'teamId', 'eventId', 'data', 'ttl', 'createdAt', 'updatedAt']) {
       expect(attrs).toHaveProperty(a);
     }
   });
 
-  it('has primary index with organizationId as leading partition key', () => {
+  it('has primary index partitioned by organizationId, teamId, and eventId', () => {
     const pk = RaceSessionEntity.schema.indexes.primary.pk.composite;
-    expect(pk).toEqual(['organizationId', 'eventId']);
+    expect(pk).toEqual(['organizationId', 'teamId', 'eventId']);
     expect(RaceSessionEntity.schema.indexes.primary.sk.composite).toEqual([]);
   });
 

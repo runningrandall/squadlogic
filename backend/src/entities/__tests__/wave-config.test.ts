@@ -21,7 +21,7 @@ describe('WaveConfigEntity', () => {
 
   it('has required attributes', () => {
     const attrs = WaveConfigEntity.schema.attributes;
-    for (const a of ['configId', 'organizationId', 'waveName', 'entries', 'createdAt', 'updatedAt']) {
+    for (const a of ['configId', 'organizationId', 'teamId', 'waveName', 'entries', 'createdAt', 'updatedAt']) {
       expect(attrs).toHaveProperty(a);
     }
   });
@@ -30,17 +30,18 @@ describe('WaveConfigEntity', () => {
     expect(WaveConfigEntity.schema.attributes.entries.type).toBe('list');
   });
 
-  it('has primary index with organizationId+configId', () => {
+  it('has primary index partitioned by organizationId+teamId with configId sort key', () => {
     const pk = WaveConfigEntity.schema.indexes.primary.pk.composite;
-    expect(pk).toContain('organizationId');
-    expect(pk).toContain('configId');
+    const sk = WaveConfigEntity.schema.indexes.primary.sk.composite;
+    expect(pk).toEqual(['organizationId', 'teamId']);
+    expect(sk).toEqual(['configId']);
   });
 
   it('has byOrganization GSI', () => {
     const idx = WaveConfigEntity.schema.indexes.byOrganization;
     expect(idx).toBeDefined();
-    expect(idx.pk.composite).toContain('organizationId');
-    expect(idx.sk.composite).toContain('configId');
+    expect(idx.pk.composite).toEqual(['organizationId']);
+    expect(idx.sk.composite).toEqual(['teamId', 'configId']);
   });
 
   it('has allConfigs GSI with empty pk composite', () => {
