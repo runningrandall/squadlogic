@@ -145,9 +145,12 @@ export function AthleteGoalCard({
     try {
       setErr(null);
       const baseUrl = typeof window !== 'undefined' ? window.location.origin : undefined;
-      const res = await api.post<{ intakeUrl: string }>(`/athletes/${athleteId}/goals/intake-link`, {
+      const endpoint = teamId
+        ? `/teams/${encodeURIComponent(teamId)}/athletes/${encodeURIComponent(athleteId)}/goal-intake-link`
+        : `/athletes/${encodeURIComponent(athleteId)}/goals/intake-link`;
+      const res = await api.post<{ intakeUrl: string }>(endpoint, {
         seasonYear,
-        teamId,
+        ...(teamId ? { teamId } : {}),
         baseUrl,
       });
       await navigator.clipboard?.writeText(res.intakeUrl);

@@ -1,6 +1,7 @@
-import type { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { CreateSecretCommand, type SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SecretsManagerOrgSecretsAdapter } from '../secrets-manager-org-secrets-adapter.js';
 import type { TeamsSyncConfig } from '../../domain/teams-sync.js';
+import { trace } from '../../test-utils/trace.js';
 
 const sampleConfig: TeamsSyncConfig = {
   enabled: true,
@@ -82,6 +83,28 @@ describe('SecretsManagerOrgSecretsAdapter', () => {
     expect(saved.strava).toEqual(stravaCfg);
 
     expect(await adapter.getStravaConfig('org-1')).toEqual(stravaCfg);
+  });
+
+  it('reads goalSigningSecret read-only without calling CreateSecretCommand for nonexistent orgs', async () => {
+    trace("FR-023-AC-4");
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce({ name: 'ResourceNotFoundException' })
+      .mockResolvedValueOnce({ SecretString: JSON.stringify({}) })
+      .mockResolvedValueOnce({
+        SecretString: JSON.stringify({ goalSigningSecret: 'valid-secret-0123456789abcdef' }),
+      });
+
+    const adapter = new SecretsManagerOrgSecretsAdapter({ send } as unknown as SecretsManagerClient);
+
+    expect(await adapter.getGoalSigningSecret('nonexistent-org')).toBeNull();
+    expect(await adapter.getGoalSigningSecret('org-without-goal-secret')).toBeNull();
+    expect(await adapter.getGoalSigningSecret('org-1')).toBe('valid-secret-0123456789abcdef');
+
+    // Verify ZERO CreateSecretCommand calls were made
+    for (const [cmd] of send.mock.calls) {
+      expect(cmd).not.toBeInstanceOf(CreateSecretCommand);
+    }
   });
 
   it('returns existing goalSigningSecret or generates and persists a new one', async () => {

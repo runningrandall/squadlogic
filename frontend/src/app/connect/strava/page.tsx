@@ -34,47 +34,40 @@ const CONSENT_STORAGE_TTL_MS = 30 * 60 * 1000;
 
 function readConsentContext(): StoredConsentContext | null {
   if (typeof window === 'undefined') return null;
-  for (const store of [window.sessionStorage, window.localStorage]) {
-    try {
-      const raw = store.getItem(STORAGE_KEY);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw) as Partial<StoredConsentContext>;
-      if (
-        typeof parsed.organizationId === 'string' &&
-        typeof parsed.token === 'string' &&
-        typeof parsed.guardianName === 'string' &&
-        typeof parsed.savedAt === 'number' &&
-        Date.now() - parsed.savedAt <= CONSENT_STORAGE_TTL_MS
-      ) {
-        return parsed as StoredConsentContext;
-      }
-    } catch {
-      // Ignore malformed or restricted storage
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredConsentContext>;
+    if (
+      typeof parsed.organizationId === 'string' &&
+      typeof parsed.token === 'string' &&
+      typeof parsed.guardianName === 'string' &&
+      typeof parsed.savedAt === 'number' &&
+      Date.now() - parsed.savedAt <= CONSENT_STORAGE_TTL_MS
+    ) {
+      return parsed as StoredConsentContext;
     }
+  } catch {
+    // Ignore malformed or restricted storage
   }
   return null;
 }
 
 function writeConsentContext(ctx: StoredConsentContext): void {
   if (typeof window === 'undefined') return;
-  const serialized = JSON.stringify(ctx);
-  for (const store of [window.sessionStorage, window.localStorage]) {
-    try {
-      store.setItem(STORAGE_KEY, serialized);
-    } catch {
-      // Ignore quota / private browsing errors
-    }
+  try {
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(ctx));
+  } catch {
+    // Ignore quota / private browsing errors
   }
 }
 
 function clearConsentContext(): void {
   if (typeof window === 'undefined') return;
-  for (const store of [window.sessionStorage, window.localStorage]) {
-    try {
-      store.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore restricted storage errors
-    }
+  try {
+    window.sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore restricted storage errors
   }
 }
 
@@ -188,7 +181,7 @@ function StravaConnectContent() {
           const msg =
             typeof body?.message === 'string'
               ? body.message
-              : 'This invite link is invalid or has expired (links expire after 7 days). Ask your coach for a fresh link.';
+              : 'This invite link is invalid or has expired (links expire after 48 hours). Ask your coach for a fresh link.';
           throw new Error(msg);
         }
         setInfo(body as unknown as ConnectInfo);

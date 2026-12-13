@@ -15,6 +15,7 @@ export interface StravaOrgConfig {
   clientId?: string;
   clientSecret?: string;
   webhookVerifyToken?: string;
+  webhookSubscriptionId?: number;
   signingSecret?: string;
   riderTokens?: Record<string, StravaRiderToken>;
 }
@@ -24,6 +25,7 @@ export interface PublicStravaOrgConfig {
   clientId?: string;
   hasClientSecret: boolean;
   hasWebhookVerifyToken: boolean;
+  webhookSubscriptionId?: number;
   connectedRiderCount: number;
 }
 
@@ -32,6 +34,7 @@ export const SaveStravaConfigSchema = z.object({
   clientId: z.string().max(100).optional(),
   clientSecret: z.string().max(500).optional(),
   webhookVerifyToken: z.string().max(200).optional(),
+  webhookSubscriptionId: z.number().int().positive().optional(),
 });
 export type SaveStravaConfigDto = z.output<typeof SaveStravaConfigSchema>;
 
@@ -40,6 +43,16 @@ export const CreateConnectLinkSchema = z.object({
   baseUrl: z.string().url().optional(),
 });
 export type CreateConnectLinkDto = z.output<typeof CreateConnectLinkSchema>;
+
+export const RevokeConnectLinkSchema = z
+  .object({
+    jti: z.string().min(1).max(128).optional(),
+    athleteId: z.string().min(1).max(128).optional(),
+  })
+  .refine((data) => Boolean(data.jti || data.athleteId), {
+    message: 'Either jti or athleteId is required',
+  });
+export type RevokeConnectLinkDto = z.output<typeof RevokeConnectLinkSchema>;
 
 export const CompleteStravaConnectSchema = z.object({
   organizationId: z.string().min(1),
@@ -93,10 +106,12 @@ export interface RiderActivity {
 }
 
 export interface StravaConnectTokenPayload {
+  jti: string;
+  iat: number; // epoch seconds
+  exp: number; // epoch seconds
   organizationId: string;
   teamId: string;
   athleteId: string;
-  exp: number; // epoch seconds
 }
 
 export interface RiderVolumeMetrics {
@@ -116,10 +131,21 @@ export function computeAgeYears(
   now: Date = new Date(),
 ): number | null {
   if (!dateOfBirth) return null;
-  const parts = dateOfBirth.split('-').map((n) => parseInt(n, 10));
-  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
-
+  const trimmed = dateOfBirth.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+  const parts = trimmed.split('-').map((n) => parseInt(n, 10));
   const [year, month, day] = parts;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() + 1 !== month ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
   let age = now.getUTCFullYear() - year;
   const currentMonth = now.getUTCMonth() + 1;
   const currentDay = now.getUTCDate();
@@ -158,10 +184,15 @@ export function verifyConnectToken(
       Buffer.from(encoded, 'base64url').toString('utf8'),
     ) as StravaConnectTokenPayload;
     if (
+      typeof parsed.jti !== 'string' ||
+      parsed.jti.length === 0 ||
+      typeof parsed.iat !== 'number' ||
+      !Number.isFinite(parsed.iat) ||
       !parsed.organizationId ||
       !parsed.teamId ||
       !parsed.athleteId ||
       typeof parsed.exp !== 'number' ||
+      !Number.isFinite(parsed.exp) ||
       parsed.exp < nowSeconds
     ) {
       return null;
