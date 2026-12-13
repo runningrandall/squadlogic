@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { TeamAuthorizationService } from '../../../application/team-authorization-service.js';
 import authPlugin from '../../../lib/auth.js';
 import errorHandlerPlugin from '../../../lib/errors.js';
 import { trace } from '../../../test-utils/trace.js';
@@ -150,6 +151,7 @@ describe('Race event routes', () => {
       expect(importRes.statusCode).toBe(200);
       expect(mockRaceSessionRepo.set).toHaveBeenCalledWith(
         'org-123',
+        '__org__',
         'shared-evt',
         expect.objectContaining({ participants: sampleParticipants }),
       );
@@ -161,7 +163,7 @@ describe('Race event routes', () => {
         headers: orgBHeaders,
       });
       expect(teamsRes.statusCode).toBe(400);
-      expect(mockRaceSessionRepo.get).toHaveBeenCalledWith('org-999', 'shared-evt');
+      expect(mockRaceSessionRepo.get).toHaveBeenCalledWith('org-999', '__org__', 'shared-evt');
 
       const scheduleRes = await app.inject({
         method: 'POST',
@@ -190,7 +192,7 @@ describe('Race event routes', () => {
         headers,
       });
       expect(res.statusCode).toBe(200);
-      expect(mockRaceSessionRepo.get).toHaveBeenCalledWith('org-123', 'cold-evt');
+      expect(mockRaceSessionRepo.get).toHaveBeenCalledWith('org-123', '__org__', 'cold-evt');
       expect(res.json().teams).toEqual([{ name: 'Team A', count: 1 }]);
     });
   });
@@ -599,6 +601,310 @@ describe('Race event routes', () => {
       expect(mockPdfService.generatePocketPdf).toHaveBeenCalled();
       expect(mockPdfService.generateSchedulePdf).not.toHaveBeenCalled();
       expect(mockPdfService.generateFilename).toHaveBeenCalledWith('Team A', '2026-08-02', 'pocket');
+    });
+  });
+
+  describe('Team-scoped Race Day endpoints (/teams/:teamId/race-events/*)', () => {
+    let teamApp: ReturnType<typeof Fastify>;
+
+    const teamAHeaders = {
+      'x-user-role': 'TeamAdmin',
+      'x-user-id': 'user-a',
+      'x-organization-id': 'org-123',
+    };
+    const teamBHeaders = {
+      'x-user-role': 'TeamAdmin',
+      'x-user-id': 'user-b',
+      'x-organization-id': 'org-123',
+    };
+    const athleteHeaders = {
+      'x-user-role': 'Athlete',
+      'x-user-id': 'athlete-a',
+      'x-organization-id': 'org-123',
+    };
+
+    beforeEach(async () => {
+      const teamAuthService = new TeamAuthorizationService({
+        listByUser: vi.fn(async (_orgId: string, userId: string) => {
+          if (userId === 'user-a') {
+            return [
+              {
+                organizationId: 'org-123',
+                userId,
+                teamId: 'team-a',
+                role: 'TeamAdmin' as const,
+                status: 'active' as const,
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ];
+          }
+          if (userId === 'user-b') {
+            return [
+              {
+                organizationId: 'org-123',
+                userId,
+                teamId: 'team-b',
+                role: 'TeamAdmin' as const,
+                status: 'active' as const,
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ];
+          }
+          if (userId === 'athlete-a') {
+            return [
+              {
+                organizationId: 'org-123',
+                userId,
+                teamId: 'team-a',
+                role: 'RideLeader' as const,
+                status: 'revoked' as const,
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+              },
+            ];
+          }
+          return [];
+        }),
+        listByTeam: vi.fn(),
+        getByUserAndTeam: vi.fn(),
+        upsert: vi.fn(),
+        softRevoke: vi.fn(),
+      });
+
+      teamApp = Fastify();
+      await teamApp.register(errorHandlerPlugin);
+      await teamApp.register(authPlugin, { teamAuthorizationService: teamAuthService });
+      await teamApp.register(raceEventRoutes);
+    });
+
+    it('returns 403 for unauthorized callers and 404 when authorized team-b requests team-a session', async () => {
+      trace("FR-017-AC-2");
+      mockCallUpListService.importCallUpList.mockResolvedValueOnce(sampleImportResult('evt-isolated'));
+
+      const importA = await teamApp.inject({
+        method: 'POST',
+        url: '/teams/team-a/race-events/import/callup',
+        headers: teamAHeaders,
+        payload: { fileData: Buffer.from('xlsx-a').toString('base64') },
+      });
+      expect(importA.statusCode).toBe(200);
+      expect(mockRaceSessionRepo.set).toHaveBeenCalledWith(
+        'org-123',
+        'team-a',
+        'evt-isolated',
+        expect.anything(),
+      );
+
+      // Unauthorized team-b caller trying to access /teams/team-a/* -> 403 Forbidden
+      expect(
+        (
+          await teamApp.inject({
+            method: 'GET',
+            url: '/teams/team-a/race-events/evt-isolated/teams',
+            headers: teamBHeaders,
+          })
+        ).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await teamApp.inject({
+            method: 'POST',
+            url: '/teams/team-a/race-events/evt-isolated/schedule',
+            headers: teamBHeaders,
+            payload: { teamName: 'Team A' },
+          })
+        ).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await teamApp.inject({
+            method: 'POST',
+            url: '/teams/team-a/race-events/evt-isolated/export/pdf',
+            headers: teamBHeaders,
+            payload: { teamName: 'Team A' },
+          })
+        ).statusCode,
+      ).toBe(403);
+
+      // Authorized team-b caller querying team-a's eventId under /teams/team-b/* -> 404 Not Found
+      expect(
+        (
+          await teamApp.inject({
+            method: 'GET',
+            url: '/teams/team-b/race-events/evt-isolated/teams',
+            headers: teamBHeaders,
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await teamApp.inject({
+            method: 'POST',
+            url: '/teams/team-b/race-events/evt-isolated/schedule',
+            headers: teamBHeaders,
+            payload: { teamName: 'Team A' },
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await teamApp.inject({
+            method: 'POST',
+            url: '/teams/team-b/race-events/evt-isolated/export/pdf',
+            headers: teamBHeaders,
+            payload: { teamName: 'Team A' },
+          })
+        ).statusCode,
+      ).toBe(404);
+
+      // Mismatched body.teamId on team-a export/pdf -> 403 Forbidden
+      expect(
+        (
+          await teamApp.inject({
+            method: 'POST',
+            url: '/teams/team-a/race-events/evt-isolated/export/pdf',
+            headers: teamAHeaders,
+            payload: { teamName: 'Team A', teamId: 'team-b' },
+          })
+        ).statusCode,
+      ).toBe(403);
+    });
+
+    it('isolates concurrent multi-team imports of the identical call-up list and enforces importCache TTL', async () => {
+      trace("FR-017-AC-3");
+      const importA = {
+        ...sampleImportResult('shared-league-evt'),
+        metadata: { ...sampleImportResult('shared-league-evt').metadata, eventName: 'Team A Custom Name', teams: ['Team A'] },
+      };
+      const importB = {
+        ...sampleImportResult('shared-league-evt'),
+        metadata: { ...sampleImportResult('shared-league-evt').metadata, eventName: 'Team B Custom Name', teams: ['Team B'] },
+      };
+
+      mockCallUpListService.importCallUpList
+        .mockResolvedValueOnce(importA)
+        .mockResolvedValueOnce(importB);
+
+      const resA = await teamApp.inject({
+        method: 'POST',
+        url: '/teams/team-a/race-events/import/callup',
+        headers: teamAHeaders,
+        payload: { fileData: Buffer.from('same-xlsx').toString('base64') },
+      });
+      const resB = await teamApp.inject({
+        method: 'POST',
+        url: '/teams/team-b/race-events/import/callup',
+        headers: teamBHeaders,
+        payload: { fileData: Buffer.from('same-xlsx').toString('base64') },
+      });
+      expect(resA.statusCode).toBe(200);
+      expect(resB.statusCode).toBe(200);
+
+      // Verify both sessions coexist independently in importCache without overwriting
+      mockCallUpListService.getTeamList.mockImplementation((teams: string[]) =>
+        teams.map((name) => ({ name, count: 1 })),
+      );
+      const teamsA = await teamApp.inject({
+        method: 'GET',
+        url: '/teams/team-a/race-events/shared-league-evt/teams',
+        headers: teamAHeaders,
+      });
+      const teamsB = await teamApp.inject({
+        method: 'GET',
+        url: '/teams/team-b/race-events/shared-league-evt/teams',
+        headers: teamBHeaders,
+      });
+      expect(teamsA.statusCode).toBe(200);
+      expect(teamsB.statusCode).toBe(200);
+      expect(teamsA.json().teams).toEqual([{ name: 'Team A', count: 1 }]);
+      expect(teamsB.json().teams).toEqual([{ name: 'Team B', count: 1 }]);
+
+      // Generate schedule and export PDF for team-a using team-a waveConfig & branding
+      mockWaveConfigService.getConfig.mockResolvedValue([]);
+      mockScheduleService.generateSchedule.mockReturnValue(sampleSchedule);
+      mockLogisticsService.enrichSchedule.mockReturnValue(sampleSchedule);
+      mockPdfService.generateSchedulePdf.mockResolvedValue(Buffer.from('%PDF-1.4 team-a'));
+      mockPdfService.generateFilename.mockReturnValue('Team_A_schedule.pdf');
+
+      const schedA = await teamApp.inject({
+        method: 'POST',
+        url: '/teams/team-a/race-events/shared-league-evt/schedule',
+        headers: teamAHeaders,
+        payload: { teamName: 'Team A' },
+      });
+      expect(schedA.statusCode).toBe(200);
+      expect(mockWaveConfigService.getConfig).toHaveBeenCalledWith('org-123', 'team-a');
+
+      const pdfA = await teamApp.inject({
+        method: 'POST',
+        url: '/teams/team-a/race-events/shared-league-evt/export/pdf',
+        headers: teamAHeaders,
+        payload: { teamName: 'Team A' },
+      });
+      expect(pdfA.statusCode).toBe(200);
+
+      // Advance past 2-hour importCache TTL -> must re-query DynamoDB (which returns null -> 404)
+      const realNow = Date.now();
+      try {
+        vi.setSystemTime(realNow + 2 * 60 * 60 * 1000 + 5000);
+        const expired = await teamApp.inject({
+          method: 'GET',
+          url: '/teams/team-a/race-events/shared-league-evt/teams',
+          headers: teamAHeaders,
+        });
+        expect(expired.statusCode).toBe(404);
+        expect(mockRaceSessionRepo.get).toHaveBeenCalledWith(
+          'org-123',
+          'team-a',
+          'shared-league-evt',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('guards legacy /race-events/* routes against revoked or unauthorized team callers', async () => {
+      // Revoked user with no active teams -> 403
+      expect(
+        (
+          await teamApp.inject({
+            method: 'POST',
+            url: '/race-events/import/callup',
+            headers: athleteHeaders,
+            payload: { fileData: Buffer.from('x').toString('base64') },
+          })
+        ).statusCode,
+      ).toBe(403);
+
+      // Single-team user on legacy route -> scoped to their team
+      mockCallUpListService.importCallUpList.mockResolvedValueOnce(sampleImportResult('legacy-team-a'));
+      const legacyImport = await teamApp.inject({
+        method: 'POST',
+        url: '/race-events/import/callup',
+        headers: teamAHeaders,
+        payload: { fileData: Buffer.from('x').toString('base64') },
+      });
+      expect(legacyImport.statusCode).toBe(200);
+      expect(mockRaceSessionRepo.set).toHaveBeenCalledWith(
+        'org-123',
+        'team-a',
+        'legacy-team-a',
+        expect.anything(),
+      );
+
+      // Team A caller passing body.teamId = team-b on legacy /export/pdf -> 403
+      expect(
+        (
+          await teamApp.inject({
+            method: 'POST',
+            url: '/race-events/legacy-team-a/export/pdf',
+            headers: teamAHeaders,
+            payload: { teamName: 'Team B', teamId: 'team-b' },
+          })
+        ).statusCode,
+      ).toBe(403);
     });
   });
 });
