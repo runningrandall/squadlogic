@@ -249,6 +249,7 @@ export class InfraStack extends cdk.Stack {
           'cognito-idp:AdminGetUser',
           'cognito-idp:ListUsers',
           'cognito-idp:AdminUserGlobalSignOut',
+          'cognito-idp:AdminDeleteUser',
         ],
         resources: [props.userPoolArn],
       }),

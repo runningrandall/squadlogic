@@ -74,12 +74,23 @@ export class CoachDynamoRepository implements CoachRepository {
     coachId: string,
     data: UpdateCoachDto,
   ): Promise<Coach> {
-    const result = await CoachEntity.patch({
+    const { userId, ...rest } = data;
+    const setData: Record<string, unknown> = { ...rest };
+    if (userId !== undefined && userId !== null) {
+      setData.userId = userId;
+    }
+
+    const patch = CoachEntity.patch({
       organizationId,
       coachId,
-    })
-      .set(data)
-      .go({ response: 'all_new' });
+    });
+
+    const result =
+      userId === null
+        ? Object.keys(setData).length > 0
+          ? await patch.set(setData).remove(['userId']).go({ response: 'all_new' })
+          : await patch.remove(['userId']).go({ response: 'all_new' })
+        : await patch.set(setData).go({ response: 'all_new' });
 
     if (!result.data) {
       throw new NotFoundError(`Coach ${coachId} not found`);

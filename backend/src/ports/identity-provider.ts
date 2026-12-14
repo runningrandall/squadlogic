@@ -39,4 +39,5 @@ export interface IdentityProviderPort {
   reconcileUserGroups?(params: ReconcileUserGroupsParams): Promise<void>;
   listOrganizationUsers?(organizationId: string): Promise<CognitoOrgUser[]>;
   updateUserOrgRole?(params: UpdateUserOrgRoleParams): Promise<void>;
+  deleteUser?(username: string): Promise<void>;
 }

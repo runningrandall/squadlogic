@@ -50,8 +50,8 @@ describe('Trailhead PWA manifest, icons, and service worker', () => {
     expect(manifest.orientation).toBe('portrait-primary');
     expect(manifest.name).toBe('SquadLogic Trailhead');
     expect(manifest.short_name).toBe('SquadLogic');
-    expect(manifest.theme_color).toBe('#2563eb');
-    expect(manifest.background_color).toBe('#111827');
+    expect(manifest.theme_color).toBe('#1B5E3F');
+    expect(manifest.background_color).toBe('#181A1B');
   });
 
   it('declares 192x192, 512x512, and maskable PNG icons that exist with valid PNG headers and dimensions', () => {

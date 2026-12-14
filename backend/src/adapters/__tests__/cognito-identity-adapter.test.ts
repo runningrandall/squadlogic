@@ -1,6 +1,7 @@
 import {
   AdminAddUserToGroupCommand,
   AdminDeleteUserAttributesCommand,
+  AdminDeleteUserCommand,
   AdminListGroupsForUserCommand,
   AdminRemoveUserFromGroupCommand,
   AdminUpdateUserAttributesCommand,
@@ -435,5 +436,58 @@ describe('CognitoIdentityAdapter', () => {
       }),
     ).resolves.toBeUndefined();
     expect(sendDemote.mock.calls[3]?.[0]).toBeInstanceOf(AdminUserGlobalSignOutCommand);
+  });
+
+  it('deleteUser no-ops cleanly when userPoolId is empty', async () => {
+    const send = vi.fn();
+    const adapter = new CognitoIdentityAdapter(
+      { send } as unknown as CognitoIdentityProviderClient,
+      '',
+    );
+
+    await adapter.deleteUser('u-delete');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('deleteUser calls AdminUserGlobalSignOut followed by AdminDeleteUser and continues deletion if sign-out fails', async () => {
+    trace("FR-025-AC-2");
+    const send = vi.fn().mockResolvedValue({});
+    const adapter = new CognitoIdentityAdapter(
+      { send } as unknown as CognitoIdentityProviderClient,
+      'us-east-1_TestPool',
+    );
+
+    await adapter.deleteUser('u-delete');
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[0]?.[0]).toBeInstanceOf(AdminUserGlobalSignOutCommand);
+    expect(send.mock.calls[0]?.[0].input).toEqual({
+      UserPoolId: 'us-east-1_TestPool',
+      Username: 'u-delete',
+    });
+    expect(send.mock.calls[1]?.[0]).toBeInstanceOf(AdminDeleteUserCommand);
+    expect(send.mock.calls[1]?.[0].input).toEqual({
+      UserPoolId: 'us-east-1_TestPool',
+      Username: 'u-delete',
+    });
+
+    // Global sign-out failure must not block AdminDeleteUser
+    const sendWithSignOutError = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Sign-out failed'))
+      .mockResolvedValueOnce({});
+    const adapterWithError = new CognitoIdentityAdapter(
+      { send: sendWithSignOutError } as unknown as CognitoIdentityProviderClient,
+      'us-east-1_TestPool',
+    );
+
+    await expect(adapterWithError.deleteUser('u-delete-2')).resolves.toBeUndefined();
+    expect(sendWithSignOutError).toHaveBeenCalledTimes(2);
+    expect(sendWithSignOutError.mock.calls[0]?.[0]).toBeInstanceOf(AdminUserGlobalSignOutCommand);
+    expect(sendWithSignOutError.mock.calls[1]?.[0]).toBeInstanceOf(AdminDeleteUserCommand);
+    expect(sendWithSignOutError.mock.calls[1]?.[0].input).toEqual({
+      UserPoolId: 'us-east-1_TestPool',
+      Username: 'u-delete-2',
+    });
   });
 });

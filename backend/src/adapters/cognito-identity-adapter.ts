@@ -1,6 +1,7 @@
 import {
   AdminAddUserToGroupCommand,
   AdminDeleteUserAttributesCommand,
+  AdminDeleteUserCommand,
   AdminListGroupsForUserCommand,
   AdminRemoveUserFromGroupCommand,
   AdminUpdateUserAttributesCommand,
@@ -320,5 +321,32 @@ export class CognitoIdentityAdapter implements IdentityProviderPort {
         });
       }
     }
+  }
+
+  async deleteUser(username: string): Promise<void> {
+    if (!this.userPoolId) {
+      return;
+    }
+
+    try {
+      await this.client.send(
+        new AdminUserGlobalSignOutCommand({
+          UserPoolId: this.userPoolId,
+          Username: username,
+        }),
+      );
+    } catch (error) {
+      logger.warn('Failed to revoke Cognito user sessions before deletion via AdminUserGlobalSignOut', {
+        username,
+        error,
+      });
+    }
+
+    await this.client.send(
+      new AdminDeleteUserCommand({
+        UserPoolId: this.userPoolId,
+        Username: username,
+      }),
+    );
   }
 }

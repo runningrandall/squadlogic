@@ -2,7 +2,7 @@
 id: Plan-002
 title: "Race Day Wave Schedule — Frontend & Infrastructure"
 type: Plan
-status: active
+status: complete
 relationships:
   - target: ix://squadlogic/race-day-wave-schedule/FR-004
     type: references

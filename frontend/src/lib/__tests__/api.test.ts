@@ -45,6 +45,29 @@ describe('api client headers', () => {
     expect(headers['Authorization']).toBe('Bearer access-token-123');
   });
 
+  it('sets Content-Type: application/json when a JSON body is provided on DELETE', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ deleted: true }),
+    });
+
+    const result = await api.delete<{ deleted: boolean }>('/me/account', {
+      confirmation: 'DELETE',
+    });
+
+    expect(result).toEqual({ deleted: true });
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/me/account',
+      expect.objectContaining({
+        method: 'DELETE',
+        body: JSON.stringify({ confirmation: 'DELETE' }),
+      }),
+    );
+    const headers = mockFetch.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers['Content-Type']).toBe('application/json');
+  });
+
   it('sets Content-Type: application/json when a JSON body is provided', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,

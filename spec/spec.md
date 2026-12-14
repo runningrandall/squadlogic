@@ -209,6 +209,7 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 | FR-022 | Configurable rider-to-leader ratio and safety threshold resolution | behavioral | [FR-022](functional/FR-022-configurable-ratio-and-safety-thresholds.md) |
 | FR-023 | Zero-login public surface security, expiring single-use tokens, DOB enforcement, and rate limiting | behavioral | [FR-023](functional/FR-023-zero-login-public-surface-security.md) |
 | FR-024 | Organization-level access management, coach account/invite status, and SES invite delivery | behavioral | [FR-024](functional/FR-024-org-access-management-and-invite-delivery.md) |
+| FR-025 | Account settings, public privacy & terms pages, and self-service account deletion | behavioral | [FR-025](functional/FR-025-account-settings-privacy-terms-and-self-deletion.md) |
 
 ### Non-Functional Requirements
 
@@ -220,6 +221,7 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 | NFR-004 | System reliability, observability, and offline resilience | [NFR-004](non-functional/NFR-004-system-reliability.md) |
 | NFR-005 | Serverless AWS CDK deployment topology and stage isolation | [NFR-005](non-functional/NFR-005-deployment-topology.md) |
 | NFR-006 | Team-boundary isolation, zero-downtime migration, and membership lookup efficiency | [NFR-006](non-functional/NFR-006-team-boundary-isolation-and-migration.md) |
+| NFR-007 | SquadLogic Uinta Pine & Sandstone design system, accessibility, and mobile ergonomics | [NFR-007](non-functional/NFR-007-design-system-accessibility-and-mobile-ergonomics.md) |
 
 ---
 

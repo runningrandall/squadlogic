@@ -1,7 +1,8 @@
 import { NotFoundError } from '../../lib/errors.js';
 
 const mockGo = vi.fn();
-const mockSet = vi.fn(() => ({ go: mockGo }));
+const mockRemove = vi.fn(() => ({ go: mockGo }));
+const mockSet = vi.fn(() => ({ go: mockGo, remove: mockRemove }));
 
 vi.mock('../../entities/coach.js', () => ({
   CoachEntity: {
@@ -10,7 +11,7 @@ vi.mock('../../entities/coach.js', () => ({
     query: {
       byOrganization: vi.fn(() => ({ go: mockGo })),
     },
-    patch: vi.fn(() => ({ set: mockSet })),
+    patch: vi.fn(() => ({ set: mockSet, remove: mockRemove })),
     delete: vi.fn(() => ({ go: mockGo })),
   },
 }));
@@ -156,6 +157,36 @@ describe('CoachDynamoRepository', () => {
     it('throws NotFoundError when update returns no data', async () => {
       mockGo.mockResolvedValueOnce({ data: null });
       await expect(repo.update('org-123', 'missing', { firstName: 'X' })).rejects.toThrow(NotFoundError);
+    });
+
+    it('updates non-null userId via set', async () => {
+      const updated = { ...mockCoach, userId: 'user-99' };
+      mockGo.mockResolvedValueOnce({ data: updated });
+      const result = await repo.update('org-123', 'coach-123', { userId: 'user-99' });
+      expect(mockSet).toHaveBeenCalledWith({ userId: 'user-99' });
+      expect(mockRemove).not.toHaveBeenCalled();
+      expect(result).toEqual(updated);
+    });
+
+    it('removes userId attribute when userId is null alongside other updates', async () => {
+      const updated = { ...mockCoach, status: 'inactive' as const };
+      mockGo.mockResolvedValueOnce({ data: updated });
+      const result = await repo.update('org-123', 'coach-123', {
+        userId: null,
+        status: 'inactive',
+      });
+      expect(mockSet).toHaveBeenCalledWith({ status: 'inactive' });
+      expect(mockRemove).toHaveBeenCalledWith(['userId']);
+      expect(result).toEqual(updated);
+    });
+
+    it('removes userId attribute directly when userId: null is the only field', async () => {
+      const updated = { ...mockCoach };
+      mockGo.mockResolvedValueOnce({ data: updated });
+      const result = await repo.update('org-123', 'coach-123', { userId: null });
+      expect(mockSet).not.toHaveBeenCalled();
+      expect(mockRemove).toHaveBeenCalledWith(['userId']);
+      expect(result).toEqual(updated);
     });
   });
 

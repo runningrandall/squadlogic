@@ -184,4 +184,9 @@ describe('UpdateCoachSchema', () => {
       UpdateCoachSchema.parse({ notes: 'a'.repeat(2001) }),
     ).toThrow();
   });
+
+  it('accepts nullable userId for unlinking a coach account', () => {
+    const result = UpdateCoachSchema.parse({ userId: null });
+    expect(result.userId).toBeNull();
+  });
 });

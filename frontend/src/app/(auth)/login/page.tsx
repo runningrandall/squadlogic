@@ -9,6 +9,7 @@ import {
   GoogleAuthButton,
   PENDING_INVITE_STORAGE_KEY,
 } from '@/components/google-auth-button';
+import { Alert, BrandMark, Button } from '@/components/ui';
 
 function LoginForm() {
   const router = useRouter();
@@ -118,29 +119,40 @@ function LoginForm() {
   }
 
   if (isLoading || isAuthenticated) {
-    return <div className="text-center text-gray-500 py-8">Loading...</div>;
+    return <div className="text-center text-[var(--sl-ink-muted)] py-8">Loading...</div>;
   }
 
   if (step === 'newPassword') {
     return (
       <div>
-        <h1 className="text-2xl font-bold text-center mb-2">Set a new password</h1>
-        <p className="text-center text-sm text-gray-600 mb-6">
+        <div className="flex justify-center mb-5">
+          <BrandMark size="lg" />
+        </div>
+        <h1 className="font-display text-2xl font-bold text-center text-[var(--sl-ink)] mb-2">
+          Set a new password
+        </h1>
+        <p className="text-center text-sm text-[var(--sl-ink-muted)] mb-6">
           Your account was created with a temporary password. Choose a permanent password to continue.
         </p>
 
         {error && (
-          <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+          <Alert variant="danger" className="mb-4">
             {error}
-          </div>
+          </Alert>
         )}
 
         <form onSubmit={handleNewPasswordSubmit} className="space-y-4">
           <div className="auth-field">
-            <label htmlFor="new-password" className="block text-sm font-medium text-gray-700 mb-1">
+            <label
+              htmlFor="new-password"
+              className="block text-sm font-medium text-[var(--sl-ink)] mb-1"
+            >
               New Password
             </label>
-            <ul id="new-password-rules" className="rules-list text-xs text-gray-500 list-disc pl-4 mb-1.5 space-y-0.5">
+            <ul
+              id="new-password-rules"
+              className="rules-list text-xs text-[var(--sl-ink-muted)] list-disc pl-4 mb-1.5 space-y-0.5"
+            >
               <li>At least 8 characters with uppercase, lowercase, number, and symbol</li>
             </ul>
             <div className="relative">
@@ -156,12 +168,12 @@ function LoginForm() {
                 aria-describedby="new-password-rules"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-3 py-2 pr-16 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 pr-16 border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--sl-pine)] focus:border-[var(--sl-pine)]"
               />
               <button
                 type="button"
                 onClick={() => setShowNewPassword((v) => !v)}
-                className="absolute inset-y-0 right-2 px-2 text-xs font-medium text-gray-600 hover:text-gray-900"
+                className="absolute inset-y-0 right-2 px-2 text-xs font-medium text-[var(--sl-ink-muted)] hover:text-[var(--sl-ink)]"
               >
                 {showNewPassword ? 'Hide' : 'Show'}
               </button>
@@ -171,13 +183,9 @@ function LoginForm() {
             </p>
           </div>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full py-2.5 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
-          >
+          <Button type="submit" variant="primary" fullWidth disabled={isSubmitting}>
             {isSubmitting ? 'Setting password...' : 'Set Password'}
-          </button>
+          </Button>
         </form>
       </div>
     );
@@ -189,19 +197,22 @@ function LoginForm() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-center text-gray-900 mb-1">
+      <div className="flex justify-center mb-5">
+        <BrandMark size="lg" />
+      </div>
+      <h1 className="font-display text-2xl font-bold text-center text-[var(--sl-ink)] mb-1">
         Sign in to SquadLogic
       </h1>
-      <p className="text-center text-sm text-gray-500 mb-6">
+      <p className="text-center text-sm text-[var(--sl-ink-muted)] mb-6">
         {inviteCode
           ? `Sign in with Google or email to accept invite ${inviteCode.toUpperCase()}`
           : 'One-click Google sign-in or use your email'}
       </p>
 
       {error && (
-        <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+        <Alert variant="danger" className="mb-4">
           {error}
-        </div>
+        </Alert>
       )}
 
       <GoogleAuthButton
@@ -212,16 +223,21 @@ function LoginForm() {
 
       <div className="my-6 relative">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-gray-200" />
+          <div className="w-full border-t border-[var(--sl-border)]" />
         </div>
         <div className="relative flex justify-center text-xs uppercase tracking-wide">
-          <span className="bg-white px-3 text-gray-400">or sign in with email</span>
+          <span className="bg-[var(--sl-surface)] px-3 text-[var(--sl-ink-muted)]">
+            or sign in with email
+          </span>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="auth-field">
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor="email"
+            className="block text-sm font-medium text-[var(--sl-ink)] mb-1"
+          >
             Email
           </label>
           <input
@@ -236,7 +252,7 @@ function LoginForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full min-h-[44px] px-3 py-2 border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--sl-pine)] focus:border-[var(--sl-pine)]"
             placeholder="you@example.com"
           />
           <p id="email-error" className="field-error">
@@ -246,10 +262,16 @@ function LoginForm() {
 
         <div className="auth-field">
           <div className="flex items-center justify-between mb-1">
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+            <label
+              htmlFor="password"
+              className="block text-sm font-medium text-[var(--sl-ink)]"
+            >
               Password
             </label>
-            <Link href="/forgot-password" className="text-xs text-blue-600 hover:underline">
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-[var(--sl-pine)] hover:underline"
+            >
               Forgot password?
             </Link>
           </div>
@@ -265,13 +287,13 @@ function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-              className="w-full px-3 py-2 pr-16 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full min-h-[44px] px-3 py-2 pr-16 border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--sl-pine)] focus:border-[var(--sl-pine)]"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute inset-y-0 right-2 px-2 text-xs font-medium text-gray-600 hover:text-gray-900"
+              className="absolute inset-y-0 right-2 px-2 text-xs font-medium text-[var(--sl-ink-muted)] hover:text-[var(--sl-ink)]"
             >
               {showPassword ? 'Hide' : 'Show'}
             </button>
@@ -281,28 +303,41 @@ function LoginForm() {
           </p>
         </div>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full py-2.5 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium transition-colors"
-        >
+        <Button type="submit" variant="primary" fullWidth disabled={isSubmitting}>
           {isSubmitting ? 'Signing in...' : 'Sign In'}
-        </button>
+        </Button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-gray-600">
+      <p className="mt-5 text-center text-sm text-[var(--sl-ink-muted)]">
         New to SquadLogic?{' '}
-        <Link href={signupHref} className="text-blue-600 font-medium hover:underline">
+        <Link
+          href={signupHref}
+          className="text-[var(--sl-pine)] font-semibold hover:underline"
+        >
           Create an account
         </Link>
       </p>
+
+      <footer className="mt-6 pt-4 border-t border-[var(--sl-border)] flex items-center justify-center gap-4 text-xs text-[var(--sl-ink-muted)]">
+        <Link href="/privacy" className="hover:text-[var(--sl-pine)] hover:underline">
+          Privacy Policy
+        </Link>
+        <span aria-hidden="true">&middot;</span>
+        <Link href="/terms" className="hover:text-[var(--sl-pine)] hover:underline">
+          Terms of Service
+        </Link>
+      </footer>
     </div>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="text-center text-gray-500 py-8">Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="text-center text-[var(--sl-ink-muted)] py-8">Loading...</div>
+      }
+    >
       <LoginForm />
     </Suspense>
   );
