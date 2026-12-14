@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import {
+  FAMILY_TEAM_ROLES,
   getHighestRole,
   isStaffTeamRole,
   STAFF_TEAM_ROLES,
+  type FamilyTeamRole,
   type StaffTeamRole,
 } from './auth.js';
 import type { CoachRoleType } from './coach.js';
@@ -26,13 +28,16 @@ export const INVITABLE_STAFF_ROLES = [
 export const StaffInvitableRoleSchema = z.enum(INVITABLE_STAFF_ROLES);
 export type StaffInvitableRole = z.infer<typeof StaffInvitableRoleSchema>;
 
+export const FamilyRoleSchema = z.enum(FAMILY_TEAM_ROLES);
+
 /**
- * Full persisted role union including legacy 'Athlete' records so pre-existing
- * invitations deserialize cleanly without migration (FR-019-CON-2).
- * Creation schemas strictly reject 'Athlete' via StaffInvitableRoleSchema.
+ * Full persisted role union including family roles ('Parent' and 'Athlete') so
+ * family invitations and legacy 'Athlete' records deserialize cleanly (FR-019-CON-2, FR-026).
+ * Staff creation schemas strictly reject 'Parent' and 'Athlete' via StaffInvitableRoleSchema.
  */
 export const INVITABLE_ROLES = [
   ...INVITABLE_STAFF_ROLES,
+  'Parent',
   'Athlete',
 ] as const;
 
@@ -40,6 +45,7 @@ export const InvitableRoleSchema = z.enum(INVITABLE_ROLES);
 export type InvitableRole = z.infer<typeof InvitableRoleSchema>;
 
 export const MAX_INVITATION_TEAM_ASSIGNMENTS = 25;
+export const MAX_FAMILY_LINKED_ATHLETES = 10;
 
 const INVITABLE_ORG_ROLE_SET: ReadonlySet<string> = new Set(INVITABLE_ORG_ROLES);
 
@@ -165,6 +171,50 @@ export const CreateInvitationSchema = z
 
 export type CreateInvitationDto = z.infer<typeof CreateInvitationSchema>;
 
+export const CreateFamilyInvitationSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .email('Invalid email address')
+      .transform((v) => v.toLowerCase()),
+    familyRole: FamilyRoleSchema,
+    athleteIds: z
+      .array(z.string().trim().min(1, 'athleteId is required'))
+      .min(1, 'At least one athleteId is required')
+      .max(
+        MAX_FAMILY_LINKED_ATHLETES,
+        `A single family invitation may link at most ${MAX_FAMILY_LINKED_ATHLETES} athletes`,
+      ),
+    expiresInDays: z.number().int().min(1).max(90).default(14),
+  })
+  .superRefine((data, ctx) => {
+    if (data.familyRole === 'Athlete' && data.athleteIds.length !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Athlete invitations must link exactly one athlete',
+        path: ['athleteIds'],
+      });
+    }
+
+    const seen = new Set<string>();
+    for (let i = 0; i < data.athleteIds.length; i++) {
+      const id = data.athleteIds[i]!;
+      if (seen.has(id)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Duplicate athleteId "${id}" in athleteIds`,
+          path: ['athleteIds', i],
+        });
+      }
+      seen.add(id);
+    }
+  });
+
+export type CreateFamilyInvitationDto = z.infer<
+  typeof CreateFamilyInvitationSchema
+>;
+
 export const CreateOnboardingOrgSchema = z.object({
   organizationName: z
     .string()
@@ -208,6 +258,8 @@ export interface Invitation {
   teamName?: string;
   orgRole?: InvitableOrgRole;
   teamAssignments?: InvitationTeamAssignment[];
+  familyRole?: FamilyTeamRole;
+  linkedAthleteIds?: string[];
   email?: string;
   code: string;
   role: InvitableRole;

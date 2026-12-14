@@ -5,6 +5,8 @@ import { trace } from '@/lib/quoin-trace';
 import { ApiError } from '@/lib/api';
 
 const mockReplace = vi.fn();
+const mockApiGet = vi.fn();
+const mockApiPut = vi.fn();
 const mockApiDelete = vi.fn();
 const mockSignOut = vi.fn();
 const mockClearAllOfflineData = vi.fn();
@@ -38,6 +40,8 @@ vi.mock('@/lib/api', async () => {
     ...actual,
     api: {
       ...actual.api,
+      get: (...args: unknown[]) => mockApiGet(...args),
+      put: (...args: unknown[]) => mockApiPut(...args),
       delete: (...args: unknown[]) => mockApiDelete(...args),
     },
   };
@@ -112,6 +116,13 @@ describe('Legal pages & Account Settings / Self-Service Deletion (FR-025)', () =
     mockClearAllOfflineData.mockResolvedValue(undefined);
     mockClearLapTapperOfflineData.mockResolvedValue(undefined);
     mockSignOut.mockResolvedValue(undefined);
+    mockApiGet.mockResolvedValue({
+      weatherAlerts: true,
+      practiceChanges: true,
+      urgentAnnouncements: true,
+      chatMessages: true,
+    });
+    mockApiPut.mockImplementation(async (_path: string, body: unknown) => body);
 
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
@@ -237,6 +248,71 @@ describe('Legal pages & Account Settings / Self-Service Deletion (FR-025)', () =
       expect(mockClearAllLastSelectedTeamIds).toHaveBeenCalledTimes(1);
       expect(mockSignOut).toHaveBeenCalledTimes(1);
       expect(mockReplace).toHaveBeenCalledWith('/login');
+    });
+  });
+
+  it('loads and updates push notification preferences via GET/PUT /me/notification-preferences and handles save/load errors (FR-028-AC-4)', async () => {
+    trace("FR-028-AC-4");
+
+    mockApiGet.mockResolvedValueOnce({
+      weatherAlerts: true,
+      practiceChanges: false,
+      urgentAnnouncements: true,
+      chatMessages: true,
+    });
+
+    render(<AccountSettingsPage />);
+
+    const weatherSwitch = await screen.findByRole('switch', {
+      name: /Weather Alerts/i,
+    });
+    const practiceSwitch = screen.getByRole('switch', {
+      name: /Practice Schedule Changes/i,
+    });
+    const urgentSwitch = screen.getByRole('switch', {
+      name: /Urgent Announcements/i,
+    });
+    const chatSwitch = screen.getByRole('switch', {
+      name: /Team Chat Messages/i,
+    });
+
+    await waitFor(() => {
+      expect(mockApiGet).toHaveBeenCalledWith('/me/notification-preferences');
+      expect(weatherSwitch).toBeChecked();
+      expect(practiceSwitch).not.toBeChecked();
+      expect(urgentSwitch).toBeChecked();
+      expect(chatSwitch).toBeChecked();
+    });
+
+    // Toggle Team Chat Messages off -> calls PUT and shows saved confirmation
+    mockApiPut.mockResolvedValueOnce({
+      weatherAlerts: true,
+      practiceChanges: false,
+      urgentAnnouncements: true,
+      chatMessages: false,
+    });
+    fireEvent.click(chatSwitch);
+
+    await waitFor(() => {
+      expect(mockApiPut).toHaveBeenCalledWith('/me/notification-preferences', {
+        weatherAlerts: true,
+        practiceChanges: false,
+        urgentAnnouncements: true,
+        chatMessages: false,
+      });
+      expect(chatSwitch).not.toBeChecked();
+      expect(
+        screen.getByText(/Notification preferences saved\./i),
+      ).toBeInTheDocument();
+    });
+
+    // Failed PUT reverts the toggle and shows an error alert
+    mockApiPut.mockRejectedValueOnce(new Error('Network offline'));
+    fireEvent.click(weatherSwitch);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Network offline/i)).toBeInTheDocument();
+      expect(weatherSwitch).toBeChecked();
     });
   });
 });

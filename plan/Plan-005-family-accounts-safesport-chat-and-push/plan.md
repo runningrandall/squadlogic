@@ -2,7 +2,7 @@
 id: Plan-005
 title: "Parent & 13+ Athlete Accounts, SafeSport Threaded Chat & Push Notifications"
 type: Plan
-status: active
+status: complete
 relationships:
   - target: "ix://squadlogic/squadlogic/ADR-005"
     type: "references"

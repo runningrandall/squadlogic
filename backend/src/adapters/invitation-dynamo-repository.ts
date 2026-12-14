@@ -9,7 +9,9 @@ import {
   type InvitationReceipt,
   type InvitationStatus,
 } from '../domain/invitation.js';
+import { AthleteEntity } from '../entities/athlete.js';
 import { CoachEntity } from '../entities/coach.js';
+import { GuardianLinkEntity } from '../entities/guardian-link.js';
 import { InvitationEntity } from '../entities/invitation.js';
 import { InvitationReceiptEntity } from '../entities/invitation-receipt.js';
 import { TeamMemberEntity } from '../entities/team-member.js';
@@ -17,6 +19,7 @@ import { UserTeamAccessEntity } from '../entities/user-team-access.js';
 import { tableConfig } from '../lib/dynamodb.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
 import type {
+  AtomicFamilyInvitationAcceptanceParams,
   AtomicInvitationAcceptanceParams,
   CreateInvitationRecord,
   InvitationRepository,
@@ -41,6 +44,10 @@ export class InvitationDynamoRepository implements InvitationRepository {
       ...(record.orgRole ? { orgRole: record.orgRole } : {}),
       ...(record.teamAssignments && record.teamAssignments.length > 0
         ? { teamAssignments: record.teamAssignments }
+        : {}),
+      ...(record.familyRole ? { familyRole: record.familyRole } : {}),
+      ...(record.linkedAthleteIds && record.linkedAthleteIds.length > 0
+        ? { linkedAthleteIds: record.linkedAthleteIds }
         : {}),
       ...(record.email ? { email: record.email.toLowerCase() } : {}),
       code: record.code.toUpperCase(),
@@ -256,6 +263,111 @@ export class InvitationDynamoRepository implements InvitationRepository {
       }).params();
       transactItems.push({
         Put: utaPutParams as TransactItem['Put'],
+      });
+    }
+
+    try {
+      await this.docClient.send(
+        new TransactWriteCommand({
+          TransactItems: transactItems,
+        }),
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.name === 'TransactionCanceledException'
+      ) {
+        throw new ValidationError(
+          'This invitation is no longer available or has already been claimed',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async acceptFamilyAtomically(
+    params: AtomicFamilyInvitationAcceptanceParams,
+  ): Promise<void> {
+    const transactItems: TransactItem[] = [];
+
+    // 1. Conditional invitation claim: status = 'pending' AND useCount = :prev AND useCount < maxUses AND expiresAt > :now
+    const invitationUpdateParams = InvitationEntity.patch({
+      organizationId: params.organizationId,
+      invitationId: params.invitationId,
+    })
+      .set({
+        useCount: params.newUseCount,
+        status: params.newStatus,
+        acceptedByUserId: params.userId,
+        acceptedAt: params.nowIso,
+      })
+      .where(
+        (attr, op) =>
+          `${op.eq(attr.status, 'pending')} AND ${op.eq(attr.useCount, params.expectedUseCount)} AND ${op.name(attr.useCount)} < ${op.name(attr.maxUses)} AND ${op.gt(attr.expiresAt, params.nowIso)}`,
+      )
+      .params();
+
+    transactItems.push({
+      Update: invitationUpdateParams as TransactItem['Update'],
+    });
+
+    // 2. Per-user acceptance receipt (invitationId, userId) with attribute_not_exists guard (no coachId)
+    const receiptCreateParams = InvitationReceiptEntity.create({
+      organizationId: params.organizationId,
+      invitationId: params.invitationId,
+      userId: params.userId,
+      acceptedAt: params.nowIso,
+    }).params();
+
+    transactItems.push({
+      Put: receiptCreateParams as TransactItem['Put'],
+    });
+
+    // 3. Upsert UserTeamAccess (Parent/Athlete or preserved higher staff role) — NEVER creating Coach or TeamMember
+    const utaPutParams = UserTeamAccessEntity.put({
+      organizationId: params.teamAccess.organizationId,
+      userId: params.teamAccess.userId,
+      teamId: params.teamAccess.teamId,
+      role: params.teamAccess.role,
+      status: 'active',
+      ...(params.teamAccess.linkedCoachId
+        ? { linkedCoachId: params.teamAccess.linkedCoachId }
+        : {}),
+    }).params();
+
+    transactItems.push({
+      Put: utaPutParams as TransactItem['Put'],
+    });
+
+    // 4. Parent: upsert GuardianLink rows for every linked athlete
+    for (const link of params.guardianLinks ?? []) {
+      const guardianLinkPutParams = GuardianLinkEntity.put({
+        organizationId: link.organizationId,
+        parentUserId: link.parentUserId,
+        athleteId: link.athleteId,
+        relationship: link.relationship,
+        status: 'active',
+      }).params();
+      transactItems.push({
+        Put: guardianLinkPutParams as TransactItem['Put'],
+      });
+    }
+
+    // 5. 13+ Athlete: link AthleteEntity.userId with hijack-prevention condition
+    if (params.athleteLink) {
+      const targetUserId = params.athleteLink.userId;
+      const athleteLinkParams = AthleteEntity.patch({
+        organizationId: params.athleteLink.organizationId,
+        athleteId: params.athleteLink.athleteId,
+      })
+        .set({ userId: targetUserId })
+        .where(
+          (attr, op) =>
+            `(${op.notExists(attr.userId)} OR ${op.eq(attr.userId, targetUserId)})`,
+        )
+        .params();
+      transactItems.push({
+        Update: athleteLinkParams as TransactItem['Update'],
       });
     }
 

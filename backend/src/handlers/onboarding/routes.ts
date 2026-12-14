@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { AthleteDynamoRepository } from '../../adapters/athlete-dynamo-repository.js';
 import { CoachDynamoRepository } from '../../adapters/coach-dynamo-repository.js';
 import { CognitoIdentityAdapter } from '../../adapters/cognito-identity-adapter.js';
 import { EventBridgePublisher } from '../../adapters/eventbridge-publisher.js';
@@ -12,6 +13,7 @@ import { UserTeamAccessDynamoRepository } from '../../adapters/user-team-access-
 import { OnboardingService } from '../../application/onboarding-service.js';
 import type { TeamAuthorizationService } from '../../application/team-authorization-service.js';
 import {
+  CreateFamilyInvitationSchema,
   CreateInvitationSchema,
   CreateOnboardingOrgSchema,
   JoinOnboardingSchema,
@@ -19,6 +21,7 @@ import {
 import { ForbiddenError } from '../../lib/errors.js';
 import { requireOrgContext } from '../../lib/middleware.js';
 import { created, success } from '../../lib/response.js';
+import { authorizeTeamAction, MANAGER_ROLES } from '../../lib/team-scoping.js';
 import { validate } from '../../lib/validation.js';
 
 export interface OnboardingRoutesOptions {
@@ -80,6 +83,7 @@ function createOnboardingService(
     new UserTeamAccessDynamoRepository(),
     new SesEmailAdapter(),
     new SecretsManagerOrgSecretsAdapter(),
+    new AthleteDynamoRepository(),
   );
 }
 
@@ -207,6 +211,31 @@ export default async function onboardingRoutes(
         teamAccess,
       );
       return success(reply, result);
+    },
+  );
+
+  // ── Family & COPPA-gated 13+ Athlete invitations (TeamManager+ on :teamId) ──
+
+  fastify.post<{ Params: { teamId: string }; Body: unknown }>(
+    '/teams/:teamId/family-invitations',
+    { preHandler: [requireOrgContext()] },
+    async (request, reply) => {
+      const { teamId } = request.params;
+      await authorizeTeamAction(request, {
+        teamId,
+        allowedRoles: MANAGER_ROLES,
+        cedarAction: 'Create',
+      });
+      const dto = validate(CreateFamilyInvitationSchema, request.body);
+      const teamAccess = await request.resolveTeamAccess();
+      const invitation = await service.createFamilyInvitation(
+        request.organizationId,
+        teamId,
+        request.userId,
+        dto,
+        teamAccess,
+      );
+      return created(reply, invitation);
     },
   );
 }

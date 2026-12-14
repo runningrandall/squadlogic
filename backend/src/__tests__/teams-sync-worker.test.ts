@@ -2,6 +2,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { SQSEvent, SQSRecord } from 'aws-lambda';
 import { ValidationError } from '../lib/errors.js';
+import { trace } from '../test-utils/trace.js';
 
 const mockDocClient = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -10,7 +11,9 @@ vi.mock('../lib/logger.js', () => ({ logger: { error: vi.fn(), info: vi.fn(), wa
 
 const {
   buildAnnouncementDto,
+  buildPushDispatchEvent,
   createDefaultIntegrationsHubService,
+  createDefaultPushNotificationService,
   createDefaultTeamsSyncService,
   handler,
   processSqsRecords,
@@ -246,9 +249,278 @@ describe('teams-sync-worker', () => {
     });
   });
 
+  it('dispatches push notifications for weather, practice, urgent, and chat events without breaking Teams/Slack/SES delivery (FR-028-AC-3)', async () => {
+    trace("FR-028-AC-3");
+    const handleDomainEvent = vi.fn().mockResolvedValue({ handled: true, action: 'webhook_post' });
+    const dispatchAnnouncement = vi
+      .fn()
+      .mockResolvedValueOnce({
+        channel: 'announcements',
+        title: 'Weather Alert: Tuesday Skills',
+        urgentEmailRequested: true,
+        deliveredCount: 1,
+        results: [],
+      })
+      .mockRejectedValueOnce(new ValidationError('No enabled integration channel is configured'))
+      .mockResolvedValueOnce({
+        channel: 'announcements',
+        title: 'Practice Cancelled',
+        urgentEmailRequested: true,
+        deliveredCount: 1,
+        results: [],
+      })
+      .mockResolvedValueOnce({
+        channel: 'announcements',
+        title: 'Bus Departure',
+        urgentEmailRequested: true,
+        deliveredCount: 1,
+        results: [],
+      });
+    const dispatchTeamEvent = vi
+      .fn()
+      .mockResolvedValueOnce({ targetedUsers: 2, sentCount: 2, disabledCount: 0 })
+      .mockResolvedValueOnce({ targetedUsers: 2, sentCount: 2, disabledCount: 0 })
+      .mockRejectedValueOnce(new Error('Expo push API failed (503)'))
+      .mockResolvedValueOnce({ targetedUsers: 3, sentCount: 3, disabledCount: 0 })
+      .mockResolvedValueOnce({ targetedUsers: 2, sentCount: 2, disabledCount: 0 });
+
+    const records = [
+      makeRecord(
+        'msg-weather-alert',
+        JSON.stringify({
+          'detail-type': 'WeatherAlertIssued',
+          detail: {
+            organizationId: 'org-1',
+            teamId: 'team-1',
+            title: 'Tuesday Skills',
+            weatherStatus: 'delayed',
+            weatherNote: 'Lightning in valley',
+            authorUserId: 'coach-1',
+          },
+        }),
+      ),
+      makeRecord(
+        'msg-weather-changed-no-slack',
+        JSON.stringify({
+          'detail-type': 'PracticeWeatherChanged',
+          detail: {
+            organizationId: 'org-1',
+            teamId: 'team-1',
+            title: 'Trail Update',
+            message: 'Moved to gravel path',
+          },
+        }),
+      ),
+      makeRecord(
+        'msg-cancelled-push-err',
+        JSON.stringify({
+          'detail-type': 'PracticeCancelled',
+          detail: {
+            organizationId: 'org-1',
+            teamId: 'team-1',
+            title: 'Practice Cancelled',
+            message: 'Muddy trails',
+          },
+        }),
+      ),
+      makeRecord(
+        'msg-urgent-ann',
+        JSON.stringify({
+          'detail-type': 'UrgentAnnouncement',
+          detail: {
+            organizationId: 'org-1',
+            teamId: 'team-1',
+            title: 'Bus Departure',
+            message: 'Leaves at 6:30am',
+          },
+        }),
+      ),
+      makeRecord(
+        'msg-chat-supervised',
+        JSON.stringify({
+          'detail-type': 'ChatMessagePosted',
+          detail: {
+            organizationId: 'org-1',
+            teamId: 'team-1',
+            channelId: 'ch-sup-1',
+            messageId: 'm-1',
+            authorUserId: 'coach-1',
+            authorName: 'Coach Jordan',
+            channelName: 'Race Check-In',
+            body: 'See you at the staging tent!',
+            participantUserIds: ['coach-1', 'parent-1', 'athlete-1'],
+          },
+        }),
+      ),
+      makeRecord(
+        'msg-chat-missing-tenant',
+        JSON.stringify({
+          'detail-type': 'ChatMessagePosted',
+          detail: { channelId: 'ch-1', body: 'No org' },
+        }),
+      ),
+    ];
+
+    const response = await processSqsRecords(
+      records,
+      { handleDomainEvent },
+      { dispatchAnnouncement },
+      { dispatchTeamEvent },
+    );
+
+    // Push error on PracticeCancelled is logged without failing the SQS batch item
+    expect(response.batchItemFailures).toEqual([]);
+    expect(handleDomainEvent).not.toHaveBeenCalled();
+    expect(dispatchAnnouncement).toHaveBeenCalledTimes(4);
+    expect(dispatchTeamEvent).toHaveBeenCalledTimes(5);
+
+    expect(dispatchTeamEvent).toHaveBeenNthCalledWith(1, {
+      organizationId: 'org-1',
+      teamId: 'team-1',
+      category: 'weatherAlerts',
+      title: 'Weather Alert: Tuesday Skills',
+      body: 'DELAYED — Lightning in valley',
+      route: '/teams/team-1/practices',
+      authorUserId: 'coach-1',
+    });
+    expect(dispatchTeamEvent).toHaveBeenNthCalledWith(2, {
+      organizationId: 'org-1',
+      teamId: 'team-1',
+      category: 'weatherAlerts',
+      title: 'Trail Update',
+      body: 'Moved to gravel path',
+      route: '/teams/team-1/practices',
+    });
+    expect(dispatchTeamEvent).toHaveBeenNthCalledWith(3, {
+      organizationId: 'org-1',
+      teamId: 'team-1',
+      category: 'practiceChanges',
+      title: 'Practice Cancelled',
+      body: 'Muddy trails',
+      route: '/teams/team-1/practices',
+    });
+    expect(dispatchTeamEvent).toHaveBeenNthCalledWith(4, {
+      organizationId: 'org-1',
+      teamId: 'team-1',
+      category: 'urgentAnnouncements',
+      title: 'Bus Departure',
+      body: 'Leaves at 6:30am',
+      route: '/teams/team-1/announcements',
+    });
+    expect(dispatchTeamEvent).toHaveBeenNthCalledWith(5, {
+      organizationId: 'org-1',
+      teamId: 'team-1',
+      category: 'chatMessages',
+      title: 'Coach Jordan in #Race Check-In',
+      body: 'See you at the staging tent!',
+      route: '/teams/team-1/chat?channelId=ch-sup-1',
+      authorUserId: 'coach-1',
+      channelId: 'ch-sup-1',
+      messageId: 'm-1',
+      participantUserIds: ['coach-1', 'parent-1', 'athlete-1'],
+    });
+  });
+
+  it('handles ChatMessagePosted without pushService and announcement events with pushService but without integrationsHub', async () => {
+    const handleDomainEvent = vi.fn().mockResolvedValue({ handled: true, action: 'webhook_post' });
+    const dispatchTeamEvent = vi.fn().mockResolvedValue({
+      targetedUsers: 1,
+      sentCount: 1,
+      disabledCount: 0,
+    });
+
+    // ChatMessagePosted with no pushService simply continues
+    const res1 = await processSqsRecords(
+      [
+        makeRecord(
+          'msg-chat-no-push',
+          JSON.stringify({
+            'detail-type': 'ChatMessagePosted',
+            detail: { organizationId: 'org-1', teamId: 'team-1' },
+          }),
+        ),
+      ],
+      { handleDomainEvent },
+    );
+    expect(res1.batchItemFailures).toEqual([]);
+    expect(handleDomainEvent).not.toHaveBeenCalled();
+
+    // WeatherAlertIssued with pushService but no integrationsHub invokes both handleDomainEvent and pushService
+    const res2 = await processSqsRecords(
+      [
+        makeRecord(
+          'msg-weather-fallback',
+          JSON.stringify({
+            'detail-type': 'WeatherAlertIssued',
+            detail: { organizationId: 'org-1', teamId: 'team-1', weatherNote: 'Rain' },
+          }),
+        ),
+      ],
+      { handleDomainEvent },
+      undefined,
+      { dispatchTeamEvent },
+    );
+    expect(res2.batchItemFailures).toEqual([]);
+    expect(handleDomainEvent).toHaveBeenCalledTimes(1);
+    expect(dispatchTeamEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('buildPushDispatchEvent handles chat fallbacks, non-push events, and missing tenant fields', () => {
+    expect(buildPushDispatchEvent('PracticePublished', { organizationId: 'org-1', teamId: 't-1' })).toBeNull();
+    expect(buildPushDispatchEvent('ChatMessagePosted', { organizationId: 'org-1' })).toBeNull();
+
+    expect(
+      buildPushDispatchEvent('ChatMessagePosted', {
+        organizationId: 'org-1',
+        teamId: 't-1',
+        channelName: 'general',
+        preview: 'Short preview',
+        participantUserIds: [' ', 42],
+      }),
+    ).toEqual({
+      organizationId: 'org-1',
+      teamId: 't-1',
+      category: 'chatMessages',
+      title: 'New message in #general',
+      body: 'Short preview',
+      route: '/teams/t-1/chat',
+    });
+
+    expect(
+      buildPushDispatchEvent('ChatMessagePosted', {
+        organizationId: 'org-1',
+        teamId: 't-1',
+        authorName: 'Coach Sam',
+        message: 'Fallback message',
+      }),
+    ).toEqual({
+      organizationId: 'org-1',
+      teamId: 't-1',
+      category: 'chatMessages',
+      title: 'Coach Sam',
+      body: 'Fallback message',
+      route: '/teams/t-1/chat',
+    });
+
+    expect(
+      buildPushDispatchEvent('ChatMessagePosted', {
+        organizationId: 'org-1',
+        teamId: 't-1',
+      }),
+    ).toEqual({
+      organizationId: 'org-1',
+      teamId: 't-1',
+      category: 'chatMessages',
+      title: 'New Team Chat Message',
+      body: 'You have a new message.',
+      route: '/teams/t-1/chat',
+    });
+  });
+
   it('constructs default services and handles empty SQSEvent via Lambda handler', async () => {
     expect(createDefaultTeamsSyncService()).toBeDefined();
     expect(createDefaultIntegrationsHubService()).toBeDefined();
+    expect(createDefaultPushNotificationService()).toBeDefined();
     const res = await handler({ Records: [] } as SQSEvent);
     expect(res).toEqual({ batchItemFailures: [] });
   });

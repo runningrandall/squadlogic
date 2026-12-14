@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
 import { TeamAuthorizationService } from '../../../application/team-authorization-service.js';
 import authPlugin from '../../../lib/auth.js';
-import errorHandlerPlugin from '../../../lib/errors.js';
+import errorHandlerPlugin, { UnprocessableEntityError } from '../../../lib/errors.js';
 import { trace } from '../../../test-utils/trace.js';
 
 const mockService = {
@@ -10,9 +10,14 @@ const mockService = {
   acceptInvitation: vi.fn(),
   listInvitations: vi.fn(),
   createInvitation: vi.fn(),
+  createFamilyInvitation: vi.fn(),
   revokeInvitation: vi.fn(),
   resendInvitationEmail: vi.fn(),
 };
+
+vi.mock('../../../adapters/athlete-dynamo-repository.js', () => ({
+  AthleteDynamoRepository: vi.fn(),
+}));
 
 vi.mock('../../../adapters/invitation-dynamo-repository.js', () => ({
   InvitationDynamoRepository: vi.fn(),
@@ -301,6 +306,8 @@ describe('Onboarding & Invitations routes', () => {
         })),
       },
       { teamAssignments: [{ teamId: 'team-a', role: 'Athlete' }] },
+      { teamAssignments: [{ teamId: 'team-a', role: 'Parent' }] },
+      { teamId: 'team-a', role: 'Parent' },
       { orgRole: 'OrgAdmin', maxUses: 0 },
       { orgRole: 'OrgAdmin', expiresInDays: 91 },
       {
@@ -402,5 +409,136 @@ describe('Onboarding & Invitations routes', () => {
       'inv-1',
       expect.objectContaining({ orgRole: 'OrgAdmin' }),
     );
+  });
+
+  it('POST /teams/:teamId/family-invitations enforces TeamManager+ auth, validates body, creates invites, and maps COPPA 422 (FR-026-AC-2)', async () => {
+    trace("FR-026-AC-2");
+    // Missing org context -> 403
+    const noOrg = await app.inject({
+      method: 'POST',
+      url: '/teams/team-a/family-invitations',
+      headers: { 'x-user-role': 'TeamManager', 'x-team-id': 'team-a' },
+      payload: {
+        email: 'parent@example.com',
+        familyRole: 'Parent',
+        athleteIds: ['ath-1'],
+      },
+    });
+    expect(noOrg.statusCode).toBe(403);
+
+    // Non-manager roles (RideLeader, Parent, Athlete) -> 403
+    for (const forbiddenRole of ['RideLeader', 'Parent', 'Athlete', 'TeamUser']) {
+      const denied = await app.inject({
+        method: 'POST',
+        url: '/teams/team-a/family-invitations',
+        headers: {
+          'x-organization-id': 'org-1',
+          'x-user-role': forbiddenRole,
+          'x-team-id': 'team-a',
+        },
+        payload: {
+          email: 'parent@example.com',
+          familyRole: 'Parent',
+          athleteIds: ['ath-1'],
+        },
+      });
+      expect(denied.statusCode).toBe(403);
+    }
+
+    // Invalid payload (Athlete with 2 athleteIds) -> 400
+    const badBody = await app.inject({
+      method: 'POST',
+      url: '/teams/team-a/family-invitations',
+      headers: {
+        'x-organization-id': 'org-1',
+        'x-user-role': 'TeamManager',
+        'x-team-id': 'team-a',
+      },
+      payload: {
+        email: 'teen@example.com',
+        familyRole: 'Athlete',
+        athleteIds: ['ath-1', 'ath-2'],
+      },
+    });
+    expect(badBody.statusCode).toBe(400);
+
+    // TeamManager on team-a -> 201 Created
+    mockService.createFamilyInvitation.mockResolvedValueOnce({
+      invitationId: 'inv-fam-1',
+      organizationId: 'org-1',
+      organizationName: 'Lehi MTB',
+      teamId: 'team-a',
+      teamName: 'Team Alpha',
+      familyRole: 'Parent',
+      linkedAthleteIds: ['ath-1', 'ath-2'],
+      email: 'parent@example.com',
+      code: 'FAM1-2345',
+      role: 'Parent',
+      status: 'pending',
+      maxUses: 1,
+      useCount: 0,
+      emailSent: true,
+    });
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/teams/team-a/family-invitations',
+      headers: {
+        'x-organization-id': 'org-1',
+        'x-user-id': 'u-tm',
+        'x-user-role': 'TeamManager',
+        'x-team-id': 'team-a',
+      },
+      payload: {
+        email: 'Parent@Example.com',
+        familyRole: 'Parent',
+        athleteIds: ['ath-1', 'ath-2'],
+      },
+    });
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json()).toMatchObject({
+      invitationId: 'inv-fam-1',
+      familyRole: 'Parent',
+      linkedAthleteIds: ['ath-1', 'ath-2'],
+      emailSent: true,
+    });
+    expect(mockService.createFamilyInvitation).toHaveBeenCalledWith(
+      'org-1',
+      'team-a',
+      'u-tm',
+      {
+        email: 'parent@example.com',
+        familyRole: 'Parent',
+        athleteIds: ['ath-1', 'ath-2'],
+        expiresInDays: 14,
+      },
+      expect.objectContaining({ authorizedTeamIds: ['team-a'] }),
+    );
+
+    // COPPA under-13 rejection -> 422 with code COPPA_UNDER_13
+    mockService.createFamilyInvitation.mockRejectedValueOnce(
+      new UnprocessableEntityError(
+        'Athletes under 13 cannot hold direct accounts under COPPA. Invite a Parent/Guardian instead.',
+        'COPPA_UNDER_13',
+      ),
+    );
+    const coppaBlocked = await app.inject({
+      method: 'POST',
+      url: '/teams/team-a/family-invitations',
+      headers: {
+        'x-organization-id': 'org-1',
+        'x-user-role': 'TeamAdmin',
+        'x-team-id': 'team-a',
+      },
+      payload: {
+        email: 'kid@example.com',
+        familyRole: 'Athlete',
+        athleteIds: ['ath-under13'],
+      },
+    });
+    expect(coppaBlocked.statusCode).toBe(422);
+    expect(coppaBlocked.json()).toMatchObject({
+      statusCode: 422,
+      code: 'COPPA_UNDER_13',
+    });
   });
 });

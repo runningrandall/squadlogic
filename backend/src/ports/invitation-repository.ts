@@ -1,4 +1,8 @@
-import type { StaffTeamRole } from '../domain/auth.js';
+import type {
+  FamilyTeamRole,
+  StaffTeamRole,
+  TeamAccessRole,
+} from '../domain/auth.js';
 import type { CoachRoleType } from '../domain/coach.js';
 import type {
   InvitableOrgRole,
@@ -16,6 +20,8 @@ export interface CreateInvitationRecord {
   teamName?: string;
   orgRole?: InvitableOrgRole;
   teamAssignments?: InvitationTeamAssignment[];
+  familyRole?: FamilyTeamRole;
+  linkedAthleteIds?: string[];
   email?: string;
   code: string;
   role: Invitation['role'];
@@ -85,6 +91,40 @@ export interface AtomicInvitationAcceptanceParams {
   teamAccesses: AtomicUserTeamAccessUpsert[];
 }
 
+export interface AtomicFamilyTeamAccessUpsert {
+  organizationId: string;
+  userId: string;
+  teamId: string;
+  role: TeamAccessRole;
+  linkedCoachId?: string;
+}
+
+export interface AtomicGuardianLinkUpsert {
+  organizationId: string;
+  parentUserId: string;
+  athleteId: string;
+  relationship: 'parent' | 'guardian';
+}
+
+export interface AtomicAthleteUserLinkAction {
+  organizationId: string;
+  athleteId: string;
+  userId: string;
+}
+
+export interface AtomicFamilyInvitationAcceptanceParams {
+  organizationId: string;
+  invitationId: string;
+  userId: string;
+  expectedUseCount: number;
+  newUseCount: number;
+  newStatus: InvitationStatus;
+  nowIso: string;
+  teamAccess: AtomicFamilyTeamAccessUpsert;
+  guardianLinks?: AtomicGuardianLinkUpsert[];
+  athleteLink?: AtomicAthleteUserLinkAction;
+}
+
 export interface InvitationRepository {
   create(record: CreateInvitationRecord): Promise<Invitation>;
   getById(organizationId: string, invitationId: string): Promise<Invitation | null>;
@@ -104,5 +144,8 @@ export interface InvitationRepository {
     userId: string,
   ): Promise<InvitationReceipt | null>;
   acceptAtomically?(params: AtomicInvitationAcceptanceParams): Promise<void>;
+  acceptFamilyAtomically?(
+    params: AtomicFamilyInvitationAcceptanceParams,
+  ): Promise<void>;
   revoke(organizationId: string, invitationId: string): Promise<Invitation>;
 }

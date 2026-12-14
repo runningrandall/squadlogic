@@ -204,7 +204,8 @@ describe('InfraStack', () => {
     });
   });
 
-  test('creates EventBridge rule routing squadlogic.api events to Teams sync queue', () => {
+  test('creates EventBridge rule routing squadlogic.api events including push notification detail types to async worker queue (FR-028-AC-3)', () => {
+    trace("FR-028-AC-3");
     template.hasResourceProperties('AWS::Events::Rule', {
       Name: 'TeamManager-TeamsSync-test',
       EventPattern: {
@@ -212,6 +213,10 @@ describe('InfraStack', () => {
         'detail-type': [
           'PracticePublished',
           'WeatherAlertIssued',
+          'PracticeWeatherChanged',
+          'PracticeCancelled',
+          'UrgentAnnouncement',
+          'ChatMessagePosted',
           'AttendanceSynced',
           'RideGroupPlacementChanged',
           'WeeklySummaryGenerated',
