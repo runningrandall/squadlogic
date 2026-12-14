@@ -2,7 +2,7 @@
 id: Task-003
 title: "FR-027 — SafeSport threaded chat backend, supervised two-deep threads & moderation"
 type: Task
-status: todo
+status: done
 track: C
 priority: P0
 relationships:

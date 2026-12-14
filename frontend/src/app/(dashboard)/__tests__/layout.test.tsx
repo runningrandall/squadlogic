@@ -106,7 +106,7 @@ describe('DashboardLayout segmented navigation & legacy route cutover', () => {
     };
   });
 
-  it('partitions sidebar into Organization and Team Workspace with all 17 team-scoped links and no operational links under Organization', () => {
+  it('partitions sidebar into Organization and Team Workspace with all 18 team-scoped links and no operational links under Organization', () => {
     trace("FR-016-AC-1");
     render(
       <DashboardLayout>
@@ -141,7 +141,7 @@ describe('DashboardLayout segmented navigation & legacy route cutover', () => {
     expect(within(orgSection).queryByText('Communications')).not.toBeInTheDocument();
     expect(within(orgSection).queryByText('Race Day')).not.toBeInTheDocument();
 
-    // Team Workspace section renders all 17 team-scoped links under /teams/team-a/*
+    // Team Workspace section renders all 18 team-scoped links under /teams/team-a/*
     const expectedTeamLinks: [string, string][] = [
       ['Overview', '/teams/team-a'],
       ['Roster', '/teams/team-a/roster'],
@@ -150,6 +150,7 @@ describe('DashboardLayout segmented navigation & legacy route cutover', () => {
       ['Practice Plans', '/teams/team-a/practice-plans'],
       ['Trailhead Check-In', '/teams/team-a/trailhead'],
       ['Strava Sync', '/teams/team-a/strava'],
+      ['Chat', '/teams/team-a/chat'],
       ['Communications', '/teams/team-a/communications'],
       ['Race Day', '/teams/team-a/race-day'],
       ['Squads', '/teams/team-a/groups'],
@@ -170,6 +171,7 @@ describe('DashboardLayout segmented navigation & legacy route cutover', () => {
   it('preserves team section routes and collapses entity-detail routes to parent collection on team switch', () => {
     trace("FR-016-AC-2");
     expect(resolveTeamSwitchPath('/teams/team-a/strava', 'team-b')).toBe('/teams/team-b/strava');
+    expect(resolveTeamSwitchPath('/teams/team-a/chat', 'team-b')).toBe('/teams/team-b/chat');
     expect(resolveTeamSwitchPath('/teams/team-a/race-day/lap-tapper', 'team-b')).toBe(
       '/teams/team-b/race-day/lap-tapper',
     );

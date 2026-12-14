@@ -43,6 +43,7 @@ import setupChecklistRoutes from './handlers/setup-checklist/routes.js';
 import petitionRoutes from './handlers/petitions/routes.js';
 import raceResultRoutes from './handlers/race-results/routes.js';
 import leagueRulesetRoutes from './handlers/league-rulesets/routes.js';
+import chatRoutes from './handlers/chat/routes.js';
 
 export interface BuildAppOptions {
   teamAuthorizationService?: TeamAuthorizationService;
@@ -120,6 +121,7 @@ export async function buildApp(options?: BuildAppOptions) {
   await app.register(petitionRoutes);
   await app.register(raceResultRoutes);
   await app.register(leagueRulesetRoutes);
+  await app.register(chatRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 
