@@ -2,7 +2,7 @@
 id: Plan-006
 title: "Expo / React Native Mobile App, Shared SDK, Sign in with Apple & Store Release"
 type: Plan
-status: active
+status: complete
 relationships:
   - target: "ix://squadlogic/squadlogic/ADR-006"
     type: "references"

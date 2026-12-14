@@ -54,9 +54,13 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @squadlogic/shared run build
+      - run: pnpm --filter @squadlogic/shared run lint
+      - run: pnpm --filter @squadlogic/mobile run lint
       - run: pnpm --filter backend run lint
       - run: pnpm --filter frontend run lint
       - run: pnpm --filter infra run lint
+      - run: pnpm run typecheck
       - name: Quoin spec & QA gate validation
         run: |
           npx --yes @agent-ix/quoin@0.40.1 module ensure-defaults
@@ -76,6 +80,12 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Shared SDK build & tests
+        run: |
+          pnpm --filter @squadlogic/shared run build
+          pnpm --filter @squadlogic/shared run test
+      - name: Mobile app tests
+        run: pnpm --filter @squadlogic/mobile run test
       - name: Backend tests (95% coverage)
         run: pnpm --filter backend run test:coverage
       - name: Frontend tests
@@ -144,11 +154,28 @@ jobs:
 
       - name: Deploy Auth & Infra stacks
         working-directory: infra
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          APPLE_CLIENT_ID: ${{ secrets.APPLE_CLIENT_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
         run: |
+          APPLE_ARGS=()
+          if [ -n "$APPLE_CLIENT_ID" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "$APPLE_KEY_ID" ] && [ -n "$APPLE_PRIVATE_KEY" ]; then
+            APPLE_ARGS=(
+              -c "appleClientId=$APPLE_CLIENT_ID"
+              -c "appleTeamId=$APPLE_TEAM_ID"
+              -c "appleKeyId=$APPLE_KEY_ID"
+              -c "applePrivateKey=$APPLE_PRIVATE_KEY"
+            )
+          fi
           npx cdk deploy TeamManager-Auth-dev TeamManager-Infra-dev \
             -c stageName=dev \
-            -c googleClientId=${{ secrets.GOOGLE_CLIENT_ID }} \
-            -c googleClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }} \
+            -c "googleClientId=$GOOGLE_CLIENT_ID" \
+            -c "googleClientSecret=$GOOGLE_CLIENT_SECRET" \
+            "${APPLE_ARGS[@]}" \
             --require-approval never
 
       - name: Fetch stack outputs
@@ -164,6 +191,7 @@ jobs:
           echo "USER_POOL_CLIENT_ID=$(get_output TeamManager-Auth-dev UserPoolClientId)" >> $GITHUB_OUTPUT
           echo "COGNITO_DOMAIN=$(get_output TeamManager-Auth-dev UserPoolDomain)" >> $GITHUB_OUTPUT
           echo "GOOGLE_AUTH_ENABLED=$(get_output TeamManager-Auth-dev GoogleAuthEnabled)" >> $GITHUB_OUTPUT
+          echo "APPLE_AUTH_ENABLED=$(get_output TeamManager-Auth-dev AppleAuthEnabled)" >> $GITHUB_OUTPUT
           echo "API_URL=$(get_output TeamManager-Infra-dev ApiUrl)" >> $GITHUB_OUTPUT
           APP_BASE="${APP_URL%/}"
           echo "REDIRECT_SIGN_IN=${APP_BASE}/auth/callback" >> $GITHUB_OUTPUT
@@ -178,6 +206,7 @@ jobs:
           NEXT_PUBLIC_USER_POOL_CLIENT_ID: ${{ steps.outputs.outputs.USER_POOL_CLIENT_ID }}
           NEXT_PUBLIC_COGNITO_DOMAIN: ${{ steps.outputs.outputs.COGNITO_DOMAIN }}
           NEXT_PUBLIC_GOOGLE_AUTH_ENABLED: ${{ steps.outputs.outputs.GOOGLE_AUTH_ENABLED }}
+          NEXT_PUBLIC_APPLE_AUTH_ENABLED: ${{ steps.outputs.outputs.APPLE_AUTH_ENABLED }}
           NEXT_PUBLIC_REDIRECT_SIGN_IN: ${{ steps.outputs.outputs.REDIRECT_SIGN_IN }}
           NEXT_PUBLIC_REDIRECT_SIGN_OUT: ${{ steps.outputs.outputs.REDIRECT_SIGN_OUT }}
           NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
@@ -263,11 +292,28 @@ jobs:
 
       - name: Deploy Auth & Infra stacks
         working-directory: infra
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          APPLE_CLIENT_ID: ${{ secrets.APPLE_CLIENT_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
         run: |
+          APPLE_ARGS=()
+          if [ -n "$APPLE_CLIENT_ID" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "$APPLE_KEY_ID" ] && [ -n "$APPLE_PRIVATE_KEY" ]; then
+            APPLE_ARGS=(
+              -c "appleClientId=$APPLE_CLIENT_ID"
+              -c "appleTeamId=$APPLE_TEAM_ID"
+              -c "appleKeyId=$APPLE_KEY_ID"
+              -c "applePrivateKey=$APPLE_PRIVATE_KEY"
+            )
+          fi
           npx cdk deploy TeamManager-Auth-prod TeamManager-Infra-prod \
             -c stageName=prod \
-            -c googleClientId=${{ secrets.GOOGLE_CLIENT_ID }} \
-            -c googleClientSecret=${{ secrets.GOOGLE_CLIENT_SECRET }} \
+            -c "googleClientId=$GOOGLE_CLIENT_ID" \
+            -c "googleClientSecret=$GOOGLE_CLIENT_SECRET" \
+            "${APPLE_ARGS[@]}" \
             --require-approval never
 
       - name: Fetch stack outputs
@@ -283,6 +329,7 @@ jobs:
           echo "USER_POOL_CLIENT_ID=$(get_output TeamManager-Auth-prod UserPoolClientId)" >> $GITHUB_OUTPUT
           echo "COGNITO_DOMAIN=$(get_output TeamManager-Auth-prod UserPoolDomain)" >> $GITHUB_OUTPUT
           echo "GOOGLE_AUTH_ENABLED=$(get_output TeamManager-Auth-prod GoogleAuthEnabled)" >> $GITHUB_OUTPUT
+          echo "APPLE_AUTH_ENABLED=$(get_output TeamManager-Auth-prod AppleAuthEnabled)" >> $GITHUB_OUTPUT
           echo "API_URL=$(get_output TeamManager-Infra-prod ApiUrl)" >> $GITHUB_OUTPUT
           APP_BASE="${APP_URL%/}"
           echo "REDIRECT_SIGN_IN=${APP_BASE}/auth/callback" >> $GITHUB_OUTPUT
@@ -297,6 +344,7 @@ jobs:
           NEXT_PUBLIC_USER_POOL_CLIENT_ID: ${{ steps.outputs.outputs.USER_POOL_CLIENT_ID }}
           NEXT_PUBLIC_COGNITO_DOMAIN: ${{ steps.outputs.outputs.COGNITO_DOMAIN }}
           NEXT_PUBLIC_GOOGLE_AUTH_ENABLED: ${{ steps.outputs.outputs.GOOGLE_AUTH_ENABLED }}
+          NEXT_PUBLIC_APPLE_AUTH_ENABLED: ${{ steps.outputs.outputs.APPLE_AUTH_ENABLED }}
           NEXT_PUBLIC_REDIRECT_SIGN_IN: ${{ steps.outputs.outputs.REDIRECT_SIGN_IN }}
           NEXT_PUBLIC_REDIRECT_SIGN_OUT: ${{ steps.outputs.outputs.REDIRECT_SIGN_OUT }}
           NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}

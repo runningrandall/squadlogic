@@ -15,6 +15,14 @@ if printf '%s\n' "$STAGED" | grep -q '^infra/'; then
   pnpm --filter infra run lint
   RAN=1
 fi
+if printf '%s\n' "$STAGED" | grep -q '^packages/shared/'; then
+  pnpm --filter @squadlogic/shared run lint
+  RAN=1
+fi
+if printf '%s\n' "$STAGED" | grep -q '^mobile/'; then
+  pnpm --filter @squadlogic/mobile run lint
+  RAN=1
+fi
 
 if [ "$RAN" -eq 0 ]; then
   echo "pre-commit: no workspace code staged, skipping ESLint."
