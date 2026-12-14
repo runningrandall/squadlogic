@@ -9,7 +9,7 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
-    "typecheck": "pnpm --filter backend exec tsc --noEmit && pnpm --filter frontend exec tsc --noEmit --incremental false && pnpm --filter infra exec tsc --noEmit",
+    "typecheck": "pnpm --filter @squadlogic/shared exec tsc --noEmit && pnpm --filter backend exec tsc --noEmit && pnpm --filter frontend exec tsc --noEmit --incremental false && pnpm --filter infra exec tsc --noEmit",
     "quoin:validate": "quoin validate --strict",
     "quoin:matrix": "quoin matrix",
     "check": "pnpm lint && pnpm typecheck && pnpm quoin:validate",

@@ -9,6 +9,7 @@ import {
   GoogleAuthButton,
   PENDING_INVITE_STORAGE_KEY,
 } from '@/components/google-auth-button';
+import { AppleAuthButton } from '@/components/apple-auth-button';
 import { Alert, BrandMark, Button } from '@/components/ui';
 
 function LoginForm() {
@@ -191,6 +192,8 @@ function LoginForm() {
     );
   }
 
+  const showAppleAuth = process.env.NEXT_PUBLIC_APPLE_AUTH_ENABLED === 'true';
+
   const signupHref = inviteCode
     ? `/signup?invite=${encodeURIComponent(inviteCode)}`
     : '/signup';
@@ -205,8 +208,12 @@ function LoginForm() {
       </h1>
       <p className="text-center text-sm text-[var(--sl-ink-muted)] mb-6">
         {inviteCode
-          ? `Sign in with Google or email to accept invite ${inviteCode.toUpperCase()}`
-          : 'One-click Google sign-in or use your email'}
+          ? showAppleAuth
+            ? `Sign in with Google, Apple, or email to accept invite ${inviteCode.toUpperCase()}`
+            : `Sign in with Google or email to accept invite ${inviteCode.toUpperCase()}`
+          : showAppleAuth
+            ? 'Continue with Google, Apple, or your email'
+            : 'One-click Google sign-in or use your email'}
       </p>
 
       {error && (
@@ -215,11 +222,20 @@ function LoginForm() {
         </Alert>
       )}
 
-      <GoogleAuthButton
-        label="Continue with Google"
-        inviteCode={inviteCode}
-        onError={setError}
-      />
+      <div className="space-y-3">
+        <GoogleAuthButton
+          label="Continue with Google"
+          inviteCode={inviteCode}
+          onError={setError}
+        />
+        {showAppleAuth && (
+          <AppleAuthButton
+            label="Continue with Apple"
+            inviteCode={inviteCode}
+            onError={setError}
+          />
+        )}
+      </div>
 
       <div className="my-6 relative">
         <div className="absolute inset-0 flex items-center">

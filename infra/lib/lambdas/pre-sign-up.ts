@@ -1,10 +1,10 @@
 /**
  * Pre Sign-Up Lambda trigger for Amazon Cognito.
  *
- * When a user signs in via an external identity provider (e.g. Google) and a
- * native Cognito user already exists with the same verified email address,
- * automatically links the external provider to the existing Cognito user so
- * they keep their organizationId, teamId, and Cognito role groups.
+ * When a user signs in via an external identity provider (e.g. Google or Sign in
+ * with Apple) and a native Cognito user already exists with the same verified
+ * email address, automatically links the external provider to the existing
+ * Cognito user so they keep their organizationId, teamId, and Cognito role groups.
  */
 import {
   AdminLinkProviderForUserCommand,
@@ -20,6 +20,7 @@ const PROVIDER_NAME_MAP: Record<string, string> = {
   facebook: 'Facebook',
   loginwithamazon: 'LoginWithAmazon',
   signinwithapple: 'SignInWithApple',
+  apple: 'SignInWithApple',
 };
 
 export interface PreSignUpEvent {
@@ -56,6 +57,10 @@ export const handler = async (
   event: PreSignUpEvent,
 ): Promise<PreSignUpEvent> => {
   if (event.triggerSource !== 'PreSignUp_ExternalProvider') {
+    return event;
+  }
+
+  if (event.request.userAttributes?.email_verified === 'false') {
     return event;
   }
 

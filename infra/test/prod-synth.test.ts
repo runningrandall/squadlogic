@@ -1,6 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
-import { AuthStack } from '../lib/auth-stack.js';
+import { Template, Match } from 'aws-cdk-lib/assertions';
+import { AuthStack, buildOAuthUrls } from '../lib/auth-stack.js';
 import { InfraStack } from '../lib/infra-stack.js';
 import { FrontendStack } from '../lib/frontend-stack.js';
 
@@ -31,25 +31,7 @@ function synthesizeStage(stageName: 'dev' | 'prod'): StageTemplates {
   const appDomain =
     stageName === 'prod' ? domainName : `${stageName}.${domainName}`;
 
-  const callbackUrls =
-    stageName === 'prod'
-      ? [`https://${appDomain}/auth/callback`, `https://${appDomain}/`]
-      : [
-          `https://${appDomain}/auth/callback`,
-          `https://${appDomain}/`,
-          'http://localhost:3000/auth/callback',
-          'http://localhost:3000/',
-        ];
-
-  const logoutUrls =
-    stageName === 'prod'
-      ? [`https://${appDomain}/login`, `https://${appDomain}/`]
-      : [
-          `https://${appDomain}/login`,
-          `https://${appDomain}/`,
-          'http://localhost:3000/login',
-          'http://localhost:3000/',
-        ];
+  const { callbackUrls, logoutUrls } = buildOAuthUrls(stageName, domainName);
 
   const tags: Record<string, string> = {
     project: 'team-manager',
@@ -304,6 +286,15 @@ describe('Cross-stage CDK synthesis & prod isolation (dev vs prod)', () => {
     expect(devBuckets.length).toBeGreaterThanOrEqual(3);
     for (const bucket of devBuckets) {
       expect(bucket.DeletionPolicy).toBe('Delete');
+    }
+  });
+
+  test('both dev and prod Cognito clients register mobile deep-link OAuth callback and logout URLs', () => {
+    for (const stage of [dev, prod]) {
+      stage.auth.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+        CallbackURLs: Match.arrayWith(['squadlogic://auth/callback']),
+        LogoutURLs: Match.arrayWith(['squadlogic://login']),
+      });
     }
   });
 });

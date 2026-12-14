@@ -125,6 +125,7 @@ export interface AuthContextType {
   refreshMemberships: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ nextStep: string }>;
   signInWithGoogle: () => Promise<void>;
+  signInWithApple: () => Promise<void>;
   confirmNewPassword: (newPassword: string) => Promise<{ nextStep: string }>;
   signUp: (email: string, password: string, fullName?: string) => Promise<void>;
   confirmSignUp: (email: string, code: string) => Promise<void>;
@@ -461,6 +462,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await amplifySignInWithRedirect({ provider: 'Google' });
   }, []);
 
+  const handleSignInWithApple = useCallback(async () => {
+    await amplifySignInWithRedirect({ provider: 'Apple' });
+  }, []);
+
   const handleConfirmNewPassword = useCallback(
     async (newPassword: string) => {
       const result = await amplifyConfirmSignIn({
@@ -547,6 +552,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshMemberships,
         signIn: handleSignIn,
         signInWithGoogle: handleSignInWithGoogle,
+        signInWithApple: handleSignInWithApple,
         confirmNewPassword: handleConfirmNewPassword,
         signUp: handleSignUp,
         confirmSignUp: handleConfirmSignUp,

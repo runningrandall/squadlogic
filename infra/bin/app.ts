@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import * as cdk from 'aws-cdk-lib';
-import { AuthStack } from '../lib/auth-stack.js';
+import { AuthStack, buildOAuthUrls } from '../lib/auth-stack.js';
 import { InfraStack } from '../lib/infra-stack.js';
 import { FrontendStack } from '../lib/frontend-stack.js';
 
@@ -20,25 +20,7 @@ const tags: Record<string, string> = {
 const apiDomain = stageName === 'prod' ? `api.${domainName}` : `api-${stageName}.${domainName}`;
 const appDomain = stageName === 'prod' ? domainName : `${stageName}.${domainName}`;
 
-const callbackUrls =
-  stageName === 'prod'
-    ? [`https://${appDomain}/auth/callback`, `https://${appDomain}/`]
-    : [
-        `https://${appDomain}/auth/callback`,
-        `https://${appDomain}/`,
-        'http://localhost:3000/auth/callback',
-        'http://localhost:3000/',
-      ];
-
-const logoutUrls =
-  stageName === 'prod'
-    ? [`https://${appDomain}/login`, `https://${appDomain}/`]
-    : [
-        `https://${appDomain}/login`,
-        `https://${appDomain}/`,
-        'http://localhost:3000/login',
-        'http://localhost:3000/',
-      ];
+const { callbackUrls, logoutUrls } = buildOAuthUrls(stageName, domainName);
 
 const authStack = new AuthStack(app, `TeamManager-Auth-${stageName}`, {
   stageName,
