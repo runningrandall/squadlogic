@@ -5,6 +5,7 @@ import {
   mapStaffRoleToCoachRoleType,
   mapStaffRoleToTeamMemberRole,
   normalizeInvitation,
+  type CreateFamilyInvitationDto,
   type CreateInvitationDto,
   type CreateOnboardingOrgDto,
   type InvitableOrgRole,
@@ -17,15 +18,18 @@ import {
   type StaffInvitableRole,
 } from '../domain/invitation.js';
 import type { Organization } from '../domain/organization.js';
+import { computeAgeYears } from '../domain/strava-sync.js';
 import type { Team } from '../domain/team.js';
 import type { TeamMember } from '../domain/team-member.js';
 import {
   getHighestOrgRole,
   getHighestRole,
   getTeamCapabilityRank,
+  isFamilyTeamRole,
   isOrgWideRole,
   isStaffTeamRole,
   ROLE_PRIORITY,
+  type FamilyTeamRole,
   type OrgRole,
   type StaffTeamRole,
   type TeamAccessRole,
@@ -44,15 +48,20 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  UnprocessableEntityError,
   ValidationError,
 } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
+import type { AthleteRepository } from '../ports/athlete-repository.js';
 import type { CoachRepository } from '../ports/coach-repository.js';
 import type { EmailGatewayPort } from '../ports/email-gateway-port.js';
 import type { EventPublisher } from '../ports/event-publisher.js';
 import type { IdentityProviderPort } from '../ports/identity-provider.js';
 import type {
+  AtomicAthleteUserLinkAction,
   AtomicCoachAction,
+  AtomicFamilyTeamAccessUpsert,
+  AtomicGuardianLinkUpsert,
   AtomicTeamMemberUpsert,
   AtomicUserTeamAccessUpsert,
   InvitationRepository,
@@ -81,6 +90,24 @@ const INVITE_AUTHORITY_ROLES: ReadonlySet<string> = new Set([
   ...ORG_INVITATION_ADMIN_ROLES,
   ...TEAM_INVITATION_ADMIN_ROLES,
 ]);
+
+export const COPPA_MINIMUM_AGE = 13;
+export const COPPA_UNDER_13_ERROR_CODE = 'COPPA_UNDER_13';
+export const COPPA_UNDER_13_MESSAGE =
+  'Athletes under 13 cannot hold direct accounts under COPPA. Invite a Parent/Guardian instead.';
+
+export function assertCoppaAthleteEligible(
+  dateOfBirth: string | null | undefined,
+  now: Date = new Date(),
+): void {
+  const age = computeAgeYears(dateOfBirth, now);
+  if (age === null || age < COPPA_MINIMUM_AGE) {
+    throw new UnprocessableEntityError(
+      COPPA_UNDER_13_MESSAGE,
+      COPPA_UNDER_13_ERROR_CODE,
+    );
+  }
+}
 
 function generateInviteCode(): string {
   const bytes = randomBytes(8);
@@ -181,6 +208,13 @@ export function canManageInvitation(
     return false;
   }
 
+  if (normalized.familyRole && normalized.teamId) {
+    const callerRoleOnTeam = callerAccess.resolveRole(normalized.teamId);
+    return Boolean(
+      callerRoleOnTeam && TEAM_INVITATION_ADMIN_ROLES.has(callerRoleOnTeam),
+    );
+  }
+
   if (normalized.teamAssignments.length === 0) {
     return false;
   }
@@ -236,6 +270,8 @@ export interface JoinOrgResult {
   teamId?: string;
   teamName?: string;
   role: InvitableRole;
+  familyRole?: FamilyTeamRole;
+  linkedAthleteIds?: string[];
   teamAssignments: InvitationTeamAssignment[];
 }
 
@@ -262,6 +298,17 @@ export function buildInvitationEmailContent(
   }
   for (const assignment of invitation.teamAssignments) {
     assignmentLines.push(`Team "${assignment.teamName}": ${assignment.role}`);
+  }
+  if (invitation.familyRole) {
+    const roleLabel =
+      invitation.familyRole === 'Parent'
+        ? 'Parent / Guardian'
+        : 'Athlete (13+)';
+    assignmentLines.push(
+      invitation.teamName
+        ? `Team "${invitation.teamName}": ${roleLabel}`
+        : `Role: ${roleLabel}`,
+    );
   }
   if (assignmentLines.length === 0) {
     assignmentLines.push(`Role: ${invitation.role}`);
@@ -337,6 +384,7 @@ export class OnboardingService {
     private readonly userTeamAccessRepository?: UserTeamAccessRepository,
     private readonly emailGateway?: EmailGatewayPort,
     private readonly orgSecretsPort?: Pick<OrgSecretsPort, 'getSecrets'>,
+    private readonly athleteRepository?: AthleteRepository,
   ) {}
 
   async getStatus(ctx: OnboardingUserContext): Promise<OnboardingStatus> {
@@ -564,6 +612,18 @@ export class OnboardingService {
       throw new ValidationError('This invitation has reached its maximum uses');
     }
 
+    if (isFamilyTeamRole(normalized.familyRole)) {
+      return this.acceptFamilyInvitation(
+        ctx,
+        invitation,
+        normalized,
+        normalized.familyRole,
+        existingAccessRows,
+        nowMs,
+        nowIso,
+      );
+    }
+
     const coachAction = await this.resolveCoachAction(
       invitation.organizationId,
       ctx,
@@ -781,6 +841,236 @@ export class OnboardingService {
     };
   }
 
+  async createFamilyInvitation(
+    organizationId: string,
+    teamId: string,
+    inviterUserId: string,
+    dto: CreateFamilyInvitationDto,
+    callerAccess: TeamAccessContext,
+  ): Promise<CreateInvitationResult> {
+    const callerRoleOnTeam = callerAccess.resolveRole(teamId);
+    if (!callerRoleOnTeam || !INVITE_AUTHORITY_ROLES.has(callerRoleOnTeam)) {
+      throw new ForbiddenError(
+        `You do not have permission to create family invitations for team ${teamId}`,
+      );
+    }
+
+    const team = await this.teamRepository.getById(organizationId, teamId);
+    if (!team) {
+      throw new NotFoundError(`Team ${teamId} not found`);
+    }
+
+    const teamMembers = await this.loadAllTeamMembersForTeam(
+      organizationId,
+      teamId,
+    );
+    const activeTeamAthleteIds = new Set(
+      teamMembers
+        .filter((tm) => tm.memberType === 'athlete' && tm.status === 'active')
+        .map((tm) => tm.memberId),
+    );
+
+    for (const athleteId of dto.athleteIds) {
+      if (!activeTeamAthleteIds.has(athleteId)) {
+        throw new ValidationError(
+          `Athlete ${athleteId} is not an active member of team ${teamId}`,
+        );
+      }
+
+      const athlete = this.athleteRepository
+        ? await this.athleteRepository.getById(organizationId, athleteId)
+        : null;
+      if (!athlete) {
+        throw new NotFoundError(`Athlete ${athleteId} not found`);
+      }
+
+      if (dto.familyRole === 'Athlete') {
+        assertCoppaAthleteEligible(athlete.dateOfBirth);
+      }
+    }
+
+    const org = await this.organizationRepository.getById(organizationId);
+    const organizationName = org?.name ?? 'SquadLogic Organization';
+    const code = await this.generateUniqueInviteCode();
+    const expiresAt = new Date(
+      Date.now() + dto.expiresInDays * 24 * 60 * 60 * 1000,
+    ).toISOString();
+
+    const invitation = await this.invitationRepository.create({
+      invitationId: randomUUID(),
+      organizationId,
+      organizationName,
+      teamId,
+      teamName: team.name,
+      familyRole: dto.familyRole,
+      linkedAthleteIds: dto.athleteIds,
+      email: dto.email,
+      code,
+      role: dto.familyRole,
+      status: 'pending',
+      maxUses: 1,
+      useCount: 0,
+      invitedByUserId: inviterUserId,
+      expiresAt,
+    });
+
+    const normalized = normalizeInvitation(invitation);
+
+    await this.eventPublisher.publish('InvitationCreated', {
+      organizationId,
+      invitationId: normalized.invitationId,
+      role: normalized.role,
+      familyRole: dto.familyRole,
+      teamId,
+      linkedAthleteIds: dto.athleteIds,
+    });
+
+    const delivery = await this.trySendInvitationEmail(
+      organizationId,
+      normalized,
+    );
+    return {
+      ...normalized,
+      emailSent: delivery.emailSent,
+      ...(delivery.emailError ? { emailError: delivery.emailError } : {}),
+    };
+  }
+
+  private async acceptFamilyInvitation(
+    ctx: OnboardingUserContext,
+    invitation: Invitation,
+    normalized: NormalizedInvitation,
+    familyRole: FamilyTeamRole,
+    existingAccessRows: UserTeamAccess[],
+    nowMs: number,
+    nowIso: string,
+  ): Promise<JoinOrgResult> {
+    const teamId = normalized.teamId;
+    const linkedAthleteIds = normalized.linkedAthleteIds ?? [];
+    if (!teamId || linkedAthleteIds.length === 0) {
+      throw new ValidationError(
+        'Family invitation is missing team or linked athlete information',
+      );
+    }
+
+    let guardianLinks: AtomicGuardianLinkUpsert[] | undefined;
+    let athleteLink: AtomicAthleteUserLinkAction | undefined;
+
+    if (familyRole === 'Athlete') {
+      if (linkedAthleteIds.length !== 1) {
+        throw new ValidationError(
+          'Athlete invitation must link exactly one athlete',
+        );
+      }
+
+      const targetAthleteId = linkedAthleteIds[0]!;
+      const athlete = this.athleteRepository
+        ? await this.athleteRepository.getById(
+            invitation.organizationId,
+            targetAthleteId,
+          )
+        : null;
+
+      // Fail-closed COPPA 13+ re-verification at acceptance time (FR-026-AC-3)
+      assertCoppaAthleteEligible(athlete?.dateOfBirth, new Date(nowMs));
+
+      if (athlete?.userId && athlete.userId !== ctx.userId) {
+        throw new ConflictError(
+          'This athlete profile is already linked to another user account',
+        );
+      }
+
+      athleteLink = {
+        organizationId: invitation.organizationId,
+        athleteId: targetAthleteId,
+        userId: ctx.userId,
+      };
+    } else {
+      guardianLinks = linkedAthleteIds.map((athleteId) => ({
+        organizationId: invitation.organizationId,
+        parentUserId: ctx.userId,
+        athleteId,
+        relationship: 'parent' as const,
+      }));
+    }
+
+    const existingTeamRow = existingAccessRows.find(
+      (row) => row.teamId === teamId,
+    );
+    const effectiveRole: TeamAccessRole =
+      existingTeamRow &&
+      existingTeamRow.status === 'active' &&
+      getTeamCapabilityRank(existingTeamRow.role) <
+        getTeamCapabilityRank(familyRole)
+        ? existingTeamRow.role
+        : familyRole;
+
+    const teamAccess: AtomicFamilyTeamAccessUpsert = {
+      organizationId: invitation.organizationId,
+      userId: ctx.userId,
+      teamId,
+      role: effectiveRole,
+      ...(existingTeamRow?.linkedCoachId
+        ? { linkedCoachId: existingTeamRow.linkedCoachId }
+        : {}),
+    };
+
+    const newUseCount = invitation.useCount + 1;
+    const newStatus = newUseCount >= invitation.maxUses ? 'accepted' : 'pending';
+
+    if (this.invitationRepository.acceptFamilyAtomically) {
+      await this.invitationRepository.acceptFamilyAtomically({
+        organizationId: invitation.organizationId,
+        invitationId: invitation.invitationId,
+        userId: ctx.userId,
+        expectedUseCount: invitation.useCount,
+        newUseCount,
+        newStatus,
+        nowIso,
+        teamAccess,
+        guardianLinks,
+        athleteLink,
+      });
+    } else {
+      await this.invitationRepository.recordAcceptance(
+        invitation.organizationId,
+        invitation.invitationId,
+        ctx.userId,
+        newUseCount,
+        newStatus,
+      );
+    }
+
+    await this.reconcileCognitoForAcceptance(
+      ctx,
+      normalized,
+      existingAccessRows,
+      [teamAccess],
+    );
+
+    try {
+      await this.eventPublisher.publish('InvitationAccepted', {
+        organizationId: invitation.organizationId,
+        invitationId: invitation.invitationId,
+        userId: ctx.userId,
+        role: normalized.role,
+        familyRole,
+        teamId,
+        linkedAthleteIds,
+        teamAssignments: [],
+      });
+    } catch (error) {
+      logger.error('Failed to publish InvitationAccepted event', {
+        error,
+        organizationId: invitation.organizationId,
+        invitationId: invitation.invitationId,
+        userId: ctx.userId,
+      });
+    }
+
+    return this.buildJoinResult(normalized);
+  }
+
   async resendInvitationEmail(
     organizationId: string,
     invitationId: string,
@@ -918,6 +1208,27 @@ export class OnboardingService {
     do {
       const page = await this.coachRepository.listByOrganization(
         organizationId,
+        { limit: 100, cursor },
+      );
+      all.push(...page.items);
+      cursor = page.cursor;
+    } while (cursor);
+    return all;
+  }
+
+  private async loadAllTeamMembersForTeam(
+    organizationId: string,
+    teamId: string,
+  ): Promise<TeamMember[]> {
+    if (!this.teamMemberRepository) {
+      return [];
+    }
+    const all: TeamMember[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.teamMemberRepository.listByTeam(
+        organizationId,
+        teamId,
         { limit: 100, cursor },
       );
       all.push(...page.items);
@@ -1123,7 +1434,7 @@ export class OnboardingService {
     ctx: OnboardingUserContext,
     normalized: NormalizedInvitation,
     existingAccessRows: UserTeamAccess[],
-    newTeamAccesses: AtomicUserTeamAccessUpsert[],
+    newTeamAccesses: ReadonlyArray<{ teamId: string; role: TeamAccessRole }>,
   ): Promise<void> {
     const activeTeams = new Map<string, TeamAccessRole>();
     for (const row of existingAccessRows) {
@@ -1139,6 +1450,9 @@ export class OnboardingService {
       for (const assignment of normalized.teamAssignments) {
         activeTeams.set(assignment.teamId, assignment.role);
       }
+    }
+    if (activeTeams.size === 0 && normalized.familyRole && normalized.teamId) {
+      activeTeams.set(normalized.teamId, normalized.familyRole);
     }
 
     const callerGroups =
@@ -1159,8 +1473,16 @@ export class OnboardingService {
         ? getHighestOrgRole(orgRoleCandidates)
         : undefined;
 
+    const existingSameOrgHighestRole =
+      ctx.organizationId === normalized.organizationId &&
+      normalized.familyRole &&
+      callerGroups.length > 0
+        ? getHighestRole(callerGroups)
+        : undefined;
+
     const allEffectiveRoles: string[] = [
       ...(finalOrgRole ? [finalOrgRole] : []),
+      ...(existingSameOrgHighestRole ? [existingSameOrgHighestRole] : []),
       ...activeTeams.values(),
     ];
     const highestEffectiveRole: UserRole =
@@ -1202,8 +1524,12 @@ export class OnboardingService {
           }
 
           if (secrets.teamsById) {
-            for (const assignment of invitation.teamAssignments) {
-              const teamSes = secrets.teamsById[assignment.teamId]?.sesEmail;
+            const targetTeamIds = [
+              ...invitation.teamAssignments.map((a) => a.teamId),
+              ...(invitation.teamId ? [invitation.teamId] : []),
+            ];
+            for (const targetTeamId of targetTeamIds) {
+              const teamSes = secrets.teamsById[targetTeamId]?.sesEmail;
               const teamSender = teamSes?.senderEmail?.trim();
               if (teamSender) {
                 return {
@@ -1307,6 +1633,10 @@ export class OnboardingService {
       ...(normalized.teamId ? { teamId: normalized.teamId } : {}),
       ...(normalized.teamName ? { teamName: normalized.teamName } : {}),
       role: normalized.role,
+      ...(normalized.familyRole ? { familyRole: normalized.familyRole } : {}),
+      ...(normalized.linkedAthleteIds
+        ? { linkedAthleteIds: normalized.linkedAthleteIds }
+        : {}),
       teamAssignments: normalized.teamAssignments,
     };
   }

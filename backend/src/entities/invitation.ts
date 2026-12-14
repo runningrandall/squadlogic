@@ -54,6 +54,17 @@ export const InvitationEntity = new Entity(
         },
         required: false,
       },
+      familyRole: {
+        type: ['Parent', 'Athlete'] as const,
+        required: false,
+      },
+      linkedAthleteIds: {
+        type: 'list',
+        items: {
+          type: 'string',
+        },
+        required: false,
+      },
       email: {
         type: 'string',
         required: false,
@@ -71,6 +82,7 @@ export const InvitationEntity = new Entity(
           'TeamManager',
           'RideLeader',
           'TeamUser',
+          'Parent',
           'Athlete',
         ] as const,
         required: true,
