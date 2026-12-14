@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["app.config.ts", "app", "src"],
+  "exclude": ["src/**/*.test.ts", "src/**/__tests__", "src/test-utils", "dist", "node_modules"]
+}

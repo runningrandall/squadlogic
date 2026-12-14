@@ -2,7 +2,7 @@
 id: Task-004
 title: "FR-030 — Role-aware mobile screens (Chat, Schedule, Trailhead, Lap Tapper, Account)"
 type: Task
-status: todo
+status: done
 track: C
 priority: P0
 relationships:

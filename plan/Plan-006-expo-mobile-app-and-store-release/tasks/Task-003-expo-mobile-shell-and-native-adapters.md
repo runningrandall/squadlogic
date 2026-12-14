@@ -2,7 +2,7 @@
 id: Task-003
 title: "FR-030 — Expo mobile shell, native adapters (Offline/Face ID/Push/Haptics) & OAuth"
 type: Task
-status: todo
+status: done
 track: C
 priority: P0
 relationships:

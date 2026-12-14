@@ -1,0 +1,28 @@
+{
+  "name": "@squadlogic/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "expo-router/entry",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "lint": "eslint app.config.ts app/ src/",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "start": "expo start",
+    "ios": "expo run:ios",
+    "android": "expo run:android"
+  },
+  "dependencies": {
+    "@squadlogic/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^3.0.5",
+    "eslint": "^9.19.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^3.0.5"
+  }
+}
