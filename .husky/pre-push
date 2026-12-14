@@ -27,6 +27,16 @@ if printf '%s\n' "$CHANGED" | grep -q '^infra/'; then
   pnpm --filter infra run test
   RAN=1
 fi
+if printf '%s\n' "$CHANGED" | grep -q '^packages/shared/'; then
+  pnpm --filter @squadlogic/shared run build
+  pnpm --filter @squadlogic/shared run test
+  RAN=1
+fi
+if printf '%s\n' "$CHANGED" | grep -q '^mobile/'; then
+  pnpm --filter @squadlogic/shared run build
+  pnpm --filter @squadlogic/mobile run test
+  RAN=1
+fi
 
 if [ "$RAN" -eq 0 ]; then
   echo "pre-push: no workspace code changed since origin/main, skipping unit tests (CI runs full suite)."

@@ -2,7 +2,7 @@
 id: Task-005
 title: "FR-031 — EAS Build & Submit CI pipeline, CI integration & store release runbook"
 type: Task
-status: todo
+status: done
 track: D
 priority: P0
 relationships:
