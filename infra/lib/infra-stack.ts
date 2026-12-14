@@ -315,12 +315,16 @@ export class InfraStack extends cdk.Stack {
     new events.Rule(this, 'TeamsSyncRule', {
       eventBus: this.eventBus,
       ruleName: `TeamManager-TeamsSync-${stageName}`,
-      description: 'Routes practice, weather, attendance, and ride-group events to Microsoft Teams sync queue',
+      description: 'Routes practice, weather, attendance, ride-group, announcement, and chat events to async notifications/sync queue',
       eventPattern: {
         source: ['squadlogic.api'],
         detailType: [
           'PracticePublished',
           'WeatherAlertIssued',
+          'PracticeWeatherChanged',
+          'PracticeCancelled',
+          'UrgentAnnouncement',
+          'ChatMessagePosted',
           'AttendanceSynced',
           'RideGroupPlacementChanged',
           'WeeklySummaryGenerated',

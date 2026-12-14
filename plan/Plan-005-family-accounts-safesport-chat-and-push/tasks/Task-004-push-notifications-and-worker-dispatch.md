@@ -2,7 +2,7 @@
 id: Task-004
 title: "FR-028 — Push notification device registry, preferences, worker dispatch & account UI"
 type: Task
-status: todo
+status: done
 track: D
 priority: P0
 relationships:

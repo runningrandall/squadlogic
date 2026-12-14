@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ApiError, api } from '@/lib/api';
@@ -23,9 +23,65 @@ import {
   ThemeSelector,
 } from '@/components/ui';
 
+interface NotificationPreferences {
+  weatherAlerts: boolean;
+  practiceChanges: boolean;
+  urgentAnnouncements: boolean;
+  chatMessages: boolean;
+}
+
+type NotificationPreferenceKey = keyof NotificationPreferences;
+
+const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  weatherAlerts: true,
+  practiceChanges: true,
+  urgentAnnouncements: true,
+  chatMessages: true,
+};
+
+const NOTIFICATION_TOGGLES: ReadonlyArray<{
+  key: NotificationPreferenceKey;
+  id: string;
+  label: string;
+  description: string;
+}> = [
+  {
+    key: 'weatherAlerts',
+    id: 'pref-weather-alerts',
+    label: 'Weather Alerts',
+    description: 'Lightning delays, severe weather advisories, and trail safety alerts.',
+  },
+  {
+    key: 'practiceChanges',
+    id: 'pref-practice-changes',
+    label: 'Practice Schedule Changes',
+    description: 'Practice cancellations, schedule shifts, and trailhead updates.',
+  },
+  {
+    key: 'urgentAnnouncements',
+    id: 'pref-urgent-announcements',
+    label: 'Urgent Announcements',
+    description: 'Time-sensitive notices from coaches and team directors.',
+  },
+  {
+    key: 'chatMessages',
+    id: 'pref-chat-messages',
+    label: 'Team Chat Messages',
+    description: 'New messages in team channels and supervised family threads.',
+  },
+];
+
 export default function AccountSettingsPage() {
   const router = useRouter();
   const { user, organizationId, orgRole, teamMemberships, signOut } = useAuth();
+
+  const [prefs, setPrefs] = useState<NotificationPreferences>(
+    DEFAULT_NOTIFICATION_PREFERENCES,
+  );
+  const [isLoadingPrefs, setIsLoadingPrefs] = useState(true);
+  const [isSavingPrefs, setIsSavingPrefs] = useState(false);
+  const [prefsSaved, setPrefsSaved] = useState(false);
+  const [prefsError, setPrefsError] = useState('');
 
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [confirmationText, setConfirmationText] = useState('');
@@ -33,6 +89,84 @@ export default function AccountSettingsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const effectiveOrgId = organizationId ?? user?.organizationId ?? null;
+
+  useEffect(() => {
+    if (!effectiveOrgId) {
+      setIsLoadingPrefs(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingPrefs(true);
+    setPrefsError('');
+
+    api
+      .get<NotificationPreferences>('/me/notification-preferences')
+      .then((loaded) => {
+        if (cancelled) return;
+        setPrefs({
+          weatherAlerts: loaded.weatherAlerts,
+          practiceChanges: loaded.practiceChanges,
+          urgentAnnouncements: loaded.urgentAnnouncements,
+          chatMessages: loaded.chatMessages,
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setPrefsError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load notification preferences right now.',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingPrefs(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveOrgId]);
+
+  async function handleTogglePreference(key: NotificationPreferenceKey) {
+    if (isLoadingPrefs || isSavingPrefs) return;
+
+    const previous = prefs;
+    const next: NotificationPreferences = {
+      ...prefs,
+      [key]: !prefs[key],
+    };
+
+    setPrefs(next);
+    setPrefsError('');
+    setPrefsSaved(false);
+    setIsSavingPrefs(true);
+
+    try {
+      const saved = await api.put<NotificationPreferences>(
+        '/me/notification-preferences',
+        next,
+      );
+      setPrefs({
+        weatherAlerts: saved?.weatherAlerts ?? next.weatherAlerts,
+        practiceChanges: saved?.practiceChanges ?? next.practiceChanges,
+        urgentAnnouncements: saved?.urgentAnnouncements ?? next.urgentAnnouncements,
+        chatMessages: saved?.chatMessages ?? next.chatMessages,
+      });
+      setPrefsSaved(true);
+    } catch (err) {
+      setPrefs(previous);
+      setPrefsError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to save notification preferences right now.',
+      );
+    } finally {
+      setIsSavingPrefs(false);
+    }
+  }
 
   function openDeleteModal() {
     setDeleteError('');
@@ -94,7 +228,7 @@ export default function AccountSettingsPage() {
         scopeLabel="Account"
         scopeTone="pine"
         title="Account Settings"
-        subtitle="Manage your SquadLogic profile, appearance preference, legal documents, and account lifecycle."
+        subtitle="Manage your SquadLogic profile, appearance, notifications, legal documents, and account lifecycle."
       />
 
       {/* Profile & Organization Access */}
@@ -180,6 +314,59 @@ export default function AccountSettingsPage() {
         </CardHeader>
         <CardContent>
           <ThemeSelector />
+        </CardContent>
+      </Card>
+
+      {/* Push Notification Preferences (FR-028-AC-4) */}
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>Notifications</CardTitle>
+            <CardDescription>
+              Choose which push alerts SquadLogic sends to your registered mobile and web devices.
+            </CardDescription>
+          </div>
+          {isSavingPrefs && <Badge tone="sandstone">Saving...</Badge>}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {prefsError && <Alert variant="danger">{prefsError}</Alert>}
+          {prefsSaved && (
+            <Alert variant="success">Notification preferences saved.</Alert>
+          )}
+
+          <div
+            className="divide-y divide-[var(--sl-border)] rounded-lg border border-[var(--sl-border)] bg-[var(--sl-surface-subtle)]/40"
+            style={{ accentColor: 'var(--sl-pine)' }}
+          >
+            {NOTIFICATION_TOGGLES.map((item) => (
+              <div
+                key={item.key}
+                className="flex items-center justify-between gap-4 px-4 py-3.5 min-h-[56px]"
+              >
+                <div className="min-w-0">
+                  <label
+                    htmlFor={item.id}
+                    className="block text-sm font-semibold text-[var(--sl-ink)] cursor-pointer"
+                  >
+                    {item.label}
+                  </label>
+                  <p className="text-xs text-[var(--sl-ink-muted)] mt-0.5">
+                    {item.description}
+                  </p>
+                </div>
+                <input
+                  id={item.id}
+                  type="checkbox"
+                  role="switch"
+                  aria-checked={prefs[item.key]}
+                  checked={prefs[item.key]}
+                  disabled={isLoadingPrefs || isSavingPrefs}
+                  onChange={() => void handleTogglePreference(item.key)}
+                  className="brand-switch h-5 w-9 shrink-0 rounded-full cursor-pointer disabled:opacity-50"
+                />
+              </div>
+            ))}
+          </div>
         </CardContent>
       </Card>
 
