@@ -155,6 +155,7 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 - **[ADR-003](decisions/ADR-003-offline-first-trailhead-pwa.md)**: Offline-first Next.js PWA with IndexedDB queues instead of native mobile apps.
 - **[ADR-004](decisions/ADR-004-multi-team-membership-and-workspace-routing.md)**: Team-scoped workspace routing (`/teams/[teamId]/*`) and DynamoDB-backed per-team authorization (`UserTeamAccessEntity`).
 - **[ADR-005](decisions/ADR-005-family-accounts-safesport-chat-and-push.md)**: Additive `Parent` and COPPA-gated `13+ Athlete` accounts, SafeSport zero-1:1-DM threaded chat, and serverless EventBridge push notification dispatch.
+- **[ADR-006](decisions/ADR-006-expo-mobile-app-and-store-distribution.md)**: Expo / React Native mobile app (`@squadlogic/mobile`), shared TypeScript SDK (`@squadlogic/shared`), Sign in with Apple, and EAS App Store / Google Play distribution.
 
 ---
 
@@ -214,6 +215,9 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 | FR-026 | Parent & COPPA-gated 13+ Athlete accounts, guardian links, and family onboarding | behavioral | [FR-026](functional/FR-026-family-and-13plus-athlete-accounts.md) |
 | FR-027 | SafeSport threaded team chat, supervised two-deep threads, and Apple 1.2 moderation | behavioral | [FR-027](functional/FR-027-safesport-threaded-team-chat-and-moderation.md) |
 | FR-028 | Push notification device registry, user preferences, and async EventBridge dispatch | behavioral | [FR-028](functional/FR-028-push-notification-devices-and-dispatch.md) |
+| FR-029 | Sign in with Apple Cognito IdP, mobile OAuth deep links, and Universal Links verification | integration | [FR-029](functional/FR-029-sign-in-with-apple-and-mobile-deep-links.md) |
+| FR-030 | Shared TypeScript SDK (@squadlogic/shared) and Expo / React Native mobile app (@squadlogic/mobile) | behavioral | [FR-030](functional/FR-030-shared-sdk-and-expo-mobile-app.md) |
+| FR-031 | EAS Build & Submit CI pipeline and App Store / Google Play release readiness | process | [FR-031](functional/FR-031-eas-build-pipeline-and-store-readiness.md) |
 
 ### Non-Functional Requirements
 

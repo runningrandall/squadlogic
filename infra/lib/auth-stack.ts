@@ -6,6 +6,49 @@ import * as path from 'node:path';
 import * as avp from 'aws-cdk-lib/aws-verifiedpermissions';
 import type { Construct } from 'constructs';
 
+export const MOBILE_OAUTH_CALLBACK_URL = 'squadlogic://auth/callback';
+export const MOBILE_OAUTH_LOGOUT_URL = 'squadlogic://login';
+
+export function buildOAuthUrls(
+  stageName: string,
+  domainName: string,
+): { callbackUrls: string[]; logoutUrls: string[] } {
+  const appDomain =
+    stageName === 'prod' ? domainName : `${stageName}.${domainName}`;
+
+  const callbackUrls =
+    stageName === 'prod'
+      ? [
+          `https://${appDomain}/auth/callback`,
+          `https://${appDomain}/`,
+          MOBILE_OAUTH_CALLBACK_URL,
+        ]
+      : [
+          `https://${appDomain}/auth/callback`,
+          `https://${appDomain}/`,
+          'http://localhost:3000/auth/callback',
+          'http://localhost:3000/',
+          MOBILE_OAUTH_CALLBACK_URL,
+        ];
+
+  const logoutUrls =
+    stageName === 'prod'
+      ? [
+          `https://${appDomain}/login`,
+          `https://${appDomain}/`,
+          MOBILE_OAUTH_LOGOUT_URL,
+        ]
+      : [
+          `https://${appDomain}/login`,
+          `https://${appDomain}/`,
+          'http://localhost:3000/login',
+          'http://localhost:3000/',
+          MOBILE_OAUTH_LOGOUT_URL,
+        ];
+
+  return { callbackUrls, logoutUrls };
+}
+
 export interface AuthStackProps extends cdk.StackProps {
   stageName: string;
   callbackUrls?: string[];
@@ -95,6 +138,40 @@ export class AuthStack extends cdk.Stack {
       });
     }
 
+    // Apple Identity Provider (optional, configured via CDK context)
+    const appleClientId = String(
+      this.node.tryGetContext('appleClientId') ?? '',
+    ).trim();
+    const appleTeamId = String(
+      this.node.tryGetContext('appleTeamId') ?? '',
+    ).trim();
+    const appleKeyId = String(
+      this.node.tryGetContext('appleKeyId') ?? '',
+    ).trim();
+    const applePrivateKey = String(
+      this.node.tryGetContext('applePrivateKey') ?? '',
+    ).trim();
+
+    let appleIdp: cognito.CfnUserPoolIdentityProvider | undefined;
+    if (appleClientId && appleTeamId && appleKeyId && applePrivateKey) {
+      appleIdp = new cognito.CfnUserPoolIdentityProvider(this, 'AppleIdP', {
+        userPoolId: userPool.userPoolId,
+        providerName: 'SignInWithApple',
+        providerType: 'SignInWithApple',
+        providerDetails: {
+          client_id: appleClientId,
+          team_id: appleTeamId,
+          key_id: appleKeyId,
+          private_key: applePrivateKey,
+          authorize_scopes: 'email name',
+        },
+        attributeMapping: {
+          email: 'email',
+          name: 'name',
+        },
+      });
+    }
+
     // OAuth configuration
     const callbackUrls = props.callbackUrls ?? ['http://localhost:3000/'];
     const logoutUrls = props.logoutUrls ?? ['http://localhost:3000/'];
@@ -102,6 +179,9 @@ export class AuthStack extends cdk.Stack {
     const supportedProviders = [cognito.UserPoolClientIdentityProvider.COGNITO];
     if (googleClientId && googleClientSecret) {
       supportedProviders.push(cognito.UserPoolClientIdentityProvider.GOOGLE);
+    }
+    if (appleIdp) {
+      supportedProviders.push(cognito.UserPoolClientIdentityProvider.APPLE);
     }
 
     // User Pool Client
@@ -130,9 +210,12 @@ export class AuthStack extends cdk.Stack {
       },
     );
 
-    // Ensure IdP is created before client references it
+    // Ensure IdPs are created before client references them
     if (googleIdp) {
       userPoolClient.node.addDependency(googleIdp);
+    }
+    if (appleIdp) {
+      userPoolClient.node.addDependency(appleIdp);
     }
 
     this.userPoolClientId = userPoolClient.userPoolClientId;
@@ -194,7 +277,7 @@ export class AuthStack extends cdk.Stack {
       sourceArn: userPool.userPoolArn,
     });
 
-    // Pre Sign-Up Lambda trigger — auto-links external Google sign-ins to
+    // Pre Sign-Up Lambda trigger — auto-links external Google and Apple sign-ins to
     // existing native Cognito users with the same verified email address
     const preSignUpFn = new NodejsFunction(this, 'PreSignUpFn', {
       functionName: `TeamManager-PreSignUp-${stageName}`,
@@ -560,6 +643,11 @@ export class AuthStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'GoogleAuthEnabled', {
       value: googleIdp ? 'true' : 'false',
       description: 'Whether Google Identity Provider is configured in Cognito',
+    });
+
+    new cdk.CfnOutput(this, 'AppleAuthEnabled', {
+      value: appleIdp ? 'true' : 'false',
+      description: 'Whether Sign in with Apple Identity Provider is configured in Cognito',
     });
   }
 }

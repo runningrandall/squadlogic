@@ -1,6 +1,10 @@
 import * as cdk from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
-import { AuthStack } from '../lib/auth-stack.js';
+import { AuthStack, buildOAuthUrls } from '../lib/auth-stack.js';
+
+function trace(...ids: string[]): void {
+  void ids;
+}
 
 describe('AuthStack', () => {
   let template: Template;
@@ -175,5 +179,100 @@ describe('AuthStack', () => {
     });
 
     googleTemplate.hasOutput('GoogleAuthEnabled', { Value: 'true' });
+  });
+
+  test('provisions SignInWithApple IdP when all Apple context keys are provided and omits it when absent or partial', () => {
+    trace("FR-029-AC-1");
+
+    // Default stack (no Apple context): no Apple IdP provisioned
+    template.resourceCountIs('AWS::Cognito::UserPoolIdentityProvider', 0);
+    template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      SupportedIdentityProviders: ['COGNITO'],
+    });
+    template.hasOutput('AppleAuthEnabled', { Value: 'false' });
+
+    // Partial Apple context (missing applePrivateKey): still omitted cleanly
+    const partialApp = new cdk.App({
+      context: {
+        appleClientId: 'io.squadlogic.app.signin',
+        appleTeamId: 'ABCD123456',
+        appleKeyId: 'KEY1234567',
+      },
+    });
+    const partialStack = new AuthStack(partialApp, 'TestPartialAppleAuthStack', {
+      stageName: 'dev',
+    });
+    const partialTemplate = Template.fromStack(partialStack);
+    partialTemplate.resourceCountIs('AWS::Cognito::UserPoolIdentityProvider', 0);
+    partialTemplate.hasOutput('AppleAuthEnabled', { Value: 'false' });
+
+    // Full Apple context: provisions SignInWithApple IdP and wires client dependency
+    const appleApp = new cdk.App({
+      context: {
+        appleClientId: 'io.squadlogic.app.signin',
+        appleTeamId: 'ABCD123456',
+        appleKeyId: 'KEY1234567',
+        applePrivateKey: '-----BEGIN PRIVATE KEY-----\ntest-key\n-----END PRIVATE KEY-----',
+      },
+    });
+    const appleStack = new AuthStack(appleApp, 'TestAppleAuthStack', {
+      stageName: 'prod',
+      ...buildOAuthUrls('prod', 'squadlogic.io'),
+    });
+    const appleTemplate = Template.fromStack(appleStack);
+
+    appleTemplate.hasResourceProperties('AWS::Cognito::UserPoolIdentityProvider', {
+      ProviderName: 'SignInWithApple',
+      ProviderType: 'SignInWithApple',
+      ProviderDetails: {
+        client_id: 'io.squadlogic.app.signin',
+        team_id: 'ABCD123456',
+        key_id: 'KEY1234567',
+        private_key: '-----BEGIN PRIVATE KEY-----\ntest-key\n-----END PRIVATE KEY-----',
+        authorize_scopes: 'email name',
+      },
+      AttributeMapping: {
+        email: 'email',
+        name: 'name',
+      },
+    });
+
+    appleTemplate.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      SupportedIdentityProviders: Match.arrayWith(['COGNITO', 'SignInWithApple']),
+      CallbackURLs: Match.arrayWith(['squadlogic://auth/callback']),
+      LogoutURLs: Match.arrayWith(['squadlogic://login']),
+    });
+
+    // Verify client declares CloudFormation dependency on AppleIdP
+    const clientResources = appleTemplate.findResources('AWS::Cognito::UserPoolClient');
+    const idpResources = appleTemplate.findResources('AWS::Cognito::UserPoolIdentityProvider');
+    const appleIdpLogicalId = Object.keys(idpResources)[0];
+    const clientResource = Object.values(clientResources)[0] as {
+      DependsOn?: string[];
+    };
+    expect(appleIdpLogicalId).toBeDefined();
+    expect(clientResource.DependsOn).toContain(appleIdpLogicalId);
+
+    appleTemplate.hasOutput('AppleAuthEnabled', { Value: 'true' });
+  });
+
+  test('buildOAuthUrls registers squadlogic:// mobile callback and logout URLs for both dev and prod', () => {
+    trace("FR-029-AC-2");
+
+    const devUrls = buildOAuthUrls('dev', 'squadlogic.io');
+    expect(devUrls.callbackUrls).toContain('squadlogic://auth/callback');
+    expect(devUrls.callbackUrls).toContain('https://dev.squadlogic.io/auth/callback');
+    expect(devUrls.callbackUrls).toContain('http://localhost:3000/auth/callback');
+    expect(devUrls.logoutUrls).toContain('squadlogic://login');
+    expect(devUrls.logoutUrls).toContain('https://dev.squadlogic.io/login');
+    expect(devUrls.logoutUrls).toContain('http://localhost:3000/login');
+
+    const prodUrls = buildOAuthUrls('prod', 'squadlogic.io');
+    expect(prodUrls.callbackUrls).toContain('squadlogic://auth/callback');
+    expect(prodUrls.callbackUrls).toContain('https://squadlogic.io/auth/callback');
+    expect(prodUrls.callbackUrls.some((u) => u.includes('localhost'))).toBe(false);
+    expect(prodUrls.logoutUrls).toContain('squadlogic://login');
+    expect(prodUrls.logoutUrls).toContain('https://squadlogic.io/login');
+    expect(prodUrls.logoutUrls.some((u) => u.includes('localhost'))).toBe(false);
   });
 });

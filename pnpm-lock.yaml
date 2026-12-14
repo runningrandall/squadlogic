@@ -281,6 +281,24 @@ importers:
         specifier: ^8.75.0
         version: 8.75.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
 
+  packages/shared:
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: ^3.0.5
+        version: 3.2.7(vitest@3.2.7(@types/node@26.6.12)(jiti@2.7.0)(jsdom@25.0.1)(lightningcss@1.33.0)(tsx@4.23.15))
+      eslint:
+        specifier: ^9.19.0
+        version: 9.39.5(jiti@2.7.0)
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      typescript-eslint:
+        specifier: ^8.75.0
+        version: 8.75.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
+      vitest:
+        specifier: ^3.0.5
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.7.0)(jsdom@25.0.1)(lightningcss@1.33.0)(tsx@4.23.15)
+
 packages:
 
   '@actions/core@3.0.1':

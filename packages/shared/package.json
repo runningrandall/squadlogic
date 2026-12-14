@@ -1,0 +1,52 @@
+{
+  "name": "@squadlogic/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./tokens": {
+      "types": "./dist/tokens.d.ts",
+      "import": "./dist/tokens.js"
+    },
+    "./roles": {
+      "types": "./dist/roles.d.ts",
+      "import": "./dist/roles.js"
+    },
+    "./api-client": {
+      "types": "./dist/api-client.d.ts",
+      "import": "./dist/api-client.js"
+    },
+    "./offline-store": {
+      "types": "./dist/offline-store.d.ts",
+      "import": "./dist/offline-store.js"
+    },
+    "./deep-links": {
+      "types": "./dist/deep-links.d.ts",
+      "import": "./dist/deep-links.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^3.0.5",
+    "eslint": "^9.19.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^3.0.5"
+  }
+}
