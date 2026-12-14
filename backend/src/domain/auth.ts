@@ -7,6 +7,7 @@ export const ROLE_PRIORITY = [
   'TeamManager',
   'RideLeader',
   'TeamUser',
+  'Parent',
   'Athlete',
 ] as const;
 
@@ -30,6 +31,17 @@ export const STAFF_TEAM_ROLES = [
 
 export type StaffTeamRole = (typeof STAFF_TEAM_ROLES)[number];
 
+export const FAMILY_TEAM_ROLES = ['Parent', 'Athlete'] as const;
+
+export type FamilyTeamRole = (typeof FAMILY_TEAM_ROLES)[number];
+
+export const ALL_TEAM_ACCESS_ROLES = [
+  ...STAFF_TEAM_ROLES,
+  ...FAMILY_TEAM_ROLES,
+] as const;
+
+export type TeamAccessRole = (typeof ALL_TEAM_ACCESS_ROLES)[number];
+
 /**
  * Per-team capability precedence (highest privilege to lowest on a specific team).
  * Ensures hybrid callers (e.g., OrgUser + TeamAdmin on team-a, or OrgManager + TeamAdmin
@@ -44,11 +56,14 @@ export const TEAM_CAPABILITY_PRIORITY = [
   'RideLeader',
   'OrgUser',
   'TeamUser',
+  'Parent',
   'Athlete',
 ] as const;
 
 const ORG_ROLE_SET: ReadonlySet<string> = new Set(ORG_WIDE_ROLES);
 const STAFF_TEAM_ROLE_SET: ReadonlySet<string> = new Set(STAFF_TEAM_ROLES);
+const FAMILY_TEAM_ROLE_SET: ReadonlySet<string> = new Set(FAMILY_TEAM_ROLES);
+const TEAM_ACCESS_ROLE_SET: ReadonlySet<string> = new Set(ALL_TEAM_ACCESS_ROLES);
 
 export function getHighestRole(groups: string[]): UserRole {
   for (const role of ROLE_PRIORITY) {
@@ -63,6 +78,14 @@ export function isOrgWideRole(role: string | undefined): role is OrgRole {
 
 export function isStaffTeamRole(role: string | undefined): role is StaffTeamRole {
   return role !== undefined && STAFF_TEAM_ROLE_SET.has(role);
+}
+
+export function isFamilyTeamRole(role: string | undefined): role is FamilyTeamRole {
+  return role !== undefined && FAMILY_TEAM_ROLE_SET.has(role);
+}
+
+export function isTeamAccessRole(role: string | undefined): role is TeamAccessRole {
+  return role !== undefined && TEAM_ACCESS_ROLE_SET.has(role);
 }
 
 export function getHighestOrgRole(groups: string[]): OrgRole | undefined {

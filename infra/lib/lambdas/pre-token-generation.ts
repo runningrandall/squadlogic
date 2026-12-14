@@ -19,6 +19,7 @@ const ROLE_PRIORITY: readonly string[] = [
   'TeamManager',
   'RideLeader',
   'TeamUser',
+  'Parent',
   'Athlete',
 ] as const;
 

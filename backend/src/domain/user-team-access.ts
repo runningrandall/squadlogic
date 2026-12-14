@@ -1,13 +1,17 @@
 import { z } from 'zod';
 import {
+  ALL_TEAM_ACCESS_ROLES,
   STAFF_TEAM_ROLES,
   type OrgRole,
   type StaffTeamRole,
+  type TeamAccessRole,
   type UserRole,
 } from './auth.js';
 
 export const UserTeamAccessRoleSchema = z.enum(STAFF_TEAM_ROLES);
 export type UserTeamAccessRole = StaffTeamRole;
+
+export const TeamAccessRoleSchema = z.enum(ALL_TEAM_ACCESS_ROLES);
 
 export const UserTeamAccessStatusSchema = z.enum(['active', 'revoked']);
 export type UserTeamAccessStatus = z.infer<typeof UserTeamAccessStatusSchema>;
@@ -16,7 +20,7 @@ export interface UserTeamAccess {
   organizationId: string;
   userId: string;
   teamId: string;
-  role: StaffTeamRole;
+  role: TeamAccessRole;
   status: UserTeamAccessStatus;
   linkedCoachId?: string;
   revokedAt?: string;

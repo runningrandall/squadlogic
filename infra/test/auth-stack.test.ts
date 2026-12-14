@@ -37,8 +37,8 @@ describe('AuthStack', () => {
     });
   });
 
-  test('creates 9 User Pool Groups including RideLeader', () => {
-    template.resourceCountIs('AWS::Cognito::UserPoolGroup', 9);
+  test('creates 10 User Pool Groups including RideLeader and Parent', () => {
+    template.resourceCountIs('AWS::Cognito::UserPoolGroup', 10);
 
     const expectedGroups = [
       'SuperAdmin',
@@ -49,6 +49,7 @@ describe('AuthStack', () => {
       'TeamManager',
       'RideLeader',
       'TeamUser',
+      'Parent',
       'Athlete',
     ];
 
@@ -70,8 +71,20 @@ describe('AuthStack', () => {
     );
   });
 
-  test('creates 10 Cedar policies including RideLeader policies', () => {
-    template.resourceCountIs('AWS::VerifiedPermissions::Policy', 10);
+  test('creates 11 Cedar policies including RideLeader and Parent policies', () => {
+    template.resourceCountIs('AWS::VerifiedPermissions::Policy', 11);
+
+    const policies = template.findResources('AWS::VerifiedPermissions::Policy');
+    const parentPolicyEntry = Object.entries(policies).find(([logicalId]) =>
+      logicalId.startsWith('PolicyParent'),
+    );
+    expect(parentPolicyEntry).toBeDefined();
+    const parentStatement: string =
+      parentPolicyEntry?.[1].Properties?.Definition?.Static?.Statement ?? '';
+    expect(parentStatement).toContain('SquadLogic::Role::"Parent"');
+    expect(parentStatement).toContain('SquadLogic::Action::"View"');
+    expect(parentStatement).toContain('resource.teamId != ""');
+    expect(parentStatement).toContain('principal.teamId == resource.teamId');
   });
 
   test('enforces fail-closed teamId checks with zero empty-string wildcards on all team-scoped Cedar policies', () => {
@@ -80,6 +93,7 @@ describe('AuthStack', () => {
       'PolicyTeamAdmin',
       'PolicyTeamManager',
       'PolicyTeamUser',
+      'PolicyParent',
       'PolicyAthlete',
       'PolicyRideLeaderView',
       'PolicyRideLeaderFieldOps',

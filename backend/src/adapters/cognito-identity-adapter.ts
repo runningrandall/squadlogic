@@ -9,7 +9,7 @@ import {
   CognitoIdentityProviderClient,
   ListUsersCommand,
 } from '@aws-sdk/client-cognito-identity-provider';
-import { STAFF_TEAM_ROLES } from '../domain/auth.js';
+import { ALL_TEAM_ACCESS_ROLES } from '../domain/auth.js';
 import {
   INVITABLE_ORG_ROLES,
   type InvitableOrgRole,
@@ -34,17 +34,13 @@ function resolveInvitableOrgRole(groups: string[]): InvitableOrgRole | null {
   return null;
 }
 
-const MANAGED_TEAM_GROUPS: ReadonlySet<string> = new Set([
-  ...STAFF_TEAM_ROLES,
-  'Athlete',
-]);
+const MANAGED_TEAM_GROUPS: ReadonlySet<string> = new Set(ALL_TEAM_ACCESS_ROLES);
 
 const MANAGED_ROLE_GROUPS: ReadonlySet<string> = new Set([
   'OrgAdmin',
   'OrgManager',
   'OrgUser',
-  ...STAFF_TEAM_ROLES,
-  'Athlete',
+  ...ALL_TEAM_ACCESS_ROLES,
 ]);
 
 export class CognitoIdentityAdapter implements IdentityProviderPort {

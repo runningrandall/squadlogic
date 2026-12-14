@@ -31,6 +31,15 @@ describe('UserTeamAccessEntity', () => {
     expect(indexes.primary.sk.composite).toEqual(['userId', 'teamId']);
     expect(indexes.byTeam.pk.composite).toEqual(['organizationId', 'teamId']);
     expect(indexes.byTeam.sk.composite).toEqual(['userId']);
+
+    expect(attrs.role.type).toEqual([
+      'TeamAdmin',
+      'TeamManager',
+      'RideLeader',
+      'TeamUser',
+      'Parent',
+      'Athlete',
+    ]);
   });
 
   it('executes default and set timestamp callbacks', () => {

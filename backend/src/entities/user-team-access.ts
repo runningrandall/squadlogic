@@ -22,7 +22,14 @@ export const UserTeamAccessEntity = new Entity(
         required: true,
       },
       role: {
-        type: ['TeamAdmin', 'TeamManager', 'RideLeader', 'TeamUser'] as const,
+        type: [
+          'TeamAdmin',
+          'TeamManager',
+          'RideLeader',
+          'TeamUser',
+          'Parent',
+          'Athlete',
+        ] as const,
         required: true,
       },
       status: {

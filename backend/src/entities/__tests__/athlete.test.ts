@@ -39,7 +39,7 @@ describe('AthleteEntity', () => {
     const attributes = AthleteEntity.schema.attributes;
     const optionalAttrs = [
       'phone', 'dateOfBirth', 'jerseyNumber',
-      'emergencyContactName', 'emergencyContactPhone', 'notes',
+      'emergencyContactName', 'emergencyContactPhone', 'userId', 'notes',
     ];
     for (const attr of optionalAttrs) {
       expect(attributes).toHaveProperty(attr);

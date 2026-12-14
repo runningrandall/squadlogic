@@ -1,7 +1,8 @@
 import { NotFoundError } from '../../lib/errors.js';
 
 const mockGo = vi.fn();
-const mockSet = vi.fn(() => ({ go: mockGo }));
+const mockRemove = vi.fn(() => ({ go: mockGo }));
+const mockSet = vi.fn(() => ({ go: mockGo, remove: mockRemove }));
 
 vi.mock('../../entities/athlete.js', () => ({
   AthleteEntity: {
@@ -10,7 +11,7 @@ vi.mock('../../entities/athlete.js', () => ({
     query: {
       byOrganization: vi.fn(() => ({ go: mockGo })),
     },
-    patch: vi.fn(() => ({ set: mockSet })),
+    patch: vi.fn(() => ({ set: mockSet, remove: mockRemove })),
     delete: vi.fn(() => ({ go: mockGo })),
   },
 }));
@@ -53,11 +54,14 @@ describe('AthleteDynamoRepository', () => {
   });
 
   describe('create', () => {
-    it('creates athlete via ElectroDB entity', async () => {
-      mockGo.mockResolvedValueOnce({ data: mockAthlete });
-      const result = await repo.create({ ...mockAthlete });
-      expect(AthleteEntity.create).toHaveBeenCalled();
-      expect(result).toEqual(mockAthlete);
+    it('creates athlete via ElectroDB entity including optional userId', async () => {
+      const linkedAthlete = { ...mockAthlete, userId: 'cognito-sub-ath-1' };
+      mockGo.mockResolvedValueOnce({ data: linkedAthlete });
+      const result = await repo.create({ ...linkedAthlete });
+      expect(AthleteEntity.create).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'cognito-sub-ath-1' }),
+      );
+      expect(result).toEqual(linkedAthlete);
     });
 
     it('creates athlete without phone or positions (uses ?? defaults)', async () => {
@@ -160,6 +164,36 @@ describe('AthleteDynamoRepository', () => {
     it('throws NotFoundError when update returns no data', async () => {
       mockGo.mockResolvedValueOnce({ data: null });
       await expect(repo.update('org-123', 'missing', { firstName: 'X' })).rejects.toThrow(NotFoundError);
+    });
+
+    it('updates non-null userId via set', async () => {
+      const updated = { ...mockAthlete, userId: 'ath-user-99' };
+      mockGo.mockResolvedValueOnce({ data: updated });
+      const result = await repo.update('org-123', 'ath-123', { userId: 'ath-user-99' });
+      expect(mockSet).toHaveBeenCalledWith({ userId: 'ath-user-99' });
+      expect(mockRemove).not.toHaveBeenCalled();
+      expect(result).toEqual(updated);
+    });
+
+    it('removes userId attribute when userId is null alongside other updates', async () => {
+      const updated = { ...mockAthlete, status: 'inactive' as const };
+      mockGo.mockResolvedValueOnce({ data: updated });
+      const result = await repo.update('org-123', 'ath-123', {
+        userId: null,
+        status: 'inactive',
+      });
+      expect(mockSet).toHaveBeenCalledWith({ status: 'inactive' });
+      expect(mockRemove).toHaveBeenCalledWith(['userId']);
+      expect(result).toEqual(updated);
+    });
+
+    it('removes userId attribute directly when userId: null is the only field', async () => {
+      const updated = { ...mockAthlete };
+      mockGo.mockResolvedValueOnce({ data: updated });
+      const result = await repo.update('org-123', 'ath-123', { userId: null });
+      expect(mockSet).not.toHaveBeenCalled();
+      expect(mockRemove).toHaveBeenCalledWith(['userId']);
+      expect(result).toEqual(updated);
     });
   });
 

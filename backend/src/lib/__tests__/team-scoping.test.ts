@@ -11,12 +11,16 @@ import {
   assertHasAnyEligibleRole,
   authorizePersonAccess,
   authorizeTeamAction,
+  COACH_ROLES,
   listScopedDirectoryPeople,
   loadAllPages,
   loadDirectoryTeamMemberships,
   loadTeamActiveMemberIds,
   MANAGER_ROLES,
+  ORG_ADMIN_ROLES,
+  ORG_EDITOR_ROLES,
   paginateFilteredItems,
+  TEAM_ADMIN_ROLES,
 } from '../team-scoping.js';
 
 function createTeamAuthService(rows: UserTeamAccess[]): TeamAuthorizationService {
@@ -391,7 +395,88 @@ describe('team-scoping helpers', () => {
     expect(noTeamRes.json().items).toEqual([]);
 
     // Confirm ALL_TEAM_READ_ROLES contains expected read roles
+    expect(ALL_TEAM_READ_ROLES).toContain('Parent');
     expect(ALL_TEAM_READ_ROLES).toContain('Athlete');
+
+    await app.close();
+  });
+
+  it('includes Parent and Athlete in ALL_TEAM_READ_ROLES while rejecting staff write actions with 403', async () => {
+    trace("FR-026-AC-1");
+    expect(ALL_TEAM_READ_ROLES).toContain('Parent');
+    expect(ALL_TEAM_READ_ROLES).toContain('Athlete');
+
+    for (const staffRoleList of [
+      COACH_ROLES,
+      MANAGER_ROLES,
+      TEAM_ADMIN_ROLES,
+      ORG_EDITOR_ROLES,
+      ORG_ADMIN_ROLES,
+    ]) {
+      expect(staffRoleList).not.toContain('Parent');
+      expect(staffRoleList).not.toContain('Athlete');
+    }
+
+    const app = Fastify();
+    await app.register(errorHandlerPlugin);
+    await app.register(authPlugin, {
+      teamAuthorizationService: createTeamAuthService([
+        makeAccessRow('parent-1', 'team-a', 'Parent'),
+        makeAccessRow('athlete-1', 'team-a', 'Athlete'),
+      ]),
+    });
+
+    app.get('/team-read/:teamId', async (request) => {
+      const { teamId } = request.params as { teamId: string };
+      const role = await authorizeTeamAction(request, {
+        teamId,
+        allowedRoles: ALL_TEAM_READ_ROLES,
+        cedarAction: 'View',
+      });
+      return { role };
+    });
+
+    app.post('/team-write/:teamId', async (request) => {
+      const { teamId } = request.params as { teamId: string };
+      const role = await authorizeTeamAction(request, {
+        teamId,
+        allowedRoles: COACH_ROLES,
+        cedarAction: 'Update',
+      });
+      return { role };
+    });
+
+    // Parent and Athlete can read their assigned team
+    const parentRead = await app.inject({
+      method: 'GET',
+      url: '/team-read/team-a',
+      headers: { 'x-organization-id': 'org-1', 'x-user-id': 'parent-1', 'x-user-role': 'Parent' },
+    });
+    expect(parentRead.statusCode).toBe(200);
+    expect(parentRead.json().role).toBe('Parent');
+
+    const athleteRead = await app.inject({
+      method: 'GET',
+      url: '/team-read/team-a',
+      headers: { 'x-organization-id': 'org-1', 'x-user-id': 'athlete-1', 'x-user-role': 'Athlete' },
+    });
+    expect(athleteRead.statusCode).toBe(200);
+    expect(athleteRead.json().role).toBe('Athlete');
+
+    // Parent and Athlete are rejected with 403 on staff write routes
+    const parentWrite = await app.inject({
+      method: 'POST',
+      url: '/team-write/team-a',
+      headers: { 'x-organization-id': 'org-1', 'x-user-id': 'parent-1', 'x-user-role': 'Parent' },
+    });
+    expect(parentWrite.statusCode).toBe(403);
+
+    const athleteWrite = await app.inject({
+      method: 'POST',
+      url: '/team-write/team-a',
+      headers: { 'x-organization-id': 'org-1', 'x-user-id': 'athlete-1', 'x-user-role': 'Athlete' },
+    });
+    expect(athleteWrite.statusCode).toBe(403);
 
     await app.close();
   });

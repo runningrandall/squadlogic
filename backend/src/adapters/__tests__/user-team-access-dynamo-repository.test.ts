@@ -127,6 +127,53 @@ describe('UserTeamAccessDynamoRepository', () => {
     });
   });
 
+  it('upsert persists Parent and Athlete family roles without linkedCoachId', async () => {
+    trace("FR-026-AC-1");
+    const parentRow = {
+      ...sampleRow,
+      userId: 'parent-1',
+      role: 'Parent' as const,
+      linkedCoachId: undefined,
+    };
+    mockGo.mockResolvedValueOnce({ data: parentRow });
+    const savedParent = await repo.upsert({
+      organizationId: 'org-1',
+      userId: 'parent-1',
+      teamId: 'team-a',
+      role: 'Parent',
+    });
+    expect(savedParent).toEqual(parentRow);
+    expect(UserTeamAccessEntity.put).toHaveBeenLastCalledWith({
+      organizationId: 'org-1',
+      userId: 'parent-1',
+      teamId: 'team-a',
+      role: 'Parent',
+      status: 'active',
+    });
+
+    const athleteRow = {
+      ...sampleRow,
+      userId: 'athlete-1',
+      role: 'Athlete' as const,
+      linkedCoachId: undefined,
+    };
+    mockGo.mockResolvedValueOnce({ data: athleteRow });
+    const savedAthlete = await repo.upsert({
+      organizationId: 'org-1',
+      userId: 'athlete-1',
+      teamId: 'team-a',
+      role: 'Athlete',
+    });
+    expect(savedAthlete).toEqual(athleteRow);
+    expect(UserTeamAccessEntity.put).toHaveBeenLastCalledWith({
+      organizationId: 'org-1',
+      userId: 'athlete-1',
+      teamId: 'team-a',
+      role: 'Athlete',
+      status: 'active',
+    });
+  });
+
   it('softRevoke updates status to revoked with timestamp and revoker without deleting', async () => {
     const revokedRow = {
       ...sampleRow,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { StaffTeamRole } from './auth.js';
+import type { TeamAccessRole } from './auth.js';
 import { InvitableOrgRoleSchema, type InvitableOrgRole } from './invitation.js';
 
 export const UpdateOrgRoleSchema = z.object({
@@ -16,5 +16,5 @@ export interface OrgAccessMember {
   orgRole: InvitableOrgRole | null;
   coachId?: string;
   coachName?: string;
-  teamRoles: Record<string, StaffTeamRole>;
+  teamRoles: Record<string, TeamAccessRole>;
 }

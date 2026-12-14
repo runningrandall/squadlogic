@@ -58,7 +58,14 @@ vi.mock('@/lib/lap-tapper-offline-db', () => ({
     mockPurgeLapTapperCaches(...args),
 }));
 
-import { AuthProvider, useAuth } from '../auth-context';
+import {
+  AuthProvider,
+  getHighestRole,
+  isUserRole,
+  ROLE_PRIORITY,
+  TEAM_CAPABILITY_PRIORITY,
+  useAuth,
+} from '../auth-context';
 
 function TestConsumer() {
   const {
@@ -454,5 +461,72 @@ describe('AuthProvider memberships, effective roles, and sign-out cleanup', () =
       [],
       { allowAllOrgTeams: true },
     );
+  });
+
+  it('recognizes Parent role in ROLE_PRIORITY, TEAM_CAPABILITY_PRIORITY, and teamMemberships hydration', async () => {
+    trace("FR-026-AC-1");
+    expect(ROLE_PRIORITY).toEqual([
+      'SuperAdmin',
+      'OrgAdmin',
+      'OrgManager',
+      'OrgUser',
+      'TeamAdmin',
+      'TeamManager',
+      'RideLeader',
+      'TeamUser',
+      'Parent',
+      'Athlete',
+    ]);
+    expect(TEAM_CAPABILITY_PRIORITY).toEqual([
+      'SuperAdmin',
+      'OrgAdmin',
+      'TeamAdmin',
+      'OrgManager',
+      'TeamManager',
+      'RideLeader',
+      'OrgUser',
+      'TeamUser',
+      'Parent',
+      'Athlete',
+    ]);
+    expect(isUserRole('Parent')).toBe(true);
+    expect(getHighestRole(['Athlete', 'Parent'])).toBe('Parent');
+    expect(getHighestRole(['Parent', 'TeamUser'])).toBe('TeamUser');
+
+    mockFetchAuthSession.mockResolvedValue({
+      tokens: {
+        accessToken: {
+          payload: {
+            'cognito:groups': ['Parent'],
+            'custom:organizationId': 'org-lehi',
+          },
+        },
+        idToken: { payload: { email: 'parent@lehimtb.com' } },
+      },
+    });
+    mockApiGet.mockResolvedValue({
+      hasOrganization: true,
+      organizationId: 'org-lehi',
+      role: 'Parent',
+      teamMemberships: [
+        { teamId: 'team-a', teamName: 'Varsity A', role: 'Parent' },
+      ],
+    });
+
+    render(
+      <AuthProvider>
+        <TestConsumer />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status-loaded')).toHaveTextContent('true');
+    });
+
+    expect(screen.getByTestId('org-role')).toHaveTextContent('none');
+    expect(screen.getByTestId('membership-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('role-team-a')).toHaveTextContent('Parent');
+    expect(screen.getByTestId('role-team-b')).toHaveTextContent('none');
+    expect(screen.getByTestId('role-org')).toHaveTextContent('Parent');
   });
 });

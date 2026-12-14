@@ -1,8 +1,10 @@
 import {
+  TeamAccessRoleSchema,
   UpsertTeamAccessSchema,
   UserTeamAccessRoleSchema,
   UserTeamAccessStatusSchema,
 } from '../user-team-access.js';
+import { trace } from '../../test-utils/trace.js';
 
 describe('domain/user-team-access', () => {
   it('accepts valid staff team roles and rejects non-staff roles', () => {
@@ -10,8 +12,26 @@ describe('domain/user-team-access', () => {
       expect(UserTeamAccessRoleSchema.parse(role)).toBe(role);
     }
 
+    expect(() => UserTeamAccessRoleSchema.parse('Parent')).toThrow();
     expect(() => UserTeamAccessRoleSchema.parse('Athlete')).toThrow();
     expect(() => UserTeamAccessRoleSchema.parse('OrgAdmin')).toThrow();
+  });
+
+  it('TeamAccessRoleSchema accepts staff and family roles (Parent, Athlete) while rejecting org roles', () => {
+    trace("FR-026-AC-1");
+    for (const role of [
+      'TeamAdmin',
+      'TeamManager',
+      'RideLeader',
+      'TeamUser',
+      'Parent',
+      'Athlete',
+    ]) {
+      expect(TeamAccessRoleSchema.parse(role)).toBe(role);
+    }
+
+    expect(() => TeamAccessRoleSchema.parse('OrgAdmin')).toThrow();
+    expect(() => TeamAccessRoleSchema.parse('SuperAdmin')).toThrow();
   });
 
   it('validates active and revoked statuses', () => {
