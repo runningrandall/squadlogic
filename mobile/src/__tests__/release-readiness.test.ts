@@ -90,6 +90,11 @@ describe('EAS config, CI pipeline, and store release readiness (FR-031)', () => 
     expect(easWorkflow).toContain('eas build --platform');
     expect(easWorkflow).toContain('eas submit --platform');
     expect(easWorkflow).toContain('EXPO_TOKEN');
+    // GitHub Actions forbids referencing `secrets.*` inside step/job `if:` expressions.
+    const ifBlocks = easWorkflow.match(/^\s*if:.*(?:\n\s{10,}.*)*/gm) ?? [];
+    for (const block of ifBlocks) {
+      expect(block).not.toContain('secrets.');
+    }
 
     const ciWorkflow = readFileSync(
       resolve(REPO_ROOT, '.github/workflows/ci-cd.yml'),

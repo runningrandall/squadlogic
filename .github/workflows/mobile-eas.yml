@@ -102,14 +102,15 @@ jobs:
       - name: Write Google Play Service Account key (when submitting Android)
         if: >-
           (github.event_name == 'push' || (inputs.profile == 'production' && inputs.submit)) &&
-          (github.event_name == 'push' || inputs.platform == 'android' || inputs.platform == 'all') &&
-          secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != ''
+          (github.event_name == 'push' || inputs.platform == 'android' || inputs.platform == 'all')
         working-directory: mobile
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > google-play-service-account.json
-          chmod 600 google-play-service-account.json
+          if [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > google-play-service-account.json
+            chmod 600 google-play-service-account.json
+          fi
 
       - name: Run EAS Build
         working-directory: mobile
