@@ -1,12 +1,16 @@
 'use client';
 
-import { useEffect, useState, useCallback, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, useCallback, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useOptionalNav } from '@/lib/nav-context';
 import { RoleGuard } from '@/components/role-guard';
+import {
+  FamilyInvitationsPanel,
+  type RosterAthleteOption,
+} from '@/components/family-invitations-panel';
 
 interface TeamMember {
   teamMemberId: string;
@@ -22,6 +26,8 @@ interface MemberDetails {
   firstName: string;
   lastName: string;
   email: string;
+  dateOfBirth?: string | null;
+  userId?: string | null;
 }
 
 interface Athlete {
@@ -29,6 +35,8 @@ interface Athlete {
   firstName: string;
   lastName: string;
   email: string;
+  dateOfBirth?: string | null;
+  userId?: string | null;
 }
 
 interface Coach {
@@ -125,6 +133,8 @@ export default function RosterPage() {
           firstName: athlete.firstName,
           lastName: athlete.lastName,
           email: athlete.email,
+          dateOfBirth: athlete.dateOfBirth ?? null,
+          userId: athlete.userId ?? null,
         };
       }
       for (const coach of teamCoaches) {
@@ -150,6 +160,8 @@ export default function RosterPage() {
                 firstName: athlete.firstName,
                 lastName: athlete.lastName,
                 email: athlete.email,
+                dateOfBirth: athlete.dateOfBirth ?? null,
+                userId: athlete.userId ?? null,
               };
             } else {
               const coach = await api.get<Coach>(`/coaches/${member.memberId}`);
@@ -275,6 +287,24 @@ export default function RosterPage() {
       setError(err instanceof Error ? err.message : 'Failed to remove member');
     }
   };
+
+  const rosterAthletes = useMemo<RosterAthleteOption[]>(
+    () =>
+      members
+        .filter((m) => m.memberType === 'athlete' && m.status === 'active')
+        .map((m) => {
+          const details = memberDetailsMap[m.memberId];
+          return {
+            athleteId: m.memberId,
+            firstName: details?.firstName ?? 'Unknown',
+            lastName: details?.lastName ?? '',
+            email: details?.email ?? '',
+            dateOfBirth: details?.dateOfBirth ?? null,
+            userId: details?.userId ?? null,
+          };
+        }),
+    [members, memberDetailsMap],
+  );
 
   if (isLoading) {
     return (
@@ -586,6 +616,11 @@ export default function RosterPage() {
           </tbody>
         </table>
       </div>
+      <RoleGuard allowedRoles={TEAM_MANAGER_ROLES} teamId={teamId}>
+        <div className="mt-8">
+          <FamilyInvitationsPanel teamId={teamId} athletes={rosterAthletes} />
+        </div>
+      </RoleGuard>
     </div>
   );
 }

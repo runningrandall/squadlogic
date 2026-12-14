@@ -14,6 +14,9 @@ const mockCoachPatchSet = vi.fn(() => ({ where: mockCoachPatchWhere }));
 const mockTmCreateParams = vi.fn(() => ({ TableName: 'TestTable', Item: { pk: 'tmp', sk: 'tms' } }));
 const mockTmPatchSet = vi.fn(() => ({ params: vi.fn(() => ({ TableName: 'TestTable', Key: { pk: 'tmp', sk: 'tms' } })) }));
 const mockUtaPutParams = vi.fn(() => ({ TableName: 'TestTable', Item: { pk: 'up', sk: 'us' } }));
+const mockGuardianLinkPutParams = vi.fn(() => ({ TableName: 'TestTable', Item: { pk: 'gp', sk: 'gs' } }));
+const mockAthletePatchWhere = vi.fn(() => ({ params: vi.fn(() => ({ TableName: 'TestTable', Key: { pk: 'ap', sk: 'as' } })) }));
+const mockAthletePatchSet = vi.fn(() => ({ where: mockAthletePatchWhere }));
 const mockDocSend = vi.fn();
 
 vi.mock('../../entities/invitation.js', () => ({
@@ -56,6 +59,18 @@ vi.mock('../../entities/user-team-access.js', () => ({
   },
 }));
 
+vi.mock('../../entities/guardian-link.js', () => ({
+  GuardianLinkEntity: {
+    put: vi.fn(() => ({ params: mockGuardianLinkPutParams })),
+  },
+}));
+
+vi.mock('../../entities/athlete.js', () => ({
+  AthleteEntity: {
+    patch: vi.fn(() => ({ set: mockAthletePatchSet })),
+  },
+}));
+
 vi.mock('../../lib/dynamodb.js', () => ({
   tableConfig: { table: 'TestTable', client: { send: mockDocSend } },
 }));
@@ -68,6 +83,8 @@ const { InvitationReceiptEntity } = await import('../../entities/invitation-rece
 const { CoachEntity } = await import('../../entities/coach.js');
 const { TeamMemberEntity } = await import('../../entities/team-member.js');
 const { UserTeamAccessEntity } = await import('../../entities/user-team-access.js');
+const { GuardianLinkEntity } = await import('../../entities/guardian-link.js');
+const { AthleteEntity } = await import('../../entities/athlete.js');
 
 const mockLegacyInvitation = {
   invitationId: 'inv-1',
@@ -473,5 +490,211 @@ describe('InvitationDynamoRepository', () => {
 
     mockGo.mockResolvedValueOnce({ data: null });
     await expect(repo.revoke('org-1', 'missing')).rejects.toThrow(NotFoundError);
+  });
+
+  it('creates family invitations with familyRole and linkedAthleteIds and executes atomic Parent/Athlete transactions (FR-026-AC-3)', async () => {
+    trace("FR-026-AC-3");
+    const familyRecord = {
+      ...mockLegacyInvitation,
+      role: 'Parent' as const,
+      familyRole: 'Parent' as const,
+      linkedAthleteIds: ['ath-1', 'ath-2'],
+      email: 'parent@example.com',
+    };
+    mockGo.mockResolvedValueOnce({ data: familyRecord });
+
+    const created = await repo.create({
+      invitationId: 'inv-fam-1',
+      organizationId: 'org-1',
+      organizationName: 'Lehi MTB',
+      teamId: 'team-1',
+      teamName: 'Lehi Pioneers',
+      familyRole: 'Parent',
+      linkedAthleteIds: ['ath-1', 'ath-2'],
+      email: 'Parent@Example.com',
+      code: 'fam1-2345',
+      role: 'Parent',
+      status: 'pending',
+      maxUses: 1,
+      useCount: 0,
+      invitedByUserId: 'tm-1',
+      expiresAt: '2027-01-01T00:00:00.000Z',
+    });
+
+    expect(InvitationEntity.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        familyRole: 'Parent',
+        linkedAthleteIds: ['ath-1', 'ath-2'],
+        email: 'parent@example.com',
+        role: 'Parent',
+      }),
+    );
+    expect(created.familyRole).toBe('Parent');
+    expect(created.linkedAthleteIds).toEqual(['ath-1', 'ath-2']);
+
+    // Parent atomic acceptance: invitation + receipt + UserTeamAccess + 2 GuardianLinks = 5 items (0 Coach, 0 TeamMember)
+    vi.clearAllMocks();
+    mockDocSend.mockResolvedValueOnce({});
+    await repo.acceptFamilyAtomically({
+      organizationId: 'org-1',
+      invitationId: 'inv-fam-1',
+      userId: 'u-parent',
+      expectedUseCount: 0,
+      newUseCount: 1,
+      newStatus: 'accepted',
+      nowIso: '2026-12-14T00:00:00.000Z',
+      teamAccess: {
+        organizationId: 'org-1',
+        userId: 'u-parent',
+        teamId: 'team-1',
+        role: 'Parent',
+      },
+      guardianLinks: [
+        {
+          organizationId: 'org-1',
+          parentUserId: 'u-parent',
+          athleteId: 'ath-1',
+          relationship: 'parent',
+        },
+        {
+          organizationId: 'org-1',
+          parentUserId: 'u-parent',
+          athleteId: 'ath-2',
+          relationship: 'parent',
+        },
+      ],
+    });
+
+    const whereCallback = mockWhere.mock.calls[0]?.[0] as (
+      attr: Record<string, string>,
+      op: {
+        eq: (a: string, b: unknown) => string;
+        gt: (a: string, b: unknown) => string;
+        name: (a: string) => string;
+      },
+    ) => string;
+    const invCondition = whereCallback(
+      { status: 'status', useCount: 'useCount', maxUses: 'maxUses', expiresAt: 'expiresAt' },
+      {
+        eq: (a, b) => `${a}=${String(b)}`,
+        gt: (a, b) => `${a}>${String(b)}`,
+        name: (a) => `#${a}`,
+      },
+    );
+    expect(invCondition).toContain('status=pending');
+    expect(invCondition).toContain('useCount=0');
+
+    const parentCmd = mockDocSend.mock.calls[0]?.[0];
+    expect(parentCmd).toBeInstanceOf(TransactWriteCommand);
+    expect(parentCmd.input.TransactItems).toHaveLength(5);
+    expect(CoachEntity.create).not.toHaveBeenCalled();
+    expect(CoachEntity.patch).not.toHaveBeenCalled();
+    expect(TeamMemberEntity.create).not.toHaveBeenCalled();
+    expect(GuardianLinkEntity.put).toHaveBeenCalledTimes(2);
+    expect(AthleteEntity.patch).not.toHaveBeenCalled();
+    expect(UserTeamAccessEntity.put).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u-parent',
+        teamId: 'team-1',
+        role: 'Parent',
+        status: 'active',
+      }),
+    );
+
+    // 13+ Athlete atomic acceptance: invitation + receipt + UserTeamAccess + Athlete patch = 4 items
+    vi.clearAllMocks();
+    mockDocSend.mockResolvedValueOnce({});
+    await repo.acceptFamilyAtomically({
+      organizationId: 'org-1',
+      invitationId: 'inv-ath-1',
+      userId: 'u-teen',
+      expectedUseCount: 0,
+      newUseCount: 1,
+      newStatus: 'accepted',
+      nowIso: '2026-12-14T00:00:00.000Z',
+      teamAccess: {
+        organizationId: 'org-1',
+        userId: 'u-teen',
+        teamId: 'team-1',
+        role: 'Athlete',
+        linkedCoachId: 'preserved-coach-id',
+      },
+      athleteLink: {
+        organizationId: 'org-1',
+        athleteId: 'ath-13plus',
+        userId: 'u-teen',
+      },
+    });
+
+    const athleteCmd = mockDocSend.mock.calls[0]?.[0];
+    expect(athleteCmd.input.TransactItems).toHaveLength(4);
+    expect(GuardianLinkEntity.put).not.toHaveBeenCalled();
+    expect(AthleteEntity.patch).toHaveBeenCalledWith({
+      organizationId: 'org-1',
+      athleteId: 'ath-13plus',
+    });
+    expect(mockAthletePatchSet).toHaveBeenCalledWith({ userId: 'u-teen' });
+    const athleteWhereCb = mockAthletePatchWhere.mock.calls[0]?.[0] as (
+      attr: Record<string, string>,
+      op: {
+        notExists: (a: string) => string;
+        eq: (a: string, b: unknown) => string;
+      },
+    ) => string;
+    expect(
+      athleteWhereCb(
+        { userId: 'userId' },
+        {
+          notExists: (a) => `attribute_not_exists(${a})`,
+          eq: (a, b) => `${a}=${String(b)}`,
+        },
+      ),
+    ).toBe('(attribute_not_exists(userId) OR userId=u-teen)');
+    expect(UserTeamAccessEntity.put).toHaveBeenCalledWith(
+      expect.objectContaining({
+        linkedCoachId: 'preserved-coach-id',
+      }),
+    );
+
+    // TransactionCanceledException -> ValidationError; unexpected error -> rethrown
+    const canceled = new Error('Transaction cancelled');
+    canceled.name = 'TransactionCanceledException';
+    mockDocSend.mockRejectedValueOnce(canceled);
+    await expect(
+      repo.acceptFamilyAtomically({
+        organizationId: 'org-1',
+        invitationId: 'inv-ath-1',
+        userId: 'u-teen',
+        expectedUseCount: 0,
+        newUseCount: 1,
+        newStatus: 'accepted',
+        nowIso: '2026-12-14T00:00:00.000Z',
+        teamAccess: {
+          organizationId: 'org-1',
+          userId: 'u-teen',
+          teamId: 'team-1',
+          role: 'Athlete',
+        },
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    mockDocSend.mockRejectedValueOnce(new Error('DynamoDB unavailable'));
+    await expect(
+      repo.acceptFamilyAtomically({
+        organizationId: 'org-1',
+        invitationId: 'inv-ath-1',
+        userId: 'u-teen',
+        expectedUseCount: 0,
+        newUseCount: 1,
+        newStatus: 'accepted',
+        nowIso: '2026-12-14T00:00:00.000Z',
+        teamAccess: {
+          organizationId: 'org-1',
+          userId: 'u-teen',
+          teamId: 'team-1',
+          role: 'Athlete',
+        },
+      }),
+    ).rejects.toThrow('DynamoDB unavailable');
   });
 });

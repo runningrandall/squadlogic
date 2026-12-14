@@ -10,6 +10,10 @@ describe('InvitationEntity', () => {
     expect(InvitationEntity.schema.model.service).toBe('squadlogic');
     expect(InvitationEntity.schema.attributes).toHaveProperty('orgRole');
     expect(InvitationEntity.schema.attributes).toHaveProperty('teamAssignments');
+    expect(InvitationEntity.schema.attributes).toHaveProperty('familyRole');
+    expect(InvitationEntity.schema.attributes).toHaveProperty('linkedAthleteIds');
+    expect(InvitationEntity.schema.attributes.role.type).toContain('Parent');
+    expect(InvitationEntity.schema.attributes.role.type).toContain('Athlete');
     expect(InvitationEntity.schema.indexes).toHaveProperty('primary');
     expect(InvitationEntity.schema.indexes).toHaveProperty('byCode');
     expect(InvitationEntity.schema.indexes).toHaveProperty('byEmail');

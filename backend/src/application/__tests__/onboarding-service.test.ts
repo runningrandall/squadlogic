@@ -1,6 +1,8 @@
 import {
+  assertCoppaAthleteEligible,
   buildInvitationEmailContent,
   canManageInvitation,
+  COPPA_UNDER_13_ERROR_CODE,
   OnboardingService,
 } from '../onboarding-service.js';
 import {
@@ -11,16 +13,20 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  UnprocessableEntityError,
   ValidationError,
 } from '../../lib/errors.js';
+import type { Athlete } from '../../domain/athlete.js';
 import { isAdultRideLeaderRoleType, type Invitation } from '../../domain/invitation.js';
 import type { Coach } from '../../domain/coach.js';
 import type { TeamMember } from '../../domain/team-member.js';
 import type { UserTeamAccess } from '../../domain/user-team-access.js';
+import type { AthleteRepository } from '../../ports/athlete-repository.js';
 import type { CoachRepository } from '../../ports/coach-repository.js';
 import type { EventPublisher } from '../../ports/event-publisher.js';
 import type { IdentityProviderPort } from '../../ports/identity-provider.js';
 import type {
+  AtomicFamilyInvitationAcceptanceParams,
   AtomicInvitationAcceptanceParams,
   InvitationRepository,
 } from '../../ports/invitation-repository.js';
@@ -124,6 +130,28 @@ function makeTeamMember(overrides: Partial<TeamMember> = {}): TeamMember {
   };
 }
 
+function makeAthlete(overrides: Partial<Athlete> = {}): Athlete {
+  return {
+    athleteId: 'ath-1',
+    organizationId: 'org-1',
+    firstName: 'Liam',
+    lastName: 'Rider',
+    email: 'liam@example.com',
+    phone: '',
+    dateOfBirth: '2011-05-01',
+    grade: 9,
+    positions: [],
+    jerseyNumber: null,
+    status: 'active',
+    emergencyContactName: null,
+    emergencyContactPhone: null,
+    notes: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
 describe('OnboardingService', () => {
   let invitationRepo: { [K in keyof InvitationRepository]: ReturnType<typeof vi.fn> };
   let orgRepo: { [K in keyof OrganizationRepository]: ReturnType<typeof vi.fn> };
@@ -133,6 +161,7 @@ describe('OnboardingService', () => {
   let coachRepo: { [K in keyof CoachRepository]: ReturnType<typeof vi.fn> };
   let teamMemberRepo: { [K in keyof TeamMemberRepository]: ReturnType<typeof vi.fn> };
   let userTeamAccessRepo: { [K in keyof UserTeamAccessRepository]: ReturnType<typeof vi.fn> };
+  let athleteRepo: { [K in keyof AthleteRepository]: ReturnType<typeof vi.fn> };
   let service: OnboardingService;
 
   beforeEach(() => {
@@ -145,6 +174,7 @@ describe('OnboardingService', () => {
       recordAcceptance: vi.fn(),
       getAcceptanceReceipt: vi.fn().mockResolvedValue(null),
       acceptAtomically: vi.fn().mockResolvedValue(undefined),
+      acceptFamilyAtomically: vi.fn().mockResolvedValue(undefined),
       revoke: vi.fn(),
     };
     orgRepo = {
@@ -192,6 +222,13 @@ describe('OnboardingService', () => {
       upsert: vi.fn(),
       softRevoke: vi.fn(),
     };
+    athleteRepo = {
+      create: vi.fn(),
+      getById: vi.fn().mockResolvedValue(null),
+      listByOrganization: vi.fn().mockResolvedValue({ items: [] }),
+      update: vi.fn(),
+      delete: vi.fn(),
+    };
     service = new OnboardingService(
       invitationRepo,
       orgRepo,
@@ -202,6 +239,9 @@ describe('OnboardingService', () => {
       coachRepo,
       teamMemberRepo,
       userTeamAccessRepo,
+      undefined,
+      undefined,
+      athleteRepo,
     );
   });
 
@@ -1710,6 +1750,630 @@ describe('OnboardingService', () => {
         if (prevFrom === undefined) delete process.env.SES_FROM_EMAIL;
         else process.env.SES_FROM_EMAIL = prevFrom;
       }
+    });
+  });
+
+  describe('Family & COPPA-gated 13+ Athlete invitations and onboarding (FR-026)', () => {
+    const teamManagerAccess = createTeamAccessContext({
+      orgRole: undefined,
+      teamRoles: { 'team-a': 'TeamManager' },
+      usedLegacyFallback: false,
+    });
+
+    it('assertCoppaAthleteEligible enforces exact fail-closed UTC age >= 13 boundary', () => {
+      trace("FR-026-AC-2");
+      const now = new Date('2026-12-14T12:00:00.000Z');
+      // Exact 13th birthday passes
+      expect(() => assertCoppaAthleteEligible('2013-12-14', now)).not.toThrow();
+      // Day before 13th birthday fails with 422 COPPA_UNDER_13
+      try {
+        assertCoppaAthleteEligible('2013-12-15', now);
+        expect.fail('Expected under-13 rejection');
+      } catch (err) {
+        expect(err).toBeInstanceOf(UnprocessableEntityError);
+        expect((err as UnprocessableEntityError).code).toBe(COPPA_UNDER_13_ERROR_CODE);
+      }
+      // Missing, blank, and invalid calendar date fail closed
+      for (const badDob of [null, undefined, '', '2012-02-30', 'not-a-date']) {
+        expect(() => assertCoppaAthleteEligible(badDob, now)).toThrow(
+          UnprocessableEntityError,
+        );
+      }
+    });
+
+    it('createFamilyInvitation creates Parent invites linked to 1+ team athletes and 13+ Athlete invites, sending SES email and rejecting unauthorized/non-team/under-13 (FR-026-AC-2)', async () => {
+      trace("FR-026-AC-2");
+      const sendDirectEmail = vi.fn().mockResolvedValue({ messageId: 'ses-fam-1' });
+      const familyService = new OnboardingService(
+        invitationRepo,
+        orgRepo,
+        teamRepo,
+        identityProvider,
+        eventPublisher,
+        undefined,
+        coachRepo,
+        teamMemberRepo,
+        userTeamAccessRepo,
+        { sendUrgentEmail: vi.fn(), sendDirectEmail },
+        {
+          getSecrets: vi.fn().mockResolvedValue({
+            teamsById: {
+              'team-a': {
+                sesEmail: {
+                  senderEmail: 'team-a@squadlogic.io',
+                  senderName: 'Team Alpha',
+                },
+              },
+            },
+          }),
+        },
+        athleteRepo,
+      );
+
+      // 1. Unauthorized role (RideLeader or TeamManager of another team) -> 403
+      const rideLeaderAccess = createTeamAccessContext({
+        orgRole: undefined,
+        teamRoles: { 'team-a': 'RideLeader' },
+        usedLegacyFallback: false,
+      });
+      await expect(
+        familyService.createFamilyInvitation(
+          'org-1',
+          'team-a',
+          'u-rl',
+          {
+            email: 'parent@example.com',
+            familyRole: 'Parent',
+            athleteIds: ['ath-1'],
+            expiresInDays: 14,
+          },
+          rideLeaderAccess,
+        ),
+      ).rejects.toThrow(ForbiddenError);
+
+      // 2. Team not found -> 404
+      teamRepo.getById.mockResolvedValueOnce(null);
+      await expect(
+        familyService.createFamilyInvitation(
+          'org-1',
+          'team-a',
+          'u-tm',
+          {
+            email: 'parent@example.com',
+            familyRole: 'Parent',
+            athleteIds: ['ath-1'],
+            expiresInDays: 14,
+          },
+          teamManagerAccess,
+        ),
+      ).rejects.toThrow(NotFoundError);
+
+      // 3. Athlete not active on team-a -> 400 ValidationError
+      teamRepo.getById.mockResolvedValueOnce({ teamId: 'team-a', name: 'Team Alpha' });
+      teamMemberRepo.listByTeam.mockResolvedValueOnce({
+        items: [
+          makeTeamMember({
+            memberId: 'ath-other',
+            memberType: 'athlete',
+            status: 'active',
+          }),
+          makeTeamMember({
+            memberId: 'ath-inactive',
+            memberType: 'athlete',
+            status: 'inactive',
+          }),
+        ],
+      });
+      await expect(
+        familyService.createFamilyInvitation(
+          'org-1',
+          'team-a',
+          'u-tm',
+          {
+            email: 'parent@example.com',
+            familyRole: 'Parent',
+            athleteIds: ['ath-inactive'],
+            expiresInDays: 14,
+          },
+          teamManagerAccess,
+        ),
+      ).rejects.toThrow(ValidationError);
+
+      // 4. Athlete record missing in athleteRepository -> 404
+      teamRepo.getById.mockResolvedValueOnce({ teamId: 'team-a', name: 'Team Alpha' });
+      teamMemberRepo.listByTeam.mockResolvedValueOnce({
+        items: [
+          makeTeamMember({ memberId: 'ath-ghost', memberType: 'athlete', status: 'active' }),
+        ],
+      });
+      athleteRepo.getById.mockResolvedValueOnce(null);
+      await expect(
+        familyService.createFamilyInvitation(
+          'org-1',
+          'team-a',
+          'u-tm',
+          {
+            email: 'parent@example.com',
+            familyRole: 'Parent',
+            athleteIds: ['ath-ghost'],
+            expiresInDays: 14,
+          },
+          teamManagerAccess,
+        ),
+      ).rejects.toThrow(NotFoundError);
+
+      // 5. Athlete invite for under-13 DOB -> 422 COPPA_UNDER_13 and nothing persisted
+      const under13Year = new Date().getUTCFullYear() - 10;
+      teamRepo.getById.mockResolvedValueOnce({ teamId: 'team-a', name: 'Team Alpha' });
+      teamMemberRepo.listByTeam.mockResolvedValueOnce({
+        items: [
+          makeTeamMember({ memberId: 'ath-kid', memberType: 'athlete', status: 'active' }),
+        ],
+      });
+      athleteRepo.getById.mockResolvedValueOnce(
+        makeAthlete({ athleteId: 'ath-kid', dateOfBirth: `${under13Year}-06-15` }),
+      );
+      await expect(
+        familyService.createFamilyInvitation(
+          'org-1',
+          'team-a',
+          'u-tm',
+          {
+            email: 'kid@example.com',
+            familyRole: 'Athlete',
+            athleteIds: ['ath-kid'],
+            expiresInDays: 14,
+          },
+          teamManagerAccess,
+        ),
+      ).rejects.toMatchObject({
+        statusCode: 422,
+        code: COPPA_UNDER_13_ERROR_CODE,
+      });
+      expect(invitationRepo.create).not.toHaveBeenCalled();
+
+      // 6. Parent invite for 2 active team athletes (including an under-13 kid) -> succeeds + sends SES email
+      teamRepo.getById.mockResolvedValueOnce({ teamId: 'team-a', name: 'Team Alpha' });
+      teamMemberRepo.listByTeam
+        .mockResolvedValueOnce({
+          items: [
+            makeTeamMember({ memberId: 'ath-1', memberType: 'athlete', status: 'active' }),
+          ],
+          cursor: 'page-2',
+        })
+        .mockResolvedValueOnce({
+          items: [
+            makeTeamMember({ memberId: 'ath-kid', memberType: 'athlete', status: 'active' }),
+          ],
+        });
+      athleteRepo.getById
+        .mockResolvedValueOnce(makeAthlete({ athleteId: 'ath-1', dateOfBirth: '2010-05-01' }))
+        .mockResolvedValueOnce(
+          makeAthlete({ athleteId: 'ath-kid', dateOfBirth: `${under13Year}-06-15` }),
+        );
+      orgRepo.getById.mockResolvedValueOnce({ organizationId: 'org-1', name: 'Lehi MTB' });
+      invitationRepo.create.mockImplementationOnce(async (rec) => ({
+        ...rec,
+        createdAt: '2026-12-14T00:00:00.000Z',
+        updatedAt: '2026-12-14T00:00:00.000Z',
+      }));
+
+      const parentResult = await familyService.createFamilyInvitation(
+        'org-1',
+        'team-a',
+        'u-tm',
+        {
+          email: 'parent@example.com',
+          familyRole: 'Parent',
+          athleteIds: ['ath-1', 'ath-kid'],
+          expiresInDays: 14,
+        },
+        teamManagerAccess,
+      );
+
+      expect(parentResult.familyRole).toBe('Parent');
+      expect(parentResult.role).toBe('Parent');
+      expect(parentResult.linkedAthleteIds).toEqual(['ath-1', 'ath-kid']);
+      expect(parentResult.maxUses).toBe(1);
+      expect(parentResult.emailSent).toBe(true);
+      expect(sendDirectEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fromEmail: 'team-a@squadlogic.io',
+          toEmail: 'parent@example.com',
+        }),
+      );
+      expect(eventPublisher.publish).toHaveBeenCalledWith(
+        'InvitationCreated',
+        expect.objectContaining({
+          familyRole: 'Parent',
+          teamId: 'team-a',
+          linkedAthleteIds: ['ath-1', 'ath-kid'],
+        }),
+      );
+
+      // 7. Eligible 13+ Athlete invite succeeds
+      const teenYear = new Date().getUTCFullYear() - 15;
+      teamRepo.getById.mockResolvedValueOnce({ teamId: 'team-a', name: 'Team Alpha' });
+      teamMemberRepo.listByTeam.mockResolvedValueOnce({
+        items: [
+          makeTeamMember({ memberId: 'ath-teen', memberType: 'athlete', status: 'active' }),
+        ],
+      });
+      athleteRepo.getById.mockResolvedValueOnce(
+        makeAthlete({ athleteId: 'ath-teen', dateOfBirth: `${teenYear}-01-15` }),
+      );
+      orgRepo.getById.mockResolvedValueOnce(null); // exercises default org name fallback
+      invitationRepo.create.mockImplementationOnce(async (rec) => ({
+        ...rec,
+        createdAt: '2026-12-14T00:00:00.000Z',
+        updatedAt: '2026-12-14T00:00:00.000Z',
+      }));
+
+      const athleteResult = await familyService.createFamilyInvitation(
+        'org-1',
+        'team-a',
+        'u-tm',
+        {
+          email: 'teen@example.com',
+          familyRole: 'Athlete',
+          athleteIds: ['ath-teen'],
+          expiresInDays: 7,
+        },
+        teamManagerAccess,
+      );
+      expect(athleteResult.familyRole).toBe('Athlete');
+      expect(athleteResult.linkedAthleteIds).toEqual(['ath-teen']);
+
+      // 8. canManageInvitation grants TeamManager on team-a access to family invite and denies team-b manager
+      expect(canManageInvitation(parentResult, teamManagerAccess)).toBe(true);
+      const otherTeamManager = createTeamAccessContext({
+        orgRole: undefined,
+        teamRoles: { 'team-b': 'TeamManager' },
+        usedLegacyFallback: false,
+      });
+      expect(canManageInvitation(parentResult, otherTeamManager)).toBe(false);
+
+      // 9. buildInvitationEmailContent formats Parent & Athlete roles clearly
+      const parentEmail = buildInvitationEmailContent(parentResult, 'https://squadlogic.io');
+      expect(parentEmail.text).toContain('Parent / Guardian');
+      const athleteEmail = buildInvitationEmailContent(
+        { ...athleteResult, teamName: undefined },
+        'https://squadlogic.io',
+      );
+      expect(athleteEmail.text).toContain('Athlete (13+)');
+    });
+
+    it('acceptInvitation atomically provisions GuardianLinks for Parent and links Athlete.userId for 13+ Athlete without creating Coach or TeamMember (FR-026-AC-3)', async () => {
+      trace("FR-026-AC-3");
+      const parentInvite: Invitation = {
+        ...baseInvite,
+        invitationId: 'inv-parent-1',
+        teamId: 'team-a',
+        teamName: 'Team Alpha',
+        teamAssignments: [],
+        familyRole: 'Parent',
+        linkedAthleteIds: ['ath-1', 'ath-2'],
+        email: 'parent@example.com',
+        role: 'Parent',
+        code: 'PRNT-1234',
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(parentInvite);
+
+      const parentJoin = await service.acceptInvitation(
+        {
+          userId: 'u-parent-1',
+          username: 'parent-user',
+          email: 'parent@example.com',
+          organizationId: '',
+          role: 'Athlete',
+        },
+        { code: 'PRNT-1234' },
+      );
+
+      expect(parentJoin).toMatchObject({
+        organizationId: 'org-1',
+        teamId: 'team-a',
+        role: 'Parent',
+        familyRole: 'Parent',
+        linkedAthleteIds: ['ath-1', 'ath-2'],
+        teamAssignments: [],
+      });
+      expect(coachRepo.listByOrganization).not.toHaveBeenCalled();
+      expect(invitationRepo.acceptAtomically).not.toHaveBeenCalled();
+      expect(invitationRepo.acceptFamilyAtomically).toHaveBeenCalledTimes(1);
+
+      const parentTxParams = invitationRepo.acceptFamilyAtomically.mock
+        .calls[0]?.[0] as AtomicFamilyInvitationAcceptanceParams;
+      expect(parentTxParams.teamAccess).toEqual({
+        organizationId: 'org-1',
+        userId: 'u-parent-1',
+        teamId: 'team-a',
+        role: 'Parent',
+      });
+      expect(parentTxParams.guardianLinks).toEqual([
+        {
+          organizationId: 'org-1',
+          parentUserId: 'u-parent-1',
+          athleteId: 'ath-1',
+          relationship: 'parent',
+        },
+        {
+          organizationId: 'org-1',
+          parentUserId: 'u-parent-1',
+          athleteId: 'ath-2',
+          relationship: 'parent',
+        },
+      ]);
+      expect(parentTxParams.athleteLink).toBeUndefined();
+      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith({
+        username: 'parent-user',
+        organizationId: 'org-1',
+        teamId: 'team-a',
+        role: 'Parent',
+        removeTeamIdAttribute: false,
+        reconcileGroups: true,
+      });
+
+      // 2. 13+ Athlete invitation acceptance re-verifies COPPA DOB and links Athlete.userId
+      vi.clearAllMocks();
+      const teenYear = new Date().getUTCFullYear() - 15;
+      const athleteInvite: Invitation = {
+        ...baseInvite,
+        invitationId: 'inv-ath-1',
+        teamId: 'team-a',
+        teamName: 'Team Alpha',
+        teamAssignments: [],
+        familyRole: 'Athlete',
+        linkedAthleteIds: ['ath-teen'],
+        email: 'teen@example.com',
+        role: 'Athlete',
+        code: 'TEEN-5678',
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(athleteInvite);
+      athleteRepo.getById.mockResolvedValueOnce(
+        makeAthlete({ athleteId: 'ath-teen', dateOfBirth: `${teenYear}-03-10` }),
+      );
+
+      const teenJoin = await service.acceptInvitation(
+        {
+          userId: 'u-teen-1',
+          username: 'teen-user',
+          email: 'teen@example.com',
+          organizationId: '',
+          role: 'Athlete',
+        },
+        { code: 'TEEN-5678' },
+      );
+
+      expect(teenJoin).toMatchObject({
+        role: 'Athlete',
+        familyRole: 'Athlete',
+        linkedAthleteIds: ['ath-teen'],
+      });
+      const athleteTxParams = invitationRepo.acceptFamilyAtomically.mock
+        .calls[0]?.[0] as AtomicFamilyInvitationAcceptanceParams;
+      expect(athleteTxParams.teamAccess).toEqual({
+        organizationId: 'org-1',
+        userId: 'u-teen-1',
+        teamId: 'team-a',
+        role: 'Athlete',
+      });
+      expect(athleteTxParams.athleteLink).toEqual({
+        organizationId: 'org-1',
+        athleteId: 'ath-teen',
+        userId: 'u-teen-1',
+      });
+      expect(athleteTxParams.guardianLinks).toBeUndefined();
+      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith({
+        username: 'teen-user',
+        organizationId: 'org-1',
+        teamId: 'team-a',
+        role: 'Athlete',
+        removeTeamIdAttribute: false,
+        reconcileGroups: true,
+      });
+    });
+
+    it('re-enforces COPPA under-13 gate and hijack check on Athlete acceptance and preserves higher staff roles for dual-role parents (FR-026-AC-3)', async () => {
+      trace("FR-026-AC-3");
+      const athleteInvite: Invitation = {
+        ...baseInvite,
+        invitationId: 'inv-ath-2',
+        teamId: 'team-a',
+        teamName: 'Team Alpha',
+        teamAssignments: [],
+        familyRole: 'Athlete',
+        linkedAthleteIds: ['ath-kid'],
+        email: 'kid@example.com',
+        role: 'Athlete',
+        code: 'KID0-0001',
+      };
+
+      // Under-13 DOB at acceptance time -> 422 COPPA_UNDER_13
+      const under13Year = new Date().getUTCFullYear() - 11;
+      invitationRepo.getByCode.mockResolvedValueOnce(athleteInvite);
+      athleteRepo.getById.mockResolvedValueOnce(
+        makeAthlete({ athleteId: 'ath-kid', dateOfBirth: `${under13Year}-08-01` }),
+      );
+      await expect(
+        service.acceptInvitation(
+          {
+            userId: 'u-kid',
+            username: 'kid-user',
+            email: 'kid@example.com',
+            organizationId: '',
+            role: 'Athlete',
+          },
+          { code: 'KID0-0001' },
+        ),
+      ).rejects.toMatchObject({
+        statusCode: 422,
+        code: COPPA_UNDER_13_ERROR_CODE,
+      });
+      expect(invitationRepo.acceptFamilyAtomically).not.toHaveBeenCalled();
+
+      // Missing athlete at acceptance time -> fail-closed 422 COPPA_UNDER_13
+      invitationRepo.getByCode.mockResolvedValueOnce(athleteInvite);
+      athleteRepo.getById.mockResolvedValueOnce(null);
+      await expect(
+        service.acceptInvitation(
+          {
+            userId: 'u-kid',
+            username: 'kid-user',
+            email: 'kid@example.com',
+            organizationId: '',
+            role: 'Athlete',
+          },
+          { code: 'KID0-0001' },
+        ),
+      ).rejects.toMatchObject({
+        statusCode: 422,
+        code: COPPA_UNDER_13_ERROR_CODE,
+      });
+
+      // Hijack prevention: athlete already linked to a different user -> 409 ConflictError
+      const teenYear = new Date().getUTCFullYear() - 15;
+      invitationRepo.getByCode.mockResolvedValueOnce(athleteInvite);
+      athleteRepo.getById.mockResolvedValueOnce(
+        makeAthlete({
+          athleteId: 'ath-kid',
+          dateOfBirth: `${teenYear}-04-01`,
+          userId: 'u-original-owner',
+        }),
+      );
+      await expect(
+        service.acceptInvitation(
+          {
+            userId: 'u-hijacker',
+            username: 'hijacker',
+            email: 'kid@example.com',
+            organizationId: '',
+            role: 'Athlete',
+          },
+          { code: 'KID0-0001' },
+        ),
+      ).rejects.toThrow(ConflictError);
+
+      // Existing RideLeader in same org accepting a Parent invite preserves RideLeader role & linkedCoachId
+      const parentInvite: Invitation = {
+        ...baseInvite,
+        invitationId: 'inv-parent-staff',
+        teamId: 'team-a',
+        teamName: 'Team Alpha',
+        teamAssignments: [],
+        familyRole: 'Parent',
+        linkedAthleteIds: ['ath-1'],
+        email: 'coach-parent@example.com',
+        role: 'Parent',
+        code: 'CPAR-1111',
+      };
+      invitationRepo.getByCode.mockResolvedValueOnce(parentInvite);
+      userTeamAccessRepo.listByUser.mockResolvedValueOnce([
+        makeAccess({
+          userId: 'u-coach-parent',
+          teamId: 'team-a',
+          role: 'RideLeader',
+          linkedCoachId: 'coach-77',
+          status: 'active',
+        }),
+      ]);
+
+      await service.acceptInvitation(
+        {
+          userId: 'u-coach-parent',
+          username: 'coach-parent',
+          email: 'coach-parent@example.com',
+          organizationId: 'org-1',
+          teamId: 'team-a',
+          role: 'RideLeader',
+          userGroups: ['RideLeader'],
+        },
+        { code: 'CPAR-1111' },
+      );
+
+      const staffParentTx = invitationRepo.acceptFamilyAtomically.mock
+        .calls[0]?.[0] as AtomicFamilyInvitationAcceptanceParams;
+      expect(staffParentTx.teamAccess).toEqual({
+        organizationId: 'org-1',
+        userId: 'u-coach-parent',
+        teamId: 'team-a',
+        role: 'RideLeader',
+        linkedCoachId: 'coach-77',
+      });
+      expect(identityProvider.assignUserOrganization).toHaveBeenCalledWith(
+        expect.objectContaining({
+          role: 'RideLeader',
+        }),
+      );
+
+      // Malformed family invitation missing linkedAthleteIds or >1 athlete for Athlete role -> ValidationError
+      invitationRepo.getByCode.mockResolvedValueOnce({
+        ...parentInvite,
+        linkedAthleteIds: [],
+      });
+      await expect(
+        service.acceptInvitation(
+          {
+            userId: 'u-1',
+            username: 'u-1',
+            email: 'coach-parent@example.com',
+            organizationId: '',
+            role: 'Athlete',
+          },
+          { code: 'CPAR-1111' },
+        ),
+      ).rejects.toThrow(ValidationError);
+
+      invitationRepo.getByCode.mockResolvedValueOnce({
+        ...athleteInvite,
+        linkedAthleteIds: ['ath-1', 'ath-2'],
+      });
+      await expect(
+        service.acceptInvitation(
+          {
+            userId: 'u-1',
+            username: 'u-1',
+            email: 'kid@example.com',
+            organizationId: '',
+            role: 'Athlete',
+          },
+          { code: 'KID0-0001' },
+        ),
+      ).rejects.toThrow(ValidationError);
+
+      // Minimal repo fallback (no acceptFamilyAtomically, no userTeamAccessRepo) + non-fatal event failure
+      const loggerErrorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      const minimalRepo: InvitationRepository = {
+        create: vi.fn(),
+        getById: vi.fn(),
+        getByCode: vi.fn().mockResolvedValueOnce(parentInvite),
+        listByEmail: vi.fn().mockResolvedValue([]),
+        listByOrganization: vi.fn().mockResolvedValue([]),
+        recordAcceptance: vi.fn().mockResolvedValue(parentInvite),
+        revoke: vi.fn(),
+      };
+      eventPublisher.publish.mockRejectedValueOnce(new Error('EB down'));
+      const minimalService = new OnboardingService(
+        minimalRepo,
+        orgRepo,
+        teamRepo,
+        identityProvider,
+        eventPublisher,
+      );
+      const fallbackRes = await minimalService.acceptInvitation(
+        {
+          userId: 'u-parent-min',
+          username: 'parent-min',
+          email: 'coach-parent@example.com',
+          organizationId: '',
+          role: 'Athlete',
+        },
+        { code: 'CPAR-1111' },
+      );
+      expect(fallbackRes.familyRole).toBe('Parent');
+      expect(minimalRepo.recordAcceptance).toHaveBeenCalledTimes(1);
+      expect(loggerErrorSpy).toHaveBeenCalled();
+      loggerErrorSpy.mockRestore();
     });
   });
 });

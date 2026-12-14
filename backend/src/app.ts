@@ -12,6 +12,7 @@ import teamRoutes from './handlers/teams/routes.js';
 import teamAccessRoutes from './handlers/team-access/routes.js';
 import orgAccessRoutes from './handlers/org-access/routes.js';
 import accountRoutes from './handlers/account/routes.js';
+import meAthletesRoutes from './handlers/me-athletes/routes.js';
 import athleteRoutes from './handlers/athletes/routes.js';
 import coachRoutes from './handlers/coaches/routes.js';
 import groupRoutes from './handlers/groups/routes.js';
@@ -89,6 +90,7 @@ export async function buildApp(options?: BuildAppOptions) {
   await app.register(teamAccessRoutes, { service: teamAuthorizationService });
   await app.register(orgAccessRoutes);
   await app.register(accountRoutes);
+  await app.register(meAthletesRoutes);
   await app.register(athleteRoutes);
   await app.register(coachRoutes);
   await app.register(groupRoutes);

@@ -2,7 +2,7 @@
 id: Task-002
 title: "FR-026 — Family & 13+ Athlete invitations, onboarding provisioning, /me/athletes & roster UI"
 type: Task
-status: todo
+status: done
 track: B
 priority: P0
 relationships:

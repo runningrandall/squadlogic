@@ -1,4 +1,5 @@
 import {
+  CreateFamilyInvitationSchema,
   CreateInvitationSchema,
   CreateOnboardingOrgSchema,
   isAdultRideLeaderRoleType,
@@ -144,7 +145,7 @@ describe('Invitation domain schemas and helpers', () => {
         }),
       ).toThrow();
 
-      // Athlete role rejected in both teamAssignments and legacy role
+      // Athlete and Parent roles rejected in both teamAssignments and legacy role
       expect(() =>
         CreateInvitationSchema.parse({
           teamAssignments: [{ teamId: 'team-a', role: 'Athlete' }],
@@ -154,6 +155,17 @@ describe('Invitation domain schemas and helpers', () => {
         CreateInvitationSchema.parse({
           teamId: 'team-a',
           role: 'Athlete',
+        }),
+      ).toThrow();
+      expect(() =>
+        CreateInvitationSchema.parse({
+          teamAssignments: [{ teamId: 'team-a', role: 'Parent' }],
+        }),
+      ).toThrow();
+      expect(() =>
+        CreateInvitationSchema.parse({
+          teamId: 'team-a',
+          role: 'Parent',
         }),
       ).toThrow();
 
@@ -333,6 +345,87 @@ describe('Invitation domain schemas and helpers', () => {
 
     it('requires either code or invitationId', () => {
       expect(() => JoinOnboardingSchema.parse({})).toThrow();
+    });
+  });
+
+  describe('CreateFamilyInvitationSchema (FR-026-AC-2)', () => {
+    it('parses Parent invitations with 1+ athletes and Athlete invitations with exactly 1 athlete', () => {
+      trace("FR-026-AC-2");
+      const parentInvite = CreateFamilyInvitationSchema.parse({
+        email: '  Parent@Example.COM ',
+        familyRole: 'Parent',
+        athleteIds: ['ath-1', 'ath-2'],
+      });
+      expect(parentInvite).toEqual({
+        email: 'parent@example.com',
+        familyRole: 'Parent',
+        athleteIds: ['ath-1', 'ath-2'],
+        expiresInDays: 14,
+      });
+
+      const athleteInvite = CreateFamilyInvitationSchema.parse({
+        email: 'teen@example.com',
+        familyRole: 'Athlete',
+        athleteIds: ['ath-13plus'],
+        expiresInDays: 7,
+      });
+      expect(athleteInvite).toEqual({
+        email: 'teen@example.com',
+        familyRole: 'Athlete',
+        athleteIds: ['ath-13plus'],
+        expiresInDays: 7,
+      });
+    });
+
+    it('rejects duplicate athleteIds, >1 athlete for Athlete role, empty/excessive athleteIds, and invalid emails', () => {
+      trace("FR-026-AC-2");
+      expect(() =>
+        CreateFamilyInvitationSchema.parse({
+          email: 'teen@example.com',
+          familyRole: 'Athlete',
+          athleteIds: ['ath-1', 'ath-2'],
+        }),
+      ).toThrow(/exactly one athlete/);
+
+      expect(() =>
+        CreateFamilyInvitationSchema.parse({
+          email: 'parent@example.com',
+          familyRole: 'Parent',
+          athleteIds: ['ath-1', 'ath-1'],
+        }),
+      ).toThrow(/Duplicate athleteId/);
+
+      expect(() =>
+        CreateFamilyInvitationSchema.parse({
+          email: 'parent@example.com',
+          familyRole: 'Parent',
+          athleteIds: [],
+        }),
+      ).toThrow();
+
+      expect(() =>
+        CreateFamilyInvitationSchema.parse({
+          email: 'parent@example.com',
+          familyRole: 'Parent',
+          athleteIds: Array.from({ length: 11 }, (_, i) => `ath-${i}`),
+        }),
+      ).toThrow();
+
+      expect(() =>
+        CreateFamilyInvitationSchema.parse({
+          email: 'not-an-email',
+          familyRole: 'Parent',
+          athleteIds: ['ath-1'],
+        }),
+      ).toThrow();
+
+      expect(() =>
+        CreateFamilyInvitationSchema.parse({
+          email: 'staff@example.com',
+          familyRole: 'RideLeader',
+          athleteIds: ['ath-1'],
+        }),
+      ).toThrow();
     });
   });
 });
