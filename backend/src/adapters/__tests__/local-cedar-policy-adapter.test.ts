@@ -96,6 +96,7 @@ describe('LocalCedarPolicyAdapter', () => {
       'TeamManager',
       'RideLeader',
       'TeamUser',
+      'Parent',
       'Athlete',
     ]) {
       expect(
@@ -227,8 +228,15 @@ describe('LocalCedarPolicyAdapter', () => {
   });
 
   it('fails closed when principalTeamId or resourceTeamId is empty for all team-scoped roles', async () => {
-    trace("FR-021-AC-2", "FR-021-AC-3");
-    for (const role of ['TeamAdmin', 'TeamManager', 'TeamUser', 'Athlete', 'RideLeader']) {
+    trace("FR-021-AC-2", "FR-021-AC-3", "FR-026-AC-1");
+    for (const role of [
+      'TeamAdmin',
+      'TeamManager',
+      'TeamUser',
+      'Parent',
+      'Athlete',
+      'RideLeader',
+    ]) {
       // Empty principalTeamId with concrete resourceTeamId -> denied
       expect(
         await adapter.isAuthorized(
@@ -324,6 +332,67 @@ describe('LocalCedarPolicyAdapter', () => {
           roles: ['RideLeader'],
           action: 'Delete',
           resourceType: 'SquadLogic::Resource',
+          principalTeamId: 'team-1',
+          resourceTeamId: 'team-1',
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('enforces Parent View-only within own team and denies writes, cross-team, and cross-org access', async () => {
+    trace("FR-026-AC-1");
+    // Matching org & team: View allowed
+    expect(
+      await adapter.isAuthorized(
+        makeRequest({
+          roles: ['Parent'],
+          action: 'View',
+          principalOrgId: 'org-1',
+          resourceOrgId: 'org-1',
+          principalTeamId: 'team-1',
+          resourceTeamId: 'team-1',
+        }),
+      ),
+    ).toBe(true);
+
+    // Matching org & team: Create/Update/Delete/Manage denied
+    for (const action of ['Create', 'Update', 'Delete', 'Manage']) {
+      expect(
+        await adapter.isAuthorized(
+          makeRequest({
+            roles: ['Parent'],
+            action,
+            principalOrgId: 'org-1',
+            resourceOrgId: 'org-1',
+            principalTeamId: 'team-1',
+            resourceTeamId: 'team-1',
+          }),
+        ),
+      ).toBe(false);
+    }
+
+    // Cross-team: View denied
+    expect(
+      await adapter.isAuthorized(
+        makeRequest({
+          roles: ['Parent'],
+          action: 'View',
+          principalOrgId: 'org-1',
+          resourceOrgId: 'org-1',
+          principalTeamId: 'team-1',
+          resourceTeamId: 'team-2',
+        }),
+      ),
+    ).toBe(false);
+
+    // Cross-org: View denied even with matching teamId
+    expect(
+      await adapter.isAuthorized(
+        makeRequest({
+          roles: ['Parent'],
+          action: 'View',
+          principalOrgId: 'org-1',
+          resourceOrgId: 'org-2',
           principalTeamId: 'team-1',
           resourceTeamId: 'team-1',
         }),

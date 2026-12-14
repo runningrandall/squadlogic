@@ -18,6 +18,7 @@ export const ALL_TEAM_READ_ROLES = [
   'TeamManager',
   'RideLeader',
   'TeamUser',
+  'Parent',
   'Athlete',
 ] as const;
 

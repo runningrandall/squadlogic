@@ -28,6 +28,7 @@ import {
   ROLE_PRIORITY,
   type OrgRole,
   type StaffTeamRole,
+  type TeamAccessRole,
   type UserRole,
 } from '../domain/auth.js';
 import type {
@@ -1021,6 +1022,7 @@ export class OnboardingService {
       const effectiveRole: StaffTeamRole =
         existing &&
         existing.status === 'active' &&
+        isStaffTeamRole(existing.role) &&
         getTeamCapabilityRank(existing.role) <
           getTeamCapabilityRank(assignment.role)
           ? existing.role
@@ -1123,7 +1125,7 @@ export class OnboardingService {
     existingAccessRows: UserTeamAccess[],
     newTeamAccesses: AtomicUserTeamAccessUpsert[],
   ): Promise<void> {
-    const activeTeams = new Map<string, StaffTeamRole>();
+    const activeTeams = new Map<string, TeamAccessRole>();
     for (const row of existingAccessRows) {
       if (row.status === 'active') {
         activeTeams.set(row.teamId, row.role);

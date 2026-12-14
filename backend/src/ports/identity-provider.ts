@@ -1,4 +1,4 @@
-import type { StaffTeamRole, UserRole } from '../domain/auth.js';
+import type { TeamAccessRole, UserRole } from '../domain/auth.js';
 import type { InvitableOrgRole } from '../domain/invitation.js';
 
 export interface AssignUserOrganizationParams {
@@ -30,7 +30,7 @@ export interface CognitoOrgUser {
 export interface UpdateUserOrgRoleParams {
   username: string;
   orgRole: InvitableOrgRole | null;
-  fallbackTeamRole?: StaffTeamRole;
+  fallbackTeamRole?: TeamAccessRole;
   revokeSessions?: boolean;
 }
 

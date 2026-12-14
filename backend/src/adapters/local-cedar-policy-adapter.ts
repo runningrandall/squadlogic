@@ -29,7 +29,7 @@ function getPrincipalRoles(
 }
 
 /**
- * In-memory Cedar policy evaluator mirroring the 10 static Cedar policies deployed
+ * In-memory Cedar policy evaluator mirroring the 11 static Cedar policies deployed
  * in `infra/lib/auth-stack.ts`. Used in local development and unit tests when
  * `POLICY_STORE_ID` is not configured.
  */
@@ -122,6 +122,11 @@ export class LocalCedarPolicyAdapter implements AuthorizationPort {
       FIELD_OPS_ACTIONS.has(actionId) &&
       request.resource.entityType === 'SquadLogic::Resource'
     ) {
+      return true;
+    }
+
+    // 11. PolicyParent: View within own team
+    if (roles.has('Parent') && VIEW_ONLY_ACTIONS.has(actionId)) {
       return true;
     }
 

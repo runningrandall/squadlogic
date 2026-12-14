@@ -40,6 +40,7 @@ export interface Athlete {
   kitOrdered?: boolean;
   kitPickedUp?: boolean;
   teamsGuestUserId?: string | null;
+  userId?: string | null;
   stravaAthleteId?: string | null;
   stravaConsentAt?: string | null;
   stravaConsentBy?: string | null;
@@ -70,6 +71,7 @@ export const CreateAthleteSchema = z.object({
   kitOrdered: z.boolean().optional(),
   kitPickedUp: z.boolean().optional(),
   teamsGuestUserId: z.string().max(200).optional(),
+  userId: z.string().max(200).optional(),
   stravaAthleteId: z.string().max(100).optional(),
   stravaConsentAt: z.string().max(60).optional(),
   stravaConsentBy: z.string().max(120).optional(),
@@ -100,6 +102,7 @@ export const UpdateAthleteSchema = z.object({
   kitOrdered: z.boolean().optional(),
   kitPickedUp: z.boolean().optional(),
   teamsGuestUserId: z.string().max(200).optional(),
+  userId: z.string().max(200).nullable().optional(),
   stravaAthleteId: z.string().max(100).optional(),
   stravaConsentAt: z.string().max(60).optional(),
   stravaConsentBy: z.string().max(120).optional(),

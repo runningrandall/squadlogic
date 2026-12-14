@@ -1,4 +1,4 @@
-import { getHighestRole, type StaffTeamRole } from '../domain/auth.js';
+import { getHighestRole, type TeamAccessRole } from '../domain/auth.js';
 import type { Coach } from '../domain/coach.js';
 import {
   INVITABLE_ORG_ROLES,
@@ -100,11 +100,11 @@ export class OrgAccessService {
       targetUserId,
     );
 
-    let fallbackTeamRole: StaffTeamRole | undefined;
+    let fallbackTeamRole: TeamAccessRole | undefined;
     if (dto.orgRole === null) {
       const activeRoles = Object.values(teamRoles);
       if (activeRoles.length > 0) {
-        fallbackTeamRole = getHighestRole(activeRoles) as StaffTeamRole;
+        fallbackTeamRole = getHighestRole(activeRoles) as TeamAccessRole;
       }
     }
 
@@ -174,12 +174,12 @@ export class OrgAccessService {
   private async loadActiveTeamRoles(
     organizationId: string,
     userId: string,
-  ): Promise<Record<string, StaffTeamRole>> {
+  ): Promise<Record<string, TeamAccessRole>> {
     const rows = await this.userTeamAccessRepository.listByUser(
       organizationId,
       userId,
     );
-    const teamRoles: Record<string, StaffTeamRole> = {};
+    const teamRoles: Record<string, TeamAccessRole> = {};
     for (const row of rows) {
       if (row.status === 'active') {
         teamRoles[row.teamId] = row.role;
@@ -191,7 +191,7 @@ export class OrgAccessService {
   private toMember(
     user: CognitoOrgUser,
     orgRole: InvitableOrgRole | null,
-    teamRoles: Record<string, StaffTeamRole>,
+    teamRoles: Record<string, TeamAccessRole>,
     coach?: Coach,
   ): OrgAccessMember {
     return {

@@ -31,6 +31,7 @@ export class AthleteDynamoRepository implements AthleteRepository {
       kitOrdered: athlete.kitOrdered,
       kitPickedUp: athlete.kitPickedUp,
       teamsGuestUserId: athlete.teamsGuestUserId,
+      userId: athlete.userId,
       stravaAthleteId: athlete.stravaAthleteId,
       notes: athlete.notes,
     });
@@ -83,12 +84,23 @@ export class AthleteDynamoRepository implements AthleteRepository {
     athleteId: string,
     data: UpdateAthleteDto,
   ): Promise<Athlete> {
-    const result = await AthleteEntity.patch({
+    const { userId, ...rest } = data;
+    const setData: Record<string, unknown> = { ...rest };
+    if (userId !== undefined && userId !== null) {
+      setData.userId = userId;
+    }
+
+    const patch = AthleteEntity.patch({
       organizationId,
       athleteId,
-    })
-      .set(data)
-      .go({ response: 'all_new' });
+    });
+
+    const result =
+      userId === null
+        ? Object.keys(setData).length > 0
+          ? await patch.set(setData).remove(['userId']).go({ response: 'all_new' })
+          : await patch.remove(['userId']).go({ response: 'all_new' })
+        : await patch.set(setData).go({ response: 'all_new' });
 
     if (!result.data) {
       throw new NotFoundError(`Athlete ${athleteId} not found`);

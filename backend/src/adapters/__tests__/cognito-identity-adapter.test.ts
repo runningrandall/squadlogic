@@ -490,4 +490,33 @@ describe('CognitoIdentityAdapter', () => {
       Username: 'u-delete-2',
     });
   });
+
+  it('reconciles Parent group as a managed team and role group without touching unmanaged groups', async () => {
+    trace("FR-026-AC-1");
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({
+        Groups: [{ GroupName: 'Parent' }, { GroupName: 'SuperAdmin' }],
+      })
+      .mockResolvedValue({});
+
+    const adapter = new CognitoIdentityAdapter(
+      { send } as unknown as CognitoIdentityProviderClient,
+      'us-east-1_TestPool',
+    );
+
+    await adapter.reconcileUserGroups({
+      username: 'parent-user-1',
+      organizationId: 'org-1',
+      role: 'RideLeader',
+      teamId: 'team-1',
+    });
+
+    expect(send.mock.calls[0]?.[0]).toBeInstanceOf(AdminListGroupsForUserCommand);
+    expect(send.mock.calls[1]?.[0]).toBeInstanceOf(AdminRemoveUserFromGroupCommand);
+    expect(send.mock.calls[1]?.[0].input).toMatchObject({ GroupName: 'Parent' });
+    expect(send.mock.calls[2]?.[0]).toBeInstanceOf(AdminAddUserToGroupCommand);
+    expect(send.mock.calls[2]?.[0].input).toMatchObject({ GroupName: 'RideLeader' });
+    expect(send.mock.calls[3]?.[0]).toBeInstanceOf(AdminUpdateUserAttributesCommand);
+  });
 });

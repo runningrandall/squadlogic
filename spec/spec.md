@@ -154,6 +154,7 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 - **[ADR-002](decisions/ADR-002-zero-login-family-rbac.md)**: Zero-login family access paired with Amazon Cognito and Cedar RBAC for coaching staff.
 - **[ADR-003](decisions/ADR-003-offline-first-trailhead-pwa.md)**: Offline-first Next.js PWA with IndexedDB queues instead of native mobile apps.
 - **[ADR-004](decisions/ADR-004-multi-team-membership-and-workspace-routing.md)**: Team-scoped workspace routing (`/teams/[teamId]/*`) and DynamoDB-backed per-team authorization (`UserTeamAccessEntity`).
+- **[ADR-005](decisions/ADR-005-family-accounts-safesport-chat-and-push.md)**: Additive `Parent` and COPPA-gated `13+ Athlete` accounts, SafeSport zero-1:1-DM threaded chat, and serverless EventBridge push notification dispatch.
 
 ---
 
@@ -210,6 +211,9 @@ Key architectural decisions are maintained as discrete ADR artifacts under `spec
 | FR-023 | Zero-login public surface security, expiring single-use tokens, DOB enforcement, and rate limiting | behavioral | [FR-023](functional/FR-023-zero-login-public-surface-security.md) |
 | FR-024 | Organization-level access management, coach account/invite status, and SES invite delivery | behavioral | [FR-024](functional/FR-024-org-access-management-and-invite-delivery.md) |
 | FR-025 | Account settings, public privacy & terms pages, and self-service account deletion | behavioral | [FR-025](functional/FR-025-account-settings-privacy-terms-and-self-deletion.md) |
+| FR-026 | Parent & COPPA-gated 13+ Athlete accounts, guardian links, and family onboarding | behavioral | [FR-026](functional/FR-026-family-and-13plus-athlete-accounts.md) |
+| FR-027 | SafeSport threaded team chat, supervised two-deep threads, and Apple 1.2 moderation | behavioral | [FR-027](functional/FR-027-safesport-threaded-team-chat-and-moderation.md) |
+| FR-028 | Push notification device registry, user preferences, and async EventBridge dispatch | behavioral | [FR-028](functional/FR-028-push-notification-devices-and-dispatch.md) |
 
 ### Non-Functional Requirements
 

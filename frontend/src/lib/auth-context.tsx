@@ -43,6 +43,7 @@ export const ROLE_PRIORITY = [
   'TeamManager',
   'RideLeader',
   'TeamUser',
+  'Parent',
   'Athlete',
 ] as const;
 
@@ -72,6 +73,7 @@ export const TEAM_CAPABILITY_PRIORITY = [
   'RideLeader',
   'OrgUser',
   'TeamUser',
+  'Parent',
   'Athlete',
 ] as const;
 

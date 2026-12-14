@@ -1,11 +1,11 @@
-import type { StaffTeamRole } from '../domain/auth.js';
+import type { TeamAccessRole } from '../domain/auth.js';
 import type { UserTeamAccess } from '../domain/user-team-access.js';
 
 export interface UpsertUserTeamAccessInput {
   organizationId: string;
   userId: string;
   teamId: string;
-  role: StaffTeamRole;
+  role: TeamAccessRole;
   linkedCoachId?: string;
 }
 

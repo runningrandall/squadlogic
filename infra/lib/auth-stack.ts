@@ -137,7 +137,7 @@ export class AuthStack extends cdk.Stack {
 
     this.userPoolClientId = userPoolClient.userPoolClientId;
 
-    // User Pool Groups (9 roles)
+    // User Pool Groups (10 roles)
     const groups = [
       'SuperAdmin',
       'OrgAdmin',
@@ -147,6 +147,7 @@ export class AuthStack extends cdk.Stack {
       'TeamManager',
       'RideLeader',
       'TeamUser',
+      'Parent',
       'Athlete',
     ] as const;
 
@@ -500,6 +501,20 @@ export class AuthStack extends cdk.Stack {
           description: 'RideLeader: Create and Update field-ops resources within own team',
           statement: [
             'permit (principal in SquadLogic::Role::"RideLeader", action in [SquadLogic::Action::"Create", SquadLogic::Action::"Update"], resource is SquadLogic::Resource)',
+            'when { principal.organizationId == resource.organizationId && resource.teamId != "" && principal.teamId == resource.teamId };',
+          ].join('\n'),
+        },
+      },
+    });
+
+    // 11. Parent: View within own team
+    new avp.CfnPolicy(this, 'PolicyParent', {
+      policyStoreId: policyStore.attrPolicyStoreId,
+      definition: {
+        static: {
+          description: 'Parent: View within own team',
+          statement: [
+            'permit (principal in SquadLogic::Role::"Parent", action in [SquadLogic::Action::"View"], resource)',
             'when { principal.organizationId == resource.organizationId && resource.teamId != "" && principal.teamId == resource.teamId };',
           ].join('\n'),
         },

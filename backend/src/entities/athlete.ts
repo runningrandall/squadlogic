@@ -126,6 +126,10 @@ export const AthleteEntity = new Entity(
         type: 'string',
         required: false,
       },
+      userId: {
+        type: 'string',
+        required: false,
+      },
       stravaAthleteId: {
         type: 'string',
         required: false,
