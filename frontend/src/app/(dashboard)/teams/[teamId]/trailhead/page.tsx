@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useNav } from '@/lib/nav-context';
+import { Modal } from '@/components/ui/modal';
 import {
   PACK_TTL_MS,
   dismissQuarantinedMutations,
@@ -430,14 +431,14 @@ function TeamTrailheadInner() {
     : null;
 
   return (
-    <div className="space-y-5 max-w-4xl mx-auto">
+    <div className="space-y-5 max-w-4xl mx-auto pb-safe">
       {/* Top Offline-Aware Status Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--sl-ink)]">
             Trailhead Check-In (Offline PWA)
           </h1>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-[var(--sl-ink-muted)]">
             {teamDisplayName ? `${teamDisplayName} · ` : ''}
             1-tap ABCDE checks, attendance, and offline emergency/medical cards.
           </p>
@@ -446,7 +447,9 @@ function TeamTrailheadInner() {
           <span
             role="status"
             className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
-              isOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'
+              isOnline
+                ? 'bg-[var(--sl-pine-soft)] text-[var(--sl-pine)] border border-[var(--sl-pine)]/30'
+                : 'bg-[var(--sl-sandstone-soft)] text-[var(--sl-sandstone)] border border-[var(--sl-sandstone)]/30'
             }`}
           >
             {isOnline ? 'Online' : 'Offline Mode'}
@@ -456,7 +459,7 @@ function TeamTrailheadInner() {
               type="button"
               disabled={isSyncing}
               onClick={() => void syncOutbox()}
-              className="min-h-[40px] rounded-lg bg-amber-600 px-3 py-1.5 text-xs text-white font-semibold hover:bg-amber-700 disabled:opacity-60"
+              className="min-h-[44px] rounded-lg bg-[var(--sl-sandstone)] px-3.5 py-2 text-xs text-[var(--sl-on-sandstone)] font-semibold hover:bg-[var(--sl-sandstone-hover)] disabled:opacity-60"
             >
               {isSyncing ? 'Syncing...' : `Sync ${pendingCount} Pending`}
             </button>
@@ -465,7 +468,7 @@ function TeamTrailheadInner() {
             <button
               type="button"
               onClick={() => void hydratePack(selectedEventId, true)}
-              className="min-h-[40px] rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              className="min-h-[44px] rounded-lg border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--sl-ink)] hover:bg-[var(--sl-surface-subtle)]"
             >
               Refresh Offline Cache
             </button>
@@ -522,7 +525,7 @@ function TeamTrailheadInner() {
           aria-label="Select Practice Event"
           value={selectedEventId}
           onChange={(e) => setSelectedEventId(e.target.value)}
-          className="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 py-2 text-base sm:text-sm"
+          className="min-h-[44px] rounded-lg border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] px-3 py-2 text-base sm:text-sm"
         >
           <option value="">Select practice / event...</option>
           {events.map((ev) => (
@@ -537,7 +540,7 @@ function TeamTrailheadInner() {
             aria-label="Filter by Ride Group"
             value={selectedGroupId}
             onChange={(e) => setSelectedGroupId(e.target.value)}
-            className="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 py-2 text-base sm:text-sm"
+            className="min-h-[44px] rounded-lg border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] px-3 py-2 text-base sm:text-sm"
           >
             <option value="ALL">All Groups ({pack.riders.length} riders)</option>
             {pack.groups.map((g) => (
@@ -551,23 +554,23 @@ function TeamTrailheadInner() {
 
       {pack && (
         <div className="space-y-3">
-          <div className="rounded-xl bg-white border border-gray-200 p-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-xl bg-[var(--sl-surface)] border border-[var(--sl-border)] p-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-bold text-gray-900">{pack.event.title}</div>
-              <div className="text-xs text-gray-500">
+              <div className="font-display font-bold text-[var(--sl-ink)]">{pack.event.title}</div>
+              <div className="text-xs text-[var(--sl-ink-muted)] tabular-nums-data">
                 {pack.event.locationName} · Checked in:{' '}
-                <strong>
+                <strong className="text-[var(--sl-ink)]">
                   {checkedInCount} / {visibleRiders.length}
                 </strong>
                 {cacheExpiresAt && (
-                  <span className="ml-2 text-gray-400">
+                  <span className="ml-2">
                     · Medical cache valid until {cacheExpiresAt}
                   </span>
                 )}
               </div>
             </div>
             {pack.event.sessionPlan?.skillFocus && (
-              <div className="text-xs text-blue-800 bg-blue-50 rounded px-2.5 py-1">
+              <div className="text-xs font-semibold text-[var(--sl-pine)] bg-[var(--sl-pine-soft)] rounded-full px-3 py-1">
                 Focus: {pack.event.sessionPlan.skillFocus}
               </div>
             )}
@@ -584,10 +587,10 @@ function TeamTrailheadInner() {
               return (
                 <div
                   key={rider.athleteId}
-                  className="rounded-xl bg-white border border-gray-200 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                  className="rounded-xl bg-[var(--sl-surface)] border border-[var(--sl-border)] p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                 >
                   <div>
-                    <div className="font-semibold text-gray-900 text-sm">
+                    <div className="font-semibold text-[var(--sl-ink)] text-sm">
                       {rider.firstName} {rider.lastName}
                       {hasMedical && (
                         <span className="ml-2 rounded bg-rose-100 text-rose-800 px-1.5 py-0.5 text-[11px] font-bold">
@@ -595,7 +598,7 @@ function TeamTrailheadInner() {
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-[var(--sl-ink-muted)]">
                       {rider.groupName} {rider.grade ? `· Gr ${rider.grade}` : ''}
                     </div>
                   </div>
@@ -606,10 +609,10 @@ function TeamTrailheadInner() {
                         void updateRiderCheckin(rider, { abcdePassed: !rec?.abcdePassed })
                       }
                       aria-pressed={Boolean(rec?.abcdePassed)}
-                      className={`min-h-[44px] rounded-lg px-3 py-2 text-xs font-semibold ${
+                      className={`min-h-[44px] rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                         rec?.abcdePassed
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-gray-100 text-gray-700'
+                          ? 'bg-[var(--sl-pine)] text-[var(--sl-on-pine)]'
+                          : 'bg-[var(--sl-surface-subtle)] text-[var(--sl-ink)]'
                       }`}
                     >
                       ABCDE {rec?.abcdePassed ? '✓' : ''}
@@ -622,8 +625,10 @@ function TeamTrailheadInner() {
                         })
                       }
                       aria-pressed={isIn}
-                      className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold ${
-                        isIn ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
+                      className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                        isIn
+                          ? 'bg-[var(--sl-sandstone)] text-[var(--sl-on-sandstone)]'
+                          : 'bg-[var(--sl-surface-subtle)] text-[var(--sl-ink)]'
                       }`}
                     >
                       {isIn ? 'In ✓' : 'Check In'}
@@ -636,8 +641,10 @@ function TeamTrailheadInner() {
                         })
                       }
                       aria-pressed={isOut}
-                      className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold ${
-                        isOut ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-700'
+                      className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                        isOut
+                          ? 'bg-[#181A1B] text-[#F4F3EE]'
+                          : 'bg-[var(--sl-surface-subtle)] text-[var(--sl-ink)]'
                       }`}
                     >
                       {isOut ? 'Out ✓' : 'Check Out'}
@@ -652,7 +659,7 @@ function TeamTrailheadInner() {
                     <button
                       type="button"
                       onClick={() => setIncidentRider(rider)}
-                      className="min-h-[44px] rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900"
+                      className="min-h-[44px] rounded-lg border border-[var(--sl-sandstone)]/40 bg-[var(--sl-sandstone-soft)] px-3 py-2 text-xs font-semibold text-[var(--sl-sandstone)]"
                     >
                       Incident
                     </button>
@@ -664,104 +671,68 @@ function TeamTrailheadInner() {
         </div>
       )}
 
-      {/* Offline Medical / Emergency Card Modal */}
+      {/* Offline Medical / Emergency Card Native Dialog Modal */}
       {medicalRider && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setMedicalRider(null);
-          }}
+        <Modal
+          open
+          dismissible
+          onClose={() => setMedicalRider(null)}
+          title={`Emergency & Medical Card — ${medicalRider.firstName} ${medicalRider.lastName}`}
+          maxWidthClassName="max-w-md"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="medical-card-title"
-            className="rounded-2xl bg-white max-w-md w-full p-5 space-y-3 shadow-xl"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="medical-card-title" className="text-lg font-bold text-gray-900">
-                Emergency &amp; Medical Card — {medicalRider.firstName} {medicalRider.lastName}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setMedicalRider(null)}
-                className="min-h-[40px] px-2 text-sm font-medium text-gray-500 hover:text-gray-800"
-              >
-                Close
-              </button>
+          <div className="text-sm space-y-2 text-[var(--sl-ink)]">
+            <div>
+              <strong>Emergency Contact:</strong>{' '}
+              {medicalRider.emergencyContactName ?? 'Not listed'}
             </div>
-            <div className="text-sm space-y-2 text-gray-700">
-              <div>
-                <strong>Emergency Contact:</strong>{' '}
-                {medicalRider.emergencyContactName ?? 'Not listed'}
-              </div>
-              <div>
-                <strong>Phone:</strong>{' '}
-                {medicalRider.emergencyContactPhone ? (
-                  <a
-                    href={`tel:${medicalRider.emergencyContactPhone}`}
-                    className="text-blue-600 font-semibold underline"
-                  >
-                    {medicalRider.emergencyContactPhone}
-                  </a>
-                ) : (
-                  'Not listed'
-                )}
-              </div>
-              <div>
-                <strong>Allergies:</strong> {medicalRider.allergies ?? 'None reported'}
-              </div>
-              <div>
-                <strong>Medical Conditions:</strong>{' '}
-                {medicalRider.medicalConditions ?? 'None reported'}
-              </div>
-              <div>
-                <strong>Medications:</strong> {medicalRider.medications ?? 'None reported'}
-              </div>
-              {medicalRider.dietaryNotes && (
-                <div>
-                  <strong>Dietary Notes:</strong> {medicalRider.dietaryNotes}
-                </div>
+            <div>
+              <strong>Phone:</strong>{' '}
+              {medicalRider.emergencyContactPhone ? (
+                <a
+                  href={`tel:${medicalRider.emergencyContactPhone}`}
+                  className="text-[var(--sl-pine)] font-semibold underline"
+                >
+                  {medicalRider.emergencyContactPhone}
+                </a>
+              ) : (
+                'Not listed'
               )}
             </div>
+            <div>
+              <strong>Allergies:</strong> {medicalRider.allergies ?? 'None reported'}
+            </div>
+            <div>
+              <strong>Medical Conditions:</strong>{' '}
+              {medicalRider.medicalConditions ?? 'None reported'}
+            </div>
+            <div>
+              <strong>Medications:</strong> {medicalRider.medications ?? 'None reported'}
+            </div>
+            {medicalRider.dietaryNotes && (
+              <div>
+                <strong>Dietary Notes:</strong> {medicalRider.dietaryNotes}
+              </div>
+            )}
           </div>
-        </div>
+        </Modal>
       )}
 
-      {/* Offline Incident Capture Modal */}
+      {/* Offline Incident Capture Native Dialog Modal */}
       {incidentRider && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIncidentRider(null);
-          }}
+        <Modal
+          open
+          onClose={() => setIncidentRider(null)}
+          title={`Log Trailhead Incident — ${incidentRider.firstName} ${incidentRider.lastName}`}
+          maxWidthClassName="max-w-md"
         >
-          <form
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="incident-modal-title"
-            onSubmit={handleSubmitIncident}
-            className="rounded-2xl bg-white max-w-md w-full p-5 space-y-3 shadow-xl"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="incident-modal-title" className="text-lg font-bold text-gray-900">
-                Log Trailhead Incident — {incidentRider.firstName} {incidentRider.lastName}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIncidentRider(null)}
-                className="min-h-[40px] px-2 text-sm font-medium text-gray-500 hover:text-gray-800"
-              >
-                Close
-              </button>
-            </div>
-            <p className="text-xs text-amber-800 bg-amber-50 rounded p-2">
+          <form onSubmit={handleSubmitIncident} className="space-y-3">
+            <p className="text-xs text-[var(--sl-sandstone)] bg-[var(--sl-sandstone-soft)] rounded-lg p-2.5">
               Reminder: Official NICA incident reports must also be filed in PitZone.
             </p>
             <div>
               <label
                 htmlFor="incident-severity"
-                className="block text-xs font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-[var(--sl-ink-muted)] mb-1"
               >
                 Severity
               </label>
@@ -770,7 +741,7 @@ function TeamTrailheadInner() {
                 name="severity"
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as 'minor' | 'moderate' | 'severe')}
-                className="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 py-2 text-base sm:text-sm"
+                className="min-h-[44px] w-full rounded-lg border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] px-3 py-2 text-base sm:text-sm"
               >
                 <option value="minor">Minor</option>
                 <option value="moderate">Moderate</option>
@@ -780,7 +751,7 @@ function TeamTrailheadInner() {
             <div>
               <label
                 htmlFor="incident-description"
-                className="block text-xs font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-[var(--sl-ink-muted)] mb-1"
               >
                 What happened
               </label>
@@ -791,13 +762,13 @@ function TeamTrailheadInner() {
                 value={incidentDesc}
                 onChange={(e) => setIncidentDesc(e.target.value)}
                 required
-                className="w-full rounded-lg border border-gray-300 p-2.5 text-base sm:text-sm"
+                className="w-full rounded-lg border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] p-2.5 text-base sm:text-sm"
               />
             </div>
             <div>
               <label
                 htmlFor="incident-action"
-                className="block text-xs font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-[var(--sl-ink-muted)] mb-1"
               >
                 Action taken
               </label>
@@ -808,17 +779,17 @@ function TeamTrailheadInner() {
                 value={incidentAction}
                 onChange={(e) => setIncidentAction(e.target.value)}
                 required
-                className="w-full rounded-lg border border-gray-300 p-2.5 text-base sm:text-sm"
+                className="w-full rounded-lg border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] p-2.5 text-base sm:text-sm"
               />
             </div>
             <button
               type="submit"
-              className="min-h-[48px] w-full rounded-lg bg-amber-600 py-2.5 text-sm text-white font-semibold hover:bg-amber-700"
+              className="min-h-[48px] w-full rounded-lg bg-[var(--sl-sandstone)] py-2.5 text-sm text-[var(--sl-on-sandstone)] font-semibold hover:bg-[var(--sl-sandstone-hover)]"
             >
               Save Incident
             </button>
           </form>
-        </div>
+        </Modal>
       )}
     </div>
   );

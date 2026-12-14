@@ -565,14 +565,20 @@ export default function TeamLapTapperPage() {
     : 0;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4 pb-12">
+    <div className="max-w-4xl mx-auto space-y-4 pb-12 pb-safe">
       {/* Top Navigation & Connectivity Status */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3 text-sm">
-          <Link href={`/teams/${teamId}/race-day`} className="text-blue-700 font-medium hover:underline">
+          <Link
+            href={`/teams/${teamId}/race-day`}
+            className="text-[var(--sl-pine)] font-semibold hover:underline"
+          >
             &larr; Race Day
           </Link>
-          <Link href={`/teams/${teamId}/race-day/results`} className="text-gray-700 font-medium hover:underline">
+          <Link
+            href={`/teams/${teamId}/race-day/results`}
+            className="text-[var(--sl-ink-muted)] font-medium hover:text-[var(--sl-ink)] hover:underline"
+          >
             Season Results
           </Link>
         </div>
@@ -581,12 +587,14 @@ export default function TeamLapTapperPage() {
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
               isOnline
-                ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                : 'bg-amber-200 text-amber-950 border border-amber-400'
+                ? 'bg-[var(--sl-pine-soft)] text-[var(--sl-pine)] border border-[var(--sl-pine)]/30'
+                : 'bg-[var(--sl-sandstone-soft)] text-[var(--sl-sandstone)] border border-[var(--sl-sandstone)]/40'
             }`}
           >
             <span
-              className={`h-2 w-2 rounded-full ${isOnline ? 'bg-emerald-600' : 'bg-amber-700'}`}
+              className={`h-2 w-2 rounded-full ${
+                isOnline ? 'bg-[var(--sl-pine)]' : 'bg-[var(--sl-sandstone)]'
+              }`}
             />
             {isOnline ? 'Online' : 'Offline Mode (Safe)'}
           </span>
@@ -597,8 +605,8 @@ export default function TeamLapTapperPage() {
             onClick={() => void syncOutbox()}
             className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-bold transition ${
               pendingCount > 0
-                ? 'bg-amber-600 text-white hover:bg-amber-700'
-                : 'bg-gray-100 text-gray-500'
+                ? 'bg-[var(--sl-sandstone)] text-[var(--sl-on-sandstone)] hover:bg-[var(--sl-sandstone-hover)]'
+                : 'bg-[var(--sl-surface-subtle)] text-[var(--sl-ink-muted)]'
             } disabled:opacity-60`}
           >
             {isSyncing
@@ -611,17 +619,17 @@ export default function TeamLapTapperPage() {
       </div>
 
       {/* High-Contrast Header & Race Clock */}
-      <div className="rounded-2xl bg-slate-950 text-white p-4 sm:p-5 shadow-lg space-y-4">
+      <div className="rounded-2xl bg-[#131615] text-[#F4F3EE] border border-[#262B28] p-4 sm:p-5 shadow-lg space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#EF7B56]">
               Feed-Zone / Lap Tapper PWA
             </p>
-            <h1 className="text-2xl font-extrabold tracking-tight text-white">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#F4F3EE]">
               {session ? session.raceName : 'Setup Race Session'}
             </h1>
             {session && (
-              <p className="text-xs text-slate-300 mt-0.5">
+              <p className="text-xs text-[#B1B7B3] mt-0.5 tabular-nums-data">
                 {STAGE_LABELS[session.seriesStage]} · {session.raceDate} · {session.riders.length}{' '}
                 cached riders
               </p>
@@ -631,19 +639,19 @@ export default function TeamLapTapperPage() {
           <button
             type="button"
             onClick={() => setShowSetup((v) => !v)}
-            className="min-h-[44px] rounded-lg border border-slate-600 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+            className="min-h-[44px] rounded-lg border border-[#353C38] bg-[#1C201E] px-3.5 py-2 text-xs font-semibold text-[#F4F3EE] hover:bg-[#262B28]"
           >
             {showSetup ? 'Hide Setup' : 'Race Setup / Switch'}
           </button>
         </div>
 
         {session && (
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#262B28] pt-4">
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+              <div className="text-[11px] uppercase tracking-wider text-[#B1B7B3] font-semibold">
                 Wave Elapsed Clock
               </div>
-              <div className="font-mono text-4xl sm:text-5xl font-black tracking-tight tabular-nums text-emerald-400">
+              <div className="font-mono text-4xl sm:text-5xl font-black tracking-tight tabular-nums tabular-nums-data text-[#34A874]">
                 {formatRaceClock(elapsedSeconds)}
               </div>
             </div>
@@ -653,7 +661,7 @@ export default function TeamLapTapperPage() {
                 <button
                   type="button"
                   onClick={() => void handleStartClock()}
-                  className="min-h-[52px] rounded-xl bg-emerald-500 px-5 py-3 text-base font-extrabold text-slate-950 hover:bg-emerald-400 active:scale-[0.99]"
+                  className="min-h-[52px] rounded-xl bg-[#34A874] px-5 py-3 text-base font-extrabold text-[#0A1F15] hover:bg-[#47BC88] active:scale-[0.99]"
                 >
                   Start Wave Timer
                 </button>
@@ -661,24 +669,24 @@ export default function TeamLapTapperPage() {
                 <button
                   type="button"
                   onClick={() => void handleResetClock()}
-                  className="min-h-[48px] rounded-xl border border-slate-600 bg-slate-800 px-4 py-2.5 text-sm font-bold text-slate-200 hover:bg-slate-700"
+                  className="min-h-[48px] rounded-xl border border-[#353C38] bg-[#1C201E] px-4 py-2.5 text-sm font-bold text-[#F4F3EE] hover:bg-[#262B28]"
                 >
                   Reset Clock
                 </button>
               )}
             </div>
 
-            <div className="flex flex-wrap gap-3 text-xs font-semibold">
-              <span className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-slate-200">
+            <div className="flex flex-wrap gap-3 text-xs font-semibold tabular-nums-data">
+              <span className="rounded-lg bg-[#1C201E] border border-[#353C38] px-2.5 py-1.5 text-[#D5D2C8]">
                 Laps: <strong className="text-white">{stats.laps}</strong>
               </span>
-              <span className="rounded-lg bg-emerald-950/80 border border-emerald-700 px-2.5 py-1.5 text-emerald-300">
+              <span className="rounded-lg bg-[#153325] border border-[#34A874]/40 px-2.5 py-1.5 text-[#34D399]">
                 Fin: <strong>{stats.finished}</strong>
               </span>
-              <span className="rounded-lg bg-red-950/80 border border-red-800 px-2.5 py-1.5 text-red-300">
+              <span className="rounded-lg bg-[#3B1E14] border border-[#EF7B56]/40 px-2.5 py-1.5 text-[#EF7B56]">
                 DNF: <strong>{stats.dnf}</strong>
               </span>
-              <span className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-slate-300">
+              <span className="rounded-lg bg-[#1C201E] border border-[#353C38] px-2.5 py-1.5 text-[#B1B7B3]">
                 DNS: <strong>{stats.dns}</strong>
               </span>
             </div>
@@ -781,7 +789,7 @@ export default function TeamLapTapperPage() {
               type="button"
               disabled={!user || !teamId || isLoadingRoster || !isOnline}
               onClick={() => void handleLoadRosterAndStartSession()}
-              className="min-h-[48px] rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-slate-300 disabled:cursor-not-allowed"
+              className="min-h-[48px] rounded-xl bg-[var(--sl-pine)] px-5 py-2.5 text-sm font-bold text-[var(--sl-on-pine)] hover:bg-[var(--sl-pine-hover)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoadingRoster
                 ? 'Caching Team Roster...'
@@ -867,10 +875,10 @@ export default function TeamLapTapperPage() {
                   role="tab"
                   aria-selected={categoryFilter === 'ALL'}
                   onClick={() => setCategoryFilter('ALL')}
-                  className={`flex-none min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-bold border ${
+                  className={`flex-none min-h-[44px] rounded-full px-3.5 py-1.5 text-xs font-bold border ${
                     categoryFilter === 'ALL'
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-100 text-slate-800 border-slate-300'
+                      ? 'bg-[var(--sl-pine)] text-[var(--sl-on-pine)] border-[var(--sl-pine)]'
+                      : 'bg-[var(--sl-surface-subtle)] text-[var(--sl-ink)] border-[var(--sl-border)]'
                   }`}
                 >
                   All Categories ({session.riders.length})
@@ -882,10 +890,10 @@ export default function TeamLapTapperPage() {
                     role="tab"
                     aria-selected={categoryFilter === cat}
                     onClick={() => setCategoryFilter(cat)}
-                    className={`flex-none min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-bold border ${
+                    className={`flex-none min-h-[44px] rounded-full px-3.5 py-1.5 text-xs font-bold border ${
                       categoryFilter === cat
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-slate-100 text-slate-800 border-slate-300'
+                        ? 'bg-[var(--sl-pine)] text-[var(--sl-on-pine)] border-[var(--sl-pine)]'
+                        : 'bg-[var(--sl-surface-subtle)] text-[var(--sl-ink)] border-[var(--sl-border)]'
                     }`}
                   >
                     {cat}
@@ -965,12 +973,12 @@ export default function TeamLapTapperPage() {
                       type="button"
                       disabled={progress.status === 'dns' || progress.status === 'dnf'}
                       onClick={() => void handleTapLap(rider)}
-                      className="w-full min-h-[60px] rounded-xl bg-slate-950 px-4 py-3 text-left text-white shadow hover:bg-slate-800 active:scale-[0.99] disabled:bg-slate-300 disabled:text-slate-600 flex items-center justify-between"
+                      className="w-full min-h-[60px] rounded-xl bg-[#1B5E3F] px-4 py-3 text-left text-white shadow hover:bg-[#144730] active:scale-[0.99] disabled:bg-slate-300 disabled:text-slate-600 flex items-center justify-between"
                     >
-                      <span className="text-lg font-black tracking-tight">
+                      <span className="font-display text-lg font-black tracking-tight">
                         {justTapped ? `RECORDED LAP ${lapCount}!` : `TAP LAP ${lapCount + 1}`}
                       </span>
-                      <span className="font-mono text-sm font-bold text-emerald-300">
+                      <span className="font-mono text-sm font-bold text-[#F4F3EE] tabular-nums-data">
                         {lastSplit !== undefined
                           ? `Last ${formatRaceClock(lastSplit)}`
                           : 'Ready'}
@@ -979,11 +987,11 @@ export default function TeamLapTapperPage() {
 
                     {/* Lap Splits Strip */}
                     {lapCount > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-1.5 tabular-nums-data">
                         {progress.lapSplitsSeconds.map((split, idx) => (
                           <span
                             key={`${rider.athleteId}-lap-${idx}`}
-                            className="rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800"
+                            className="rounded-md bg-[var(--sl-surface-subtle)] border border-[var(--sl-border)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--sl-ink)]"
                           >
                             L{idx + 1}: {formatRaceClock(split)}
                           </span>

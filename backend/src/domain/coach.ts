@@ -63,7 +63,7 @@ export const UpdateCoachSchema = z.object({
   shadowRidesCompleted: z.number().int().min(0).max(50).optional(),
   shadowCleared: z.boolean().optional(),
   teamsUserId: z.string().max(200).optional(),
-  userId: z.string().max(200).optional(),
+  userId: z.string().max(200).nullable().optional(),
   certifications: z.array(z.string()).optional(),
   specialties: z.array(z.string()).optional(),
   notes: z.string().max(2000).optional(),

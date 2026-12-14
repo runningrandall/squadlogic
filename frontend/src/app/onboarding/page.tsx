@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useOptionalNav } from '@/lib/nav-context';
 import { PENDING_INVITE_STORAGE_KEY } from '@/components/google-auth-button';
+import { Alert, Badge, BrandMark, Button } from '@/components/ui';
 
 interface ProvisionedTeamAssignment {
   teamId: string;
@@ -286,10 +287,8 @@ function OnboardingContent() {
 
   if (isLoading || (statusLoading && !acceptedResult) || !isAuthenticated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
-        <div className="text-gray-500">
-          Preparing your SquadLogic workspace...
-        </div>
+      <div className="flex min-h-screen items-center justify-center bg-[var(--sl-bg)] text-[var(--sl-ink-muted)]">
+        <div>Preparing your SquadLogic workspace...</div>
       </div>
     );
   }
@@ -299,35 +298,36 @@ function OnboardingContent() {
     const provisionedTeams = resolveAssignments(acceptedResult);
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4 py-10">
-        <div className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-lg border border-gray-100">
-          <div className="mb-6">
-            <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 text-xs font-semibold mb-3">
-              Invitation Accepted
-            </span>
-            <h1 className="text-2xl font-bold text-gray-900">
-              Welcome to {acceptedResult.organizationName}
-            </h1>
-            <p className="text-sm text-gray-600 mt-1">
-              Your staff access has been provisioned. Choose a team below or
-              open your dashboard.
-            </p>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--sl-bg)] text-[var(--sl-ink)] px-4 py-10 pt-safe pb-safe">
+        <div className="w-full max-w-lg rounded-2xl bg-[var(--sl-surface)] p-8 shadow-lg border border-[var(--sl-border)]">
+          <div className="mb-6 space-y-3">
+            <BrandMark size="md" />
+            <div>
+              <Badge tone="success" className="mb-2">
+                Invitation Accepted
+              </Badge>
+              <h1 className="font-display text-2xl font-bold text-[var(--sl-ink)]">
+                Welcome to {acceptedResult.organizationName}
+              </h1>
+              <p className="text-sm text-[var(--sl-ink-muted)] mt-1">
+                Your staff access has been provisioned. Choose a team below or
+                open your dashboard.
+              </p>
+            </div>
           </div>
 
           {acceptedResult.orgRole && (
-            <div className="mb-5 rounded-xl bg-purple-50 border border-purple-200 p-4 flex items-center justify-between">
-              <span className="text-sm font-medium text-purple-900">
+            <div className="mb-5 rounded-xl bg-[var(--sl-pine-soft)] border border-[var(--sl-pine)]/25 p-4 flex items-center justify-between">
+              <span className="text-sm font-medium text-[var(--sl-ink)]">
                 Organization Access
               </span>
-              <span className="inline-flex items-center rounded-full bg-purple-100 text-purple-800 px-2.5 py-0.5 text-xs font-semibold">
-                {acceptedResult.orgRole}
-              </span>
+              <Badge tone="pine">{acceptedResult.orgRole}</Badge>
             </div>
           )}
 
           {provisionedTeams.length > 0 && (
             <div className="mb-6 space-y-2.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--sl-ink-muted)]">
                 Provisioned Teams ({provisionedTeams.length})
               </h2>
               <ul className="space-y-2">
@@ -335,19 +335,19 @@ function OnboardingContent() {
                   <li key={assignment.teamId}>
                     <Link
                       href={`/teams/${assignment.teamId}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 p-3.5 hover:border-blue-300 hover:bg-blue-50/40 transition-colors"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--sl-border)] bg-[var(--sl-surface)] p-3.5 hover:border-[var(--sl-pine)] hover:bg-[var(--sl-pine-soft)]/50 transition-colors"
                     >
                       <div>
-                        <div className="font-semibold text-gray-900 text-sm">
+                        <div className="font-semibold text-[var(--sl-ink)] text-sm">
                           {assignment.teamName}
                         </div>
-                        <div className="text-xs text-blue-600 mt-0.5">
+                        <div className="text-xs text-[var(--sl-pine)] font-medium mt-0.5">
                           Open team workspace &rarr;
                         </div>
                       </div>
-                      <span className="inline-flex items-center rounded-full bg-blue-50 border border-blue-200 text-blue-800 px-2.5 py-0.5 text-xs font-semibold shrink-0">
+                      <Badge tone="sandstone" className="shrink-0">
                         {assignment.role}
-                      </span>
+                      </Badge>
                     </Link>
                   </li>
                 ))}
@@ -358,39 +358,36 @@ function OnboardingContent() {
           <div className="flex flex-col sm:flex-row gap-3">
             <Link
               href="/dashboard"
-              className="flex-1 text-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
+              className="flex-1 min-h-[44px] inline-flex items-center justify-center text-center rounded-lg bg-[var(--sl-pine)] px-4 py-2.5 text-sm font-semibold text-[var(--sl-on-pine)] hover:bg-[var(--sl-pine-hover)] transition-colors"
             >
               Go to Dashboard
             </Link>
           </div>
+
+          <footer className="mt-6 pt-4 border-t border-[var(--sl-border)] flex items-center justify-center gap-4 text-xs text-[var(--sl-ink-muted)]">
+            <Link href="/privacy" className="hover:text-[var(--sl-pine)] hover:underline">
+              Privacy Policy
+            </Link>
+            <span aria-hidden="true">&middot;</span>
+            <Link href="/terms" className="hover:text-[var(--sl-pine)] hover:underline">
+              Terms of Service
+            </Link>
+          </footer>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4 py-10">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-lg border border-gray-100">
-        <div className="flex items-start justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">
-              {alreadyOnboarded
-                ? 'Accept Team Invitation'
-                : `Welcome${user?.name ? `, ${user.name}` : ''}!`}
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Signed in as{' '}
-              <span className="font-medium text-gray-700">{user?.email}</span>
-              {alreadyOnboarded && existingOrgName
-                ? ` · ${existingOrgName}`
-                : ''}
-            </p>
-          </div>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--sl-bg)] text-[var(--sl-ink)] px-4 py-10 pt-safe pb-safe">
+      <div className="w-full max-w-lg rounded-2xl bg-[var(--sl-surface)] p-8 shadow-lg border border-[var(--sl-border)]">
+        <div className="flex items-center justify-between gap-3 mb-5 pb-4 border-b border-[var(--sl-border)]">
+          <BrandMark size="md" />
           <div className="flex items-center gap-3 shrink-0">
             {alreadyOnboarded && (
               <Link
                 href="/dashboard"
-                className="text-xs text-blue-600 hover:underline font-medium"
+                className="text-xs text-[var(--sl-pine)] hover:underline font-semibold"
               >
                 Dashboard
               </Link>
@@ -398,26 +395,36 @@ function OnboardingContent() {
             <button
               type="button"
               onClick={() => signOut().then(() => router.replace('/login'))}
-              className="text-xs text-gray-500 hover:text-gray-800 underline"
+              className="text-xs text-[var(--sl-ink-muted)] hover:text-[var(--sl-ink)] underline"
             >
               Sign out
             </button>
           </div>
         </div>
 
+        <div className="mb-6">
+          <h1 className="font-display text-2xl font-bold text-[var(--sl-ink)]">
+            {alreadyOnboarded
+              ? 'Accept Team Invitation'
+              : `Welcome${user?.name ? `, ${user.name}` : ''}!`}
+          </h1>
+          <p className="text-sm text-[var(--sl-ink-muted)] mt-1">
+            Signed in as{' '}
+            <span className="font-medium text-[var(--sl-ink)]">{user?.email}</span>
+            {alreadyOnboarded && existingOrgName ? ` · ${existingOrgName}` : ''}
+          </p>
+        </div>
+
         {error && (
-          <div
-            role="alert"
-            className="mb-5 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm"
-          >
+          <Alert variant="danger" className="mb-5">
             {error}
-          </div>
+          </Alert>
         )}
 
         {/* Email-matched pending invitations */}
         {pendingInvitations.length > 0 && (
-          <div className="mb-6 rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-3">
-            <div className="text-sm font-semibold text-blue-900">
+          <div className="mb-6 rounded-xl bg-[var(--sl-pine-soft)] border border-[var(--sl-pine)]/25 p-4 space-y-3">
+            <div className="text-sm font-semibold text-[var(--sl-ink)]">
               You have{' '}
               {pendingInvitations.length === 1
                 ? 'a team invite'
@@ -429,44 +436,44 @@ function OnboardingContent() {
               return (
                 <div
                   key={inv.invitationId}
-                  className="flex items-center justify-between gap-3 rounded-lg bg-white p-3 border border-blue-100"
+                  className="flex items-center justify-between gap-3 rounded-lg bg-[var(--sl-surface)] p-3 border border-[var(--sl-border)]"
                 >
                   <div className="space-y-1">
-                    <div className="font-semibold text-gray-900 text-sm">
+                    <div className="font-semibold text-[var(--sl-ink)] text-sm">
                       {inv.organizationName}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {inv.orgRole && (
-                        <span className="inline-flex items-center rounded-full bg-purple-50 text-purple-800 px-2 py-0.5 text-xs font-medium">
-                          Org · {inv.orgRole}
-                        </span>
+                        <Badge tone="pine">Org · {inv.orgRole}</Badge>
                       )}
                       {assignments.map((assignment) => (
-                        <span
+                        <Badge
                           key={`${inv.invitationId}-${assignment.teamId}`}
-                          className="inline-flex items-center rounded-full bg-blue-50 text-blue-800 px-2 py-0.5 text-xs font-medium"
+                          tone="sandstone"
                         >
                           {assignment.teamName} · {assignment.role}
-                        </span>
+                        </Badge>
                       ))}
                       {!inv.orgRole && assignments.length === 0 && (
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs text-[var(--sl-ink-muted)]">
                           Role:{' '}
-                          <span className="font-medium text-gray-700">
+                          <span className="font-medium text-[var(--sl-ink)]">
                             {inv.role}
                           </span>
                         </span>
                       )}
                     </div>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="sm"
                     disabled={isSubmitting}
                     onClick={() => handleAcceptEmailInvite(inv.invitationId)}
-                    className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 shrink-0"
+                    className="shrink-0 min-h-[44px]"
                   >
                     {isSubmitting ? 'Joining...' : 'Accept & Join'}
-                  </button>
+                  </Button>
                 </div>
               );
             })}
@@ -476,7 +483,7 @@ function OnboardingContent() {
         {/* Dual-path tabs for new users; join-only for already-onboarded same-org users */}
         {!alreadyOnboarded && (
           <div
-            className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 mb-6"
+            className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--sl-surface-subtle)] p-1 mb-6"
             role="tablist"
           >
             <button
@@ -487,10 +494,10 @@ function OnboardingContent() {
                 setError('');
                 setTab('join');
               }}
-              className={`rounded-md py-2 text-sm font-medium transition-colors ${
+              className={`min-h-[44px] rounded-lg py-2 text-sm font-semibold transition-colors ${
                 tab === 'join'
-                  ? 'bg-white text-gray-900 shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-[var(--sl-surface)] text-[var(--sl-ink)] shadow-xs'
+                  : 'text-[var(--sl-ink-muted)] hover:text-[var(--sl-ink)]'
               }`}
             >
               Join with Invite Code
@@ -503,10 +510,10 @@ function OnboardingContent() {
                 setError('');
                 setTab('create');
               }}
-              className={`rounded-md py-2 text-sm font-medium transition-colors ${
+              className={`min-h-[44px] rounded-lg py-2 text-sm font-semibold transition-colors ${
                 tab === 'create'
-                  ? 'bg-white text-gray-900 shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-[var(--sl-surface)] text-[var(--sl-ink)] shadow-xs'
+                  : 'text-[var(--sl-ink-muted)] hover:text-[var(--sl-ink)]'
               }`}
             >
               Start a New Team
@@ -519,11 +526,11 @@ function OnboardingContent() {
             <div className="auth-field">
               <label
                 htmlFor="invite-code"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="block text-sm font-medium text-[var(--sl-ink)] mb-1"
               >
                 Team Invite Code
               </label>
-              <span className="block text-xs text-gray-500 mb-1">
+              <span className="block text-xs text-[var(--sl-ink-muted)] mb-1">
                 Ask your Head Coach or Team Admin for your 8-character code
                 (e.g. ABCD-2345).
               </span>
@@ -537,24 +544,25 @@ function OnboardingContent() {
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                 placeholder="ABCD-2345"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono uppercase tracking-wider"
+                className="w-full min-h-[44px] px-3 py-2 border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--sl-pine)] focus:border-[var(--sl-pine)] font-mono uppercase tracking-wider"
               />
             </div>
 
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              fullWidth
               disabled={isSubmitting || inviteCode.trim().length < 4}
-              className="w-full py-2.5 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
             >
               {isSubmitting ? 'Joining team...' : 'Join Team'}
-            </button>
+            </Button>
           </form>
         ) : (
           <form onSubmit={handleCreateOrg} className="space-y-4">
             <div className="auth-field">
               <label
                 htmlFor="org-name"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="block text-sm font-medium text-[var(--sl-ink)] mb-1"
               >
                 Organization / Club Name
               </label>
@@ -568,14 +576,14 @@ function OnboardingContent() {
                 value={organizationName}
                 onChange={(e) => setOrganizationName(e.target.value)}
                 placeholder="Lehi MTB"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--sl-pine)] focus:border-[var(--sl-pine)]"
               />
             </div>
 
             <div className="auth-field">
               <label
                 htmlFor="team-name"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="block text-sm font-medium text-[var(--sl-ink)] mb-1"
               >
                 First Team Name
               </label>
@@ -589,7 +597,7 @@ function OnboardingContent() {
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
                 placeholder="Lehi High Pioneers"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--sl-pine)] focus:border-[var(--sl-pine)]"
               />
             </div>
 
@@ -597,7 +605,7 @@ function OnboardingContent() {
               <div>
                 <label
                   htmlFor="sport"
-                  className="block text-sm font-medium text-gray-700 mb-1"
+                  className="block text-sm font-medium text-[var(--sl-ink)] mb-1"
                 >
                   Sport
                 </label>
@@ -608,13 +616,13 @@ function OnboardingContent() {
                   required
                   value={sport}
                   onChange={(e) => setSport(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full min-h-[44px] px-3 py-2 border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--sl-pine)] focus:border-[var(--sl-pine)]"
                 />
               </div>
               <div>
                 <label
                   htmlFor="season"
-                  className="block text-sm font-medium text-gray-700 mb-1"
+                  className="block text-sm font-medium text-[var(--sl-ink)] mb-1"
                 >
                   Season
                 </label>
@@ -625,7 +633,7 @@ function OnboardingContent() {
                   required
                   value={season}
                   onChange={(e) => setSeason(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full min-h-[44px] px-3 py-2 border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--sl-pine)] focus:border-[var(--sl-pine)]"
                 />
               </div>
             </div>
@@ -633,7 +641,7 @@ function OnboardingContent() {
             <div>
               <label
                 htmlFor="timezone"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="block text-sm font-medium text-[var(--sl-ink)] mb-1"
               >
                 Time Zone
               </label>
@@ -642,7 +650,7 @@ function OnboardingContent() {
                 name="timezone"
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                className="w-full min-h-[44px] px-3 py-2 border border-[var(--sl-border-strong)] bg-[var(--sl-surface)] text-[var(--sl-ink)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--sl-pine)] focus:border-[var(--sl-pine)]"
               >
                 <option value="America/Denver">
                   Mountain Time (America/Denver)
@@ -659,17 +667,23 @@ function OnboardingContent() {
               </select>
             </div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-2.5 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
-            >
+            <Button type="submit" variant="primary" fullWidth disabled={isSubmitting}>
               {isSubmitting
                 ? 'Creating workspace...'
                 : 'Create Organization & Team'}
-            </button>
+            </Button>
           </form>
         )}
+
+        <footer className="mt-6 pt-4 border-t border-[var(--sl-border)] flex items-center justify-center gap-4 text-xs text-[var(--sl-ink-muted)]">
+          <Link href="/privacy" className="hover:text-[var(--sl-pine)] hover:underline">
+            Privacy Policy
+          </Link>
+          <span aria-hidden="true">&middot;</span>
+          <Link href="/terms" className="hover:text-[var(--sl-pine)] hover:underline">
+            Terms of Service
+          </Link>
+        </footer>
       </div>
     </div>
   );
@@ -679,8 +693,8 @@ export default function OnboardingPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-gray-50">
-          <div className="text-gray-500">Loading...</div>
+        <div className="flex min-h-screen items-center justify-center bg-[var(--sl-bg)] text-[var(--sl-ink-muted)]">
+          <div>Loading...</div>
         </div>
       }
     >

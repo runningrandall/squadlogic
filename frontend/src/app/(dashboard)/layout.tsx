@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AuthGuard } from '@/components/auth-guard';
+import { BrandMark } from '@/components/ui/brand-mark';
 import { useAuth } from '@/lib/auth-context';
-import { sanitizeHttpUrl } from '@/lib/brand-theme';
-import { TeamBrandProvider, useTeamBrand } from '@/lib/brand-theme-context';
+import { TeamBrandProvider } from '@/lib/brand-theme-context';
 import { NavProvider, useNav } from '@/lib/nav-context';
 import {
   ORGANIZATION_NAV_ITEMS,
@@ -19,20 +19,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { teams, selectedTeam, selectTeam } = useNav();
-  const { brandProfile } = useTeamBrand();
-
-  const activeBrand =
-    brandProfile?.configured && brandProfile.teamDisplayName ? brandProfile : null;
-  const safeLogoUrl = sanitizeHttpUrl(activeBrand?.logoUrl);
 
   const linkClasses = (href: string, exact = true) => {
     const isActive = exact
       ? pathname === href
       : pathname === href || pathname.startsWith(`${href}/`);
-    return `block px-3 py-2 rounded-lg text-sm ${
+    return `flex items-center min-h-[40px] px-3 py-2 rounded-lg text-sm transition-colors ${
       isActive
-        ? 'bg-gray-700 text-white font-medium'
-        : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+        ? 'bg-[#1B5E3F] text-white font-semibold'
+        : 'text-[#D5D2C8] hover:bg-[#262B28] hover:text-[#F4F3EE]'
     }`;
   };
 
@@ -56,37 +51,20 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex flex-col h-full">
-      <div
-        className="p-4 border-b border-gray-700 flex items-center justify-between gap-2"
-        style={
-          activeBrand
-            ? { borderBottomColor: 'var(--brand-primary, #374151)' }
-            : undefined
-        }
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          {safeLogoUrl && (
-            <img
-              src={safeLogoUrl}
-              alt={`${activeBrand?.teamDisplayName ?? 'Team'} logo`}
-              className="h-8 w-8 rounded-md object-contain bg-white/95 p-0.5 shrink-0"
-            />
-          )}
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold truncate">
-              {activeBrand ? activeBrand.teamDisplayName : 'SquadLogic'}
-            </h1>
-            {activeBrand && (
-              <p className="text-[11px] text-gray-400 truncate">Powered by SquadLogic</p>
-            )}
-          </div>
-        </div>
+      <div className="p-4 border-b border-[#262B28] flex items-center justify-between gap-2">
+        <Link
+          href="/dashboard"
+          onClick={onNavigate}
+          className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34A874] rounded-lg"
+        >
+          <BrandMark variant="inverted" size="md" />
+        </Link>
         {onNavigate && (
           <button
             type="button"
             onClick={onNavigate}
             aria-label="Close navigation menu"
-            className="md:hidden rounded-lg px-2.5 py-1.5 text-sm text-gray-300 hover:bg-gray-800 hover:text-white"
+            className="md:hidden min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1.5 text-sm text-[#D5D2C8] hover:bg-[#262B28] hover:text-white"
           >
             Close
           </button>
@@ -96,7 +74,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="flex-1 p-4 space-y-5 overflow-y-auto" aria-label="Main navigation">
         {/* Organization Section */}
         <section aria-label="Organization" className="space-y-1">
-          <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+          <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#B1B7B3]">
             Organization
           </h2>
           {ORGANIZATION_NAV_ITEMS.map((item) => (
@@ -114,9 +92,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         {/* Team Workspace Section */}
         <section
           aria-label="Team Workspace"
-          className="space-y-2 border-t border-gray-800 pt-4"
+          className="space-y-2 border-t border-[#262B28] pt-4"
         >
-          <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+          <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#B1B7B3]">
             Team Workspace
           </h2>
 
@@ -125,7 +103,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               aria-label="Select team"
               value={selectedTeam?.teamId ?? ''}
               onChange={handleTeamChange}
-              className="w-full bg-gray-800 text-gray-200 text-sm rounded-lg px-3 py-2 border border-gray-700 focus:outline-none focus:border-gray-500"
+              className="w-full min-h-[44px] bg-[#1C201E] text-[#F4F3EE] text-sm rounded-lg px-3 py-2 border border-[#353C38] focus:outline-none focus:border-[#34A874]"
             >
               <option value="">Select a team...</option>
               {teams.map((team) => (
@@ -150,7 +128,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               ))}
             </div>
           ) : (
-            <p className="px-3 py-2 text-xs text-gray-400">
+            <p className="px-3 py-2 text-xs text-[#B1B7B3]">
               Choose a team above to open its workspace tools.
             </p>
           )}
@@ -158,16 +136,31 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       {user && (
-        <div className="p-4 border-t border-gray-700">
-          <div className="text-sm text-gray-400 mb-1 truncate">{user.email}</div>
-          <div className="text-xs text-gray-500 mb-3">{user.role}</div>
+        <div className="p-4 border-t border-[#262B28] space-y-1.5 pb-safe">
+          <div className="px-2 pb-1">
+            <div className="text-sm text-[#F4F3EE] font-medium truncate">
+              {user.email}
+            </div>
+            <div className="text-xs text-[#B1B7B3]">{user.role}</div>
+          </div>
+          <Link
+            href="/settings/account"
+            onClick={onNavigate}
+            className={`w-full min-h-[44px] flex items-center px-3 py-2 text-sm rounded-lg transition-colors ${
+              pathname === '/settings/account'
+                ? 'bg-[#1B5E3F] text-white font-semibold'
+                : 'text-[#D5D2C8] hover:bg-[#262B28] hover:text-white'
+            }`}
+          >
+            Account Settings
+          </Link>
           <button
             type="button"
             onClick={() => {
               onNavigate?.();
               void signOut();
             }}
-            className="w-full min-h-[44px] text-left px-3 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white rounded-lg"
+            className="w-full min-h-[44px] text-left px-3 py-2 text-sm text-[#D5D2C8] hover:bg-[#262B28] hover:text-white rounded-lg transition-colors"
           >
             Sign out
           </button>
@@ -180,11 +173,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { selectedTeam } = useNav();
-  const { brandProfile, cssVariables } = useTeamBrand();
 
-  const activeBrand =
-    brandProfile?.configured && brandProfile.teamDisplayName ? brandProfile : null;
-  const safeLogoUrl = sanitizeHttpUrl(activeBrand?.logoUrl);
   const trailheadHref = selectedTeam
     ? `/teams/${selectedTeam.teamId}/trailhead`
     : '/trailhead';
@@ -200,39 +189,30 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className="min-h-screen flex flex-col md:flex-row bg-gray-50"
-      style={cssVariables}
+      data-sl-shell="true"
+      className="min-h-screen flex flex-col md:flex-row bg-[var(--sl-bg)] text-[var(--sl-ink)]"
     >
       {/* Mobile Top Header for iOS/Android PWA */}
-      <header className="md:hidden sticky top-0 z-30 bg-gray-900 text-white px-4 py-3 flex items-center justify-between gap-2 border-b border-gray-800">
+      <header className="md:hidden sticky top-0 z-30 bg-[#131615] text-[#F4F3EE] px-4 py-2.5 pt-safe flex items-center justify-between gap-2 border-b border-[#262B28]">
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-expanded={mobileMenuOpen}
           aria-controls="mobile-sidebar-drawer"
           aria-label="Open navigation menu"
-          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg bg-gray-800 px-3 text-sm font-semibold text-gray-100 hover:bg-gray-700 shrink-0"
+          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg bg-[#1C201E] border border-[#353C38] px-3 text-sm font-semibold text-[#F4F3EE] hover:bg-[#262B28] shrink-0"
         >
           Menu
         </button>
         <Link
           href={trailheadHref}
-          className="flex items-center gap-2 min-w-0 text-base font-bold tracking-tight"
+          className="flex items-center gap-2 min-w-0"
         >
-          {safeLogoUrl && (
-            <img
-              src={safeLogoUrl}
-              alt=""
-              className="h-6 w-6 rounded object-contain bg-white/95 p-0.5 shrink-0"
-            />
-          )}
-          <span className="truncate">
-            {activeBrand ? activeBrand.teamDisplayName : 'SquadLogic'}
-          </span>
+          <BrandMark variant="inverted" size="sm" />
         </Link>
         <Link
           href={trailheadHref}
-          className="min-h-[40px] inline-flex items-center rounded-lg brand-primary-surface px-3 text-xs font-semibold hover:opacity-90 shrink-0"
+          className="min-h-[44px] inline-flex items-center rounded-lg bg-[#C24A27] text-white px-3.5 text-xs font-semibold hover:bg-[#A23B1D] shrink-0 transition-colors"
         >
           Trailhead
         </Link>
@@ -246,13 +226,11 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <div className="fixed inset-0 bg-black/50" aria-hidden="true" />
+          <div className="fixed inset-0 bg-black/60" aria-hidden="true" />
           <aside
             id="mobile-sidebar-drawer"
-            role="dialog"
-            aria-modal="true"
             aria-label="Navigation menu"
-            className="relative z-10 w-72 max-w-[85vw] bg-gray-900 text-white min-h-full shadow-xl"
+            className="relative z-10 w-72 max-w-[85vw] bg-[#131615] text-[#F4F3EE] min-h-full shadow-xl pt-safe"
           >
             <SidebarContent onNavigate={() => setMobileMenuOpen(false)} />
           </aside>
@@ -260,11 +238,11 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:shrink-0 bg-gray-900 text-white flex-col min-h-screen">
+      <aside className="hidden md:flex md:w-64 md:shrink-0 bg-[#131615] text-[#F4F3EE] border-r border-[#262B28] flex-col min-h-screen">
         <SidebarContent />
       </aside>
 
-      <main className="flex-1 p-4 sm:p-6 md:p-8 bg-gray-50 min-w-0">
+      <main className="flex-1 p-4 sm:p-6 md:p-8 bg-[var(--sl-bg)] text-[var(--sl-ink)] min-w-0 pb-safe">
         {children}
       </main>
     </div>

@@ -2,6 +2,10 @@ import * as cdk from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
 import { InfraStack } from '../lib/infra-stack.js';
 
+function trace(...ids: string[]): void {
+  void ids;
+}
+
 describe('InfraStack', () => {
   let template: Template;
 
@@ -248,7 +252,8 @@ describe('InfraStack', () => {
     expect(Object.keys(policies).length).toBeGreaterThanOrEqual(2);
   });
 
-  test('grants BackendFn all Cognito group, attribute reconciliation, and global sign-out permissions', () => {
+  test('grants BackendFn all Cognito group, attribute reconciliation, global sign-out, and account deletion permissions (FR-025-AC-3)', () => {
+    trace("FR-025-AC-3");
     template.hasResourceProperties('AWS::IAM::Policy', {
       PolicyDocument: {
         Statement: Match.arrayWith([
@@ -263,6 +268,7 @@ describe('InfraStack', () => {
               'cognito-idp:AdminGetUser',
               'cognito-idp:ListUsers',
               'cognito-idp:AdminUserGlobalSignOut',
+              'cognito-idp:AdminDeleteUser',
             ]),
             Resource:
               'arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_TestPool',

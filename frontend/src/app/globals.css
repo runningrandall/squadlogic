@@ -1,18 +1,215 @@
 @import "tailwindcss";
 
+@theme {
+  --font-display: "Barlow", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@theme inline {
+  --color-sl-bg: var(--sl-bg);
+  --color-sl-surface: var(--sl-surface);
+  --color-sl-surface-subtle: var(--sl-surface-subtle);
+  --color-sl-ink: var(--sl-ink);
+  --color-sl-ink-muted: var(--sl-ink-muted);
+  --color-sl-border: var(--sl-border);
+  --color-sl-border-strong: var(--sl-border-strong);
+  --color-sl-pine: var(--sl-pine);
+  --color-sl-pine-hover: var(--sl-pine-hover);
+  --color-sl-on-pine: var(--sl-on-pine);
+  --color-sl-pine-soft: var(--sl-pine-soft);
+  --color-sl-sandstone: var(--sl-sandstone);
+  --color-sl-sandstone-hover: var(--sl-sandstone-hover);
+  --color-sl-on-sandstone: var(--sl-on-sandstone);
+  --color-sl-sandstone-soft: var(--sl-sandstone-soft);
+  --color-sl-success: var(--sl-success);
+  --color-sl-warning: var(--sl-warning);
+  --color-sl-danger: var(--sl-danger);
+}
+
+/* SquadLogic Uinta Pine & Sandstone Design System (NFR-007) */
+:root {
+  /* Raw light & dark palette primitives */
+  --sl-bg-light: #F6F5F1;
+  --sl-bg-dark: #131615;
+  --sl-surface-light: #FFFFFF;
+  --sl-surface-dark: #1C201E;
+  --sl-surface-subtle-light: #ECEAE2;
+  --sl-surface-subtle-dark: #262B28;
+  --sl-ink-light: #181A1B;
+  --sl-ink-dark: #F4F3EE;
+  --sl-ink-muted-light: #525855;
+  --sl-ink-muted-dark: #B1B7B3;
+  --sl-border-light: #D5D2C8;
+  --sl-border-dark: #353C38;
+  --sl-border-strong-light: #767A75;
+  --sl-border-strong-dark: #6E7772;
+  --sl-pine-light: #1B5E3F;
+  --sl-pine-dark: #34A874;
+  --sl-pine-hover-light: #144730;
+  --sl-pine-hover-dark: #47BC88;
+  --sl-on-pine-light: #FFFFFF;
+  --sl-on-pine-dark: #0A1F15;
+  --sl-pine-soft-light: #E6F2EC;
+  --sl-pine-soft-dark: #153325;
+  --sl-sandstone-light: #C24A27;
+  --sl-sandstone-dark: #EF7B56;
+  --sl-sandstone-hover-light: #A23B1D;
+  --sl-sandstone-hover-dark: #F49373;
+  --sl-on-sandstone-light: #FFFFFF;
+  --sl-on-sandstone-dark: #1B0B06;
+  --sl-sandstone-soft-light: #FDF1EC;
+  --sl-sandstone-soft-dark: #3B1E14;
+  --sl-success-light: #1F6E4A;
+  --sl-success-dark: #34D399;
+  --sl-warning-light: #B45309;
+  --sl-warning-dark: #FBBF24;
+  --sl-danger-light: #B91C1C;
+  --sl-danger-dark: #F87171;
+
+  /* Default (light) semantic values */
+  --sl-bg: var(--sl-bg-light);
+  --sl-surface: var(--sl-surface-light);
+  --sl-surface-subtle: var(--sl-surface-subtle-light);
+  --sl-ink: var(--sl-ink-light);
+  --sl-ink-muted: var(--sl-ink-muted-light);
+  --sl-border: var(--sl-border-light);
+  --sl-border-strong: var(--sl-border-strong-light);
+  --sl-pine: var(--sl-pine-light);
+  --sl-pine-hover: var(--sl-pine-hover-light);
+  --sl-on-pine: var(--sl-on-pine-light);
+  --sl-pine-soft: var(--sl-pine-soft-light);
+  --sl-sandstone: var(--sl-sandstone-light);
+  --sl-sandstone-hover: var(--sl-sandstone-hover-light);
+  --sl-on-sandstone: var(--sl-on-sandstone-light);
+  --sl-sandstone-soft: var(--sl-sandstone-soft-light);
+  --sl-success: var(--sl-success-light);
+  --sl-warning: var(--sl-warning-light);
+  --sl-danger: var(--sl-danger-light);
+
+  /* Fallback for browsers without light-dark() */
+  @media (prefers-color-scheme: dark) {
+    --sl-bg: var(--sl-bg-dark);
+    --sl-surface: var(--sl-surface-dark);
+    --sl-surface-subtle: var(--sl-surface-subtle-dark);
+    --sl-ink: var(--sl-ink-dark);
+    --sl-ink-muted: var(--sl-ink-muted-dark);
+    --sl-border: var(--sl-border-dark);
+    --sl-border-strong: var(--sl-border-strong-dark);
+    --sl-pine: var(--sl-pine-dark);
+    --sl-pine-hover: var(--sl-pine-hover-dark);
+    --sl-on-pine: var(--sl-on-pine-dark);
+    --sl-pine-soft: var(--sl-pine-soft-dark);
+    --sl-sandstone: var(--sl-sandstone-dark);
+    --sl-sandstone-hover: var(--sl-sandstone-hover-dark);
+    --sl-on-sandstone: var(--sl-on-sandstone-dark);
+    --sl-sandstone-soft: var(--sl-sandstone-soft-dark);
+    --sl-success: var(--sl-success-dark);
+    --sl-warning: var(--sl-warning-dark);
+    --sl-danger: var(--sl-danger-dark);
+  }
+
+  /* Modern light-dark() semantic tokens */
+  @supports (color: light-dark(white, black)) {
+    --sl-bg: light-dark(var(--sl-bg-light), var(--sl-bg-dark));
+    --sl-surface: light-dark(var(--sl-surface-light), var(--sl-surface-dark));
+    --sl-surface-subtle: light-dark(var(--sl-surface-subtle-light), var(--sl-surface-subtle-dark));
+    --sl-ink: light-dark(var(--sl-ink-light), var(--sl-ink-dark));
+    --sl-ink-muted: light-dark(var(--sl-ink-muted-light), var(--sl-ink-muted-dark));
+    --sl-border: light-dark(var(--sl-border-light), var(--sl-border-dark));
+    --sl-border-strong: light-dark(var(--sl-border-strong-light), var(--sl-border-strong-dark));
+    --sl-pine: light-dark(var(--sl-pine-light), var(--sl-pine-dark));
+    --sl-pine-hover: light-dark(var(--sl-pine-hover-light), var(--sl-pine-hover-dark));
+    --sl-on-pine: light-dark(var(--sl-on-pine-light), var(--sl-on-pine-dark));
+    --sl-pine-soft: light-dark(var(--sl-pine-soft-light), var(--sl-pine-soft-dark));
+    --sl-sandstone: light-dark(var(--sl-sandstone-light), var(--sl-sandstone-dark));
+    --sl-sandstone-hover: light-dark(var(--sl-sandstone-hover-light), var(--sl-sandstone-hover-dark));
+    --sl-on-sandstone: light-dark(var(--sl-on-sandstone-light), var(--sl-on-sandstone-dark));
+    --sl-sandstone-soft: light-dark(var(--sl-sandstone-soft-light), var(--sl-sandstone-soft-dark));
+    --sl-success: light-dark(var(--sl-success-light), var(--sl-success-dark));
+    --sl-warning: light-dark(var(--sl-warning-light), var(--sl-warning-dark));
+    --sl-danger: light-dark(var(--sl-danger-light), var(--sl-danger-dark));
+  }
+
+  /* Automatically adapt native UI to system preference and map <meta name="color-scheme"> overrides */
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  accent-color: var(--sl-pine);
+}
+
+/* Native <dialog> modal scroll containment & backdrop (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background-color: rgb(19 22 21 / 0.6);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Safe-area inset utilities for viewportFit: "cover" on iOS / Android PWAs */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pl-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.pr-safe {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Tabular numeric alignment for timers, lap splits, ratios, and counts */
+.tabular-nums-data {
+  font-variant-numeric: tabular-nums;
+}
+
+/* High-contrast / Forced Colors Mode support (WCAG / Windows High Contrast) */
+@media (forced-colors: active) {
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  dialog[open],
+  [data-sl-card="true"] {
+    border: 1px solid ButtonBorder;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 /* After-interaction form validation per modern web guidance (:user-invalid / :user-valid) */
 .auth-field input:is(:user-invalid, .user-invalid-fallback) {
-  border-color: #dc2626;
-  background-color: #fef2f2;
+  border-color: var(--sl-danger);
+  background-color: color-mix(in srgb, var(--sl-danger) 8%, var(--sl-surface));
 }
 
 .auth-field input:is(:user-valid, .user-valid-fallback) {
-  border-color: #16a34a;
+  border-color: var(--sl-success);
 }
 
 .auth-field .field-error {
   display: none;
-  color: #b91c1c;
+  color: var(--sl-danger);
   font-size: 0.8125rem;
   margin-top: 0.25rem;
 }
@@ -22,7 +219,7 @@
 }
 
 .auth-field:has(input:is(:user-invalid, .user-invalid-fallback)) .rules-list {
-  color: #b91c1c;
+  color: var(--sl-danger);
   font-weight: 500;
 }
 
@@ -30,7 +227,7 @@
   visibility: hidden;
 }
 
-/* White-label brand surface contrast & accessible form controls (Modern Web Guidance) */
+/* White-label brand surface contrast & accessible form controls (Public Team Hubs FR-011) */
 .brand-primary-surface {
   background-color: var(--brand-primary, #2563eb);
   color: var(--brand-on-primary, #ffffff);
