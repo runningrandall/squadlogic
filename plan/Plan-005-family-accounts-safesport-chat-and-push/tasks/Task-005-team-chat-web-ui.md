@@ -2,7 +2,7 @@
 id: Task-005
 title: "FR-027 — Team Chat web workspace (/teams/[teamId]/chat) & sidebar navigation"
 type: Task
-status: todo
+status: done
 track: C
 priority: P0
 relationships:
