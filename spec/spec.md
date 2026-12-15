@@ -16,6 +16,8 @@ depends_on:
   - frontend
   - backend
   - infra
+  - packages/shared
+  - mobile
 relationships: []
 standards_alignment:
   - iso-iec-ieee-29148
@@ -25,7 +27,7 @@ standards_alignment:
 
 ## Purpose
 
-SquadLogic is a multi-tenant, zero-per-rider-fee operating system for youth cycling clubs and adaptable multi-sport teams that unifies roster readiness, configurable ride-group staffing management, offline trailhead safety, TrainingPeaks-style progression, Race Day logistics, and configurable league rulesets. It enables coaches and ride leaders to run safe practices and races without forcing parents or youth athletes to create and maintain another login account. This document is the top-level application specification governing system boundaries, architecture, security trust boundaries, decisions, and traceable requirements.
+SquadLogic is a multi-tenant, zero-per-rider-fee operating system for youth cycling clubs and adaptable multi-sport teams that unifies roster readiness, configurable ride-group staffing management, offline trailhead safety, TrainingPeaks-style progression, Race Day logistics, configurable league rulesets, SafeSport-compliant threaded team chat, push notifications, and a native Expo / React Native mobile app. Families retain zero-login access to public team hubs and `.ics` calendars, and can optionally activate `Parent` or COPPA-gated `13+ Athlete` accounts for team chat, schedule alerts, and mobile access. This document is the top-level application specification governing system boundaries, architecture, security trust boundaries, decisions, and traceable requirements.
 
 ---
 
@@ -38,14 +40,15 @@ SquadLogic is a multi-tenant, zero-per-rider-fee operating system for youth cycl
 - **Offline Trailhead & Race Day Operations** — Practice scheduling, public `.ics` feeds, offline-first Trailhead check-in PWA (24-hour TTL medical cards), restricted incident logs, Call-Up List `.xlsx`/PDF parsing, combined wave schedules, branded PDFs/Sheets export, season race results, and offline Feed-Zone Lap Tapper.
 - **Privacy-Safe Training & Communications** — Guardian-consented Strava aggregate sync (age >= 13, zero GPS stored), PMC (`CTL`/`ATL`/`TSB`) and youth ACWR guardrails, athlete-driven goals, white-label team branding (`/t/[slug]`), and unified Teams/Slack/SES urgent notifications.
 - **Configurable League Rulesets** — Per-organization defaults and per-team overrides for trail-work hours, volunteer shifts, registration labels, category ladders, series stages, and wave templates across NICA, CX, and gravel leagues.
+- **Family Accounts, SafeSport Threaded Chat & Push Notifications** — Additive `Parent` and COPPA-gated `13+ Athlete` accounts (`FR-026`), SafeSport team channels & Supervised Threads with channel member management and Apple Guideline 1.2 moderation (`FR-027`), and serverless Expo push notifications with user preferences (`FR-028`).
+- **Native Mobile App & Shared TypeScript SDK** — Shared SDK (`@squadlogic/shared`), Sign in with Apple & Universal Links (`FR-029`), Expo SDK 58 / React Native app (`@squadlogic/mobile`) with Slack-style Chat drawer, biometric-locked Trailhead medical cards, haptic Lap Tapper, interactive Demo Mode (`FR-030`), and EAS App Store / Google Play CI release pipeline (`FR-031`).
 
 ### Out of Scope
 
-- **In-app direct messaging and team chat** (Delegated to Microsoft Teams and Slack integrations)
+- **Private 1-on-1 adult-to-minor direct messaging** (Strictly prohibited by SafeSport design; every adult-to-minor thread auto-attaches linked `Parent` guardians under `FR-027`)
 - **Payment processing and registration fee collection** (Handled by Zeffy and PitZone CSV sync)
 - **Raw GPS route storage and ride maps for minors** (Delegated to Strava with GPS stripped at ingestion)
-- **Native App Store iOS and Android binaries** (Handled by the installable Next.js Progressive Web App)
-- **Identity provider hosting and MFA credential storage** (Handled by Amazon Cognito and Google OAuth)
+- **Identity provider hosting and MFA credential storage** (Handled by Amazon Cognito, Google OAuth, and Sign in with Apple)
 
 ### Operational Boundaries
 
@@ -65,7 +68,8 @@ SquadLogic is a multi-tenant, zero-per-rider-fee operating system for youth cycl
 %% @type: logical
 flowchart LR
     Coach["Coaches & Ride Leaders (Web / PWA)"] --> CF["CloudFront + Next.js Frontend"]
-    Family["Parents & Athletes (Zero-Login Public)"] --> CF
+    Family["Parents & Athletes (Zero-Login Public / Web)"] --> CF
+    Mobile["Expo Mobile App (@squadlogic/mobile)"] --> APIGW
     CF --> APIGW["API Gateway + Cognito / Cedar RBAC"]
     APIGW --> API["Fastify Backend Lambda (Hexagonal)"]
     API --> DDB[("DynamoDB Single Table (ElectroDB)")]
@@ -75,7 +79,7 @@ flowchart LR
     EB --> SQS["SQS TeamsSync Queue + DLQ"]
     SQS --> Worker["TeamsSyncFn Worker Lambda"]
     Sched["EventBridge Scheduler (Daily/Weekly)"] --> SchedFn["ScheduledJobsFn Lambda"]
-    Worker --> ExtComms["Teams / Slack / AWS SES"]
+    Worker --> ExtComms["Teams / Slack / AWS SES / Expo Push"]
     SchedFn --> Strava["Strava API (Aggregate Only)"]
     API --> Google["Google Sheets / PDF Export"]
 ```
@@ -87,7 +91,7 @@ flowchart LR
 flowchart TB
     subgraph AWS["AWS Account (Stage: dev | prod)"]
         subgraph AuthStack["TeamManager-Auth-{stage}"]
-            Cognito["Cognito User Pool + Google IdP + PreToken Lambda"]
+            Cognito["Cognito User Pool + Google / Apple IdP + PreToken Lambda"]
             AVP["Amazon Verified Permissions (Cedar)"]
         end
         subgraph FrontendStack["TeamManager-Frontend-{stage}"]
@@ -125,9 +129,11 @@ flowchart TB
 
 | Component | Workspace | Responsibility |
 |---|---|---|
-| `frontend` | `frontend/` | Next.js App Router dashboard, public zero-login pages, and offline Trailhead / Lap Tapper PWA |
-| `backend` | `backend/` | Fastify hexagonal API on AWS Lambda (Node.js), ElectroDB repositories, domain services, and async workers |
-| `infra` | `infra/` | AWS CDK stacks (`AuthStack`, `InfraStack`, `FrontendStack`), Cedar policies, EventBridge schedules, and CloudWatch alarms |
+| `frontend` | `frontend/` | Next.js App Router dashboard, public zero-login pages, `/.well-known/*` Universal Links, and offline Trailhead / Lap Tapper PWA |
+| `backend` | `backend/` | Fastify hexagonal API on AWS Lambda (Node.js), ElectroDB repositories, domain services, SafeSport chat, and async push/sync workers |
+| `infra` | `infra/` | AWS CDK stacks (`AuthStack`, `InfraStack`, `FrontendStack`), Cedar policies, Sign in with Apple / Google IdPs, EventBridge schedules, and CloudWatch alarms |
+| `packages/shared` | `packages/shared/` | `@squadlogic/shared` TypeScript SDK — Uinta Pine & Sandstone tokens, role hierarchy, typed REST API client, offline cache/outbox engine, and deep-link router |
+| `mobile` | `mobile/` | `@squadlogic/mobile` Expo SDK 58 / React Native iOS & Android app — Slack-style SafeSport Chat, Schedule, biometric Trailhead Check-In, haptic Lap Tapper, Account & Demo Mode |
 
 ---
 
@@ -138,6 +144,7 @@ flowchart TB
 | Role | Capabilities | Restrictions |
 |---|---|---|
 | `anonymous` | View opt-in public team hubs (`/t/[slug]`), subscribe to opaque-token `.ics` calendar feeds, and submit single-use HMAC-SHA256 signed guardian Strava (age >= 13) and goal intake forms | Cannot access authenticated API routes, roster PII, medical cards, or organization settings; rate-limited and fail-closed on missing/under-13 DOB ([FR-023](functional/FR-023-zero-login-public-surface-security.md)) |
+| `family` (`Parent`, `Athlete`) | Authenticate via Cognito (COPPA age >= 13 enforced fail-closed for `Athlete` under [FR-026](functional/FR-026-family-and-13plus-athlete-accounts.md)); view assigned team schedules, participate in SafeSport team chat & supervised threads, manage personal notification preferences, and delete own account | Strictly isolated to assigned `teamIds` and linked athletes; no access to Trailhead Check-In, youth medical cards, Lap Tapper, roster admin, or org settings; cannot create 1-on-1 adult-to-minor DMs or manage channel membership |
 | `staff-readonly` (`OrgUser`, `TeamUser`) | `OrgUser`: read-only visibility across all teams in `organizationId`. `TeamUser`: read-only visibility strictly within assigned `teamIds` (never counted as adult ride leader) | Cannot mutate roster, schedules, branding, or settings; `TeamUser` strictly isolated to assigned `teamIds` via `UserTeamAccess` |
 | `field-staff` (`RideLeader`) | Authenticate via Cognito; read assigned team rosters/schedules, view offline Trailhead medical cards (24h TTL), record attendance, and file trailhead incidents strictly within assigned `teamIds` | Strictly restricted to authorized `teamIds` via `UserTeamAccess`; cannot modify org settings, billing/dues, integrations, invitations, league rulesets, or access unassigned teams |
 | `manager` (`OrgManager`, `TeamManager`) | `OrgManager`: Create/Read/Update (no Delete) across all teams in `organizationId`. `TeamManager`: Create/Read/Update (no Delete) and invite creation (`<= TeamManager`) strictly within assigned `teamIds` | No Delete authority; cannot modify org-level OAuth/Graph secrets or access unassigned teams (`TeamManager`); effective per-team role is `maxRank(orgRole, teamRoles[teamId])` |

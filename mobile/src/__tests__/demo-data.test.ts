@@ -16,7 +16,7 @@ import { trace } from '../test-utils/trace.js';
 
 describe('Utah MTB Demo Mode dataset (Wasatch Trail MTB Squad)', () => {
   it('provides channels including a SafeSport supervised thread with linked Parent, 6 synthetic riders with medical cards & bibs, and upcoming/past schedule', () => {
-    trace('FR-030-AC-4');
+    trace("FR-030-AC-6");
 
     expect(DEMO_TEAM.teamName).toBe('Wasatch Trail MTB Squad');
 
@@ -109,6 +109,7 @@ describe('Utah MTB Demo Mode dataset (Wasatch Trail MTB Squad)', () => {
   });
 
   it('adds and removes scoped channel members with deduplication and enforces team-wide & SafeSport guardrails', () => {
+    trace("FR-030-AC-5");
     const directory = createInitialDemoDirectory();
     const riders = createInitialDemoRiders();
     const channels = createInitialDemoChannels();

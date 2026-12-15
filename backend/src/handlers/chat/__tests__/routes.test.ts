@@ -181,7 +181,7 @@ describe('Chat routes', () => {
   });
 
   it('routes channel member add/remove for coaches and blocks unauthorized roles or SafeSport violations', async () => {
-    trace("FR-027-AC-2");
+    trace("FR-027-AC-6");
     mockService.addChannelMember.mockResolvedValueOnce({
       channelId: 'ch-1',
       type: 'ride_group',

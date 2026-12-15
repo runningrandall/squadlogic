@@ -844,7 +844,7 @@ describe('ChatService', () => {
   });
 
   it('manages ride_group and supervised channel members with SafeSport supervision guardrails', async () => {
-    trace("FR-027-AC-2");
+    trace("FR-027-AC-6");
     // Creating a channel with participantUserIds deduplicates and always includes creator
     const rideGroup = await service.createChannel(
       'org-1',
