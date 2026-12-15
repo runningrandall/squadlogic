@@ -6,6 +6,9 @@ dist
 .next
 out
 cdk.out
+.expo
+mobile/.expo/
+mobile/dist/
 
 # Environment files
 .env*
