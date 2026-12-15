@@ -141,6 +141,7 @@ describe('SquadLogicApiClient', () => {
 
   it('routes all onboarding, teams, chat, schedule, trailhead, lap-tapper, and device endpoints accurately', async () => {
     trace("FR-030-AC-1");
+    trace("FR-027-AC-6");
 
     const calls: Array<{ method: string; url: string; body?: unknown }> = [];
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
