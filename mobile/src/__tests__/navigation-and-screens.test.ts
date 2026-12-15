@@ -57,20 +57,20 @@ import {
   type ScheduleScreenApiClient,
   type TrailheadScreenApiClient,
 } from '../screens/index.js';
-import rootLayoutManifest, {
+import {
+  accountTabRoute,
   attachAuthorizedDeepLinkListener,
+  chatTabRoute,
   createRootLayoutConfig,
-  handleIncomingNotificationTap,
-} from '../../app/_layout.js';
-import tabsLayoutManifest, {
   createTabsLayoutConfig,
-} from '../../app/(tabs)/_layout.js';
-import accountTabRoute from '../../app/(tabs)/account.js';
-import chatTabRoute from '../../app/(tabs)/chat.js';
-import lapTapperTabRoute from '../../app/(tabs)/lap-tapper.js';
-import scheduleTabRoute from '../../app/(tabs)/schedule.js';
-import trailheadTabRoute from '../../app/(tabs)/trailhead.js';
-import loginRoute from '../../app/login.js';
+  handleIncomingNotificationTap,
+  lapTapperTabRoute,
+  loginRoute,
+  rootLayoutManifest,
+  scheduleTabRoute,
+  tabsLayoutManifest,
+  trailheadTabRoute,
+} from '../navigation/route-manifests.js';
 import { trace } from '../test-utils/trace.js';
 
 function createSampleTrailheadPack(eventId = 'evt-1'): TrailheadPack {

@@ -20,7 +20,10 @@ export default tseslint.config(
   {
     ignores: [
       'dist/',
+      '.expo/',
       'node_modules/',
+      'babel.config.cjs',
+      'metro.config.cjs',
       'vitest.config.ts',
       'eslint.config.mjs',
       '**/__tests__/',
