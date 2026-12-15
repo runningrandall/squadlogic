@@ -82,6 +82,12 @@ export interface ChatRepository {
     channelId: string,
     lastMessageAt: string,
   ): Promise<void>;
+  updateChannelParticipants(
+    organizationId: string,
+    teamId: string,
+    channelId: string,
+    participantUserIds: string[],
+  ): Promise<ChatChannel | null>;
 
   createMessage(input: CreateChatMessageInput): Promise<ChatMessage>;
   getMessage(

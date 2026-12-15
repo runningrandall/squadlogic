@@ -10,6 +10,17 @@ import type { UserRole } from '@squadlogic/shared';
 
 export type DemoChannelType = 'announcements' | 'general' | 'group' | 'supervised';
 
+export interface DemoTeamMember {
+  readonly userId: string;
+  readonly name: string;
+  readonly role: UserRole;
+  readonly roleLabel: string;
+  readonly avatarInitials: string;
+  readonly subtitle?: string;
+  readonly athleteId?: string;
+  readonly linkedParentUserId?: string;
+}
+
 export interface DemoSupervisedParticipant {
   readonly userId: string;
   readonly name: string;
@@ -23,6 +34,9 @@ export interface DemoChatChannel {
   readonly description: string;
   readonly unreadCount: number;
   readonly isMuted: boolean;
+  readonly isTeamWide?: boolean;
+  readonly athleteId?: string;
+  readonly memberUserIds: readonly string[];
   readonly supervisedParticipants?: readonly DemoSupervisedParticipant[];
 }
 
@@ -44,6 +58,7 @@ export interface DemoChatMessage {
   readonly body: string;
   readonly timestampLabel: string;
   readonly replies: DemoChatReply[];
+  readonly isSystemEvent?: boolean;
 }
 
 export type DemoEventKind = 'practice' | 'clinic' | 'race';
@@ -119,7 +134,110 @@ export const DEMO_TEAM = {
   activeRaceEventId: 'race-corner-canyon-classic',
 } as const;
 
+export function createInitialDemoDirectory(): DemoTeamMember[] {
+  return [
+    {
+      userId: 'coach-alex',
+      name: 'Coach Alex Rivera',
+      role: 'RideLeader',
+      roleLabel: 'RideLeader',
+      avatarInitials: 'AR',
+      subtitle: 'Head Ride Leader · Level 3 NICA',
+    },
+    {
+      userId: 'admin-jordan',
+      name: 'Jordan Hale',
+      role: 'TeamAdmin',
+      roleLabel: 'TeamAdmin',
+      avatarInitials: 'JH',
+      subtitle: 'Team Director · Race Logistics',
+    },
+    {
+      userId: 'coach-sam',
+      name: 'Coach Sam Ortiz',
+      role: 'RideLeader',
+      roleLabel: 'RideLeader',
+      avatarInitials: 'SO',
+      subtitle: 'Skills Coach · Level 2 NICA',
+    },
+    {
+      userId: 'parent-sarah',
+      name: 'Sarah Chen',
+      role: 'Parent',
+      roleLabel: 'Parent',
+      avatarInitials: 'SC',
+      subtitle: 'Parent of Maya Chen',
+    },
+    {
+      userId: 'parent-david',
+      name: 'David Brooks',
+      role: 'Parent',
+      roleLabel: 'Parent',
+      avatarInitials: 'DB',
+      subtitle: 'Parent of Liam Brooks',
+    },
+    {
+      userId: 'parent-elena',
+      name: 'Elena Morales',
+      role: 'Parent',
+      roleLabel: 'Parent',
+      avatarInitials: 'EM',
+      subtitle: 'Parent of Sofia Morales',
+    },
+    {
+      userId: 'parent-marcus',
+      name: 'Marcus Patel',
+      role: 'Parent',
+      roleLabel: 'Parent',
+      avatarInitials: 'MP',
+      subtitle: 'Parent of Noah Patel',
+    },
+    {
+      userId: 'ath-maya-user',
+      name: 'Maya Chen (14)',
+      role: 'Athlete',
+      roleLabel: 'Athlete',
+      avatarInitials: 'MC',
+      subtitle: 'JV Girls Enduro · Grade 9',
+      athleteId: 'ath-maya',
+      linkedParentUserId: 'parent-sarah',
+    },
+    {
+      userId: 'ath-liam-user',
+      name: 'Liam Brooks (16)',
+      role: 'Athlete',
+      roleLabel: 'Athlete',
+      avatarInitials: 'LB',
+      subtitle: 'Varsity Enduro · Grade 11',
+      athleteId: 'ath-liam',
+      linkedParentUserId: 'parent-david',
+    },
+    {
+      userId: 'ath-sofia-user',
+      name: 'Sofia Morales (15)',
+      role: 'Athlete',
+      roleLabel: 'Athlete',
+      avatarInitials: 'SM',
+      subtitle: 'JV Girls Enduro · Grade 10',
+      athleteId: 'ath-sofia',
+      linkedParentUserId: 'parent-elena',
+    },
+    {
+      userId: 'ath-noah-patel-user',
+      name: 'Noah Patel (13)',
+      role: 'Athlete',
+      roleLabel: 'Athlete',
+      avatarInitials: 'NP',
+      subtitle: 'Freshman Devo · Grade 8',
+      athleteId: 'ath-noah-patel',
+      linkedParentUserId: 'parent-marcus',
+    },
+  ];
+}
+
 export function createInitialDemoChannels(): DemoChatChannel[] {
+  const allDirectoryUserIds = createInitialDemoDirectory().map((m) => m.userId);
+
   return [
     {
       channelId: 'chan-announcements',
@@ -128,6 +246,8 @@ export function createInitialDemoChannels(): DemoChatChannel[] {
       description: 'Official coach alerts, TrailSync trailhead updates & race logistics',
       unreadCount: 1,
       isMuted: false,
+      isTeamWide: true,
+      memberUserIds: [...allDirectoryUserIds],
     },
     {
       channelId: 'chan-general',
@@ -136,6 +256,8 @@ export function createInitialDemoChannels(): DemoChatChannel[] {
       description: 'Squad-wide chatter, carpools, and trail maintenance days',
       unreadCount: 2,
       isMuted: false,
+      isTeamWide: true,
+      memberUserIds: [...allDirectoryUserIds],
     },
     {
       channelId: 'chan-var-enduro',
@@ -144,6 +266,14 @@ export function createInitialDemoChannels(): DemoChatChannel[] {
       description: 'Varsity & JV Enduro climb intervals and tech descent notes',
       unreadCount: 0,
       isMuted: false,
+      isTeamWide: false,
+      memberUserIds: [
+        'coach-alex',
+        'ath-maya-user',
+        'ath-liam-user',
+        'parent-sarah',
+        'parent-david',
+      ],
     },
     {
       channelId: 'chan-supervised-maya',
@@ -152,6 +282,9 @@ export function createInitialDemoChannels(): DemoChatChannel[] {
       description: 'SafeSport supervised thread — Parent automatically copied on every message',
       unreadCount: 1,
       isMuted: false,
+      isTeamWide: false,
+      athleteId: 'ath-maya',
+      memberUserIds: ['coach-alex', 'ath-maya-user', 'parent-sarah'],
       supervisedParticipants: [
         { userId: 'coach-alex', name: 'Coach Alex Rivera', roleLabel: 'RideLeader' },
         { userId: 'ath-maya-user', name: 'Maya Chen (14)', roleLabel: 'Athlete' },
@@ -503,4 +636,274 @@ export function formatClockLabel(date: Date = new Date()): string {
   const suffix = hours >= 12 ? 'PM' : 'AM';
   const twelveHour = hours % 12 === 0 ? 12 : hours % 12;
   return `${twelveHour}:${String(minutes).padStart(2, '0')} ${suffix}`;
+}
+
+export function normalizeChannelSlug(rawName: string): string {
+  const slug = rawName
+    .trim()
+    .replace(/^#+/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug ? `#${slug}` : '';
+}
+
+export function getMemberInitials(name: string): string {
+  const cleaned = name
+    .replace(/^Coach\s+/i, '')
+    .replace(/\([^)]*\)/g, '')
+    .trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+  }
+  const single = parts[0] ?? 'SL';
+  return single.slice(0, 2).toUpperCase();
+}
+
+export function isTeamWideChannel(
+  channel: Pick<DemoChatChannel, 'type' | 'isTeamWide'>,
+): boolean {
+  return (
+    channel.isTeamWide === true ||
+    channel.type === 'announcements' ||
+    channel.type === 'general'
+  );
+}
+
+interface SupervisedGuardContext {
+  readonly athleteUserId: string | null;
+  readonly linkedParentUserIds: readonly string[];
+}
+
+function resolveSupervisedGuardContext(
+  channel: Pick<DemoChatChannel, 'athleteId' | 'memberUserIds' | 'supervisedParticipants'>,
+  directory: readonly DemoTeamMember[],
+  riders: readonly DemoYouthRider[] = [],
+): SupervisedGuardContext {
+  const linkedParents = new Set<string>();
+  let athleteUserId: string | null = null;
+
+  if (channel.athleteId) {
+    const dirAthlete = directory.find((m) => m.athleteId === channel.athleteId);
+    const rider = riders.find((r) => r.athleteId === channel.athleteId);
+    athleteUserId = dirAthlete?.userId ?? `${channel.athleteId}-user`;
+    if (dirAthlete?.linkedParentUserId) {
+      linkedParents.add(dirAthlete.linkedParentUserId);
+    }
+    if (rider?.linkedParentUserId) {
+      linkedParents.add(rider.linkedParentUserId);
+    }
+  } else {
+    const athleteInChannel = channel.memberUserIds
+      .map((id) => directory.find((m) => m.userId === id))
+      .find((m) => m?.role === 'Athlete');
+    if (athleteInChannel) {
+      athleteUserId = athleteInChannel.userId;
+      if (athleteInChannel.linkedParentUserId) {
+        linkedParents.add(athleteInChannel.linkedParentUserId);
+      }
+    }
+  }
+
+  for (const participant of channel.supervisedParticipants ?? []) {
+    if (participant.roleLabel.toLowerCase().includes('linked parent')) {
+      linkedParents.add(participant.userId);
+    }
+    if (!athleteUserId && participant.roleLabel.toLowerCase().includes('athlete')) {
+      athleteUserId = participant.userId;
+    }
+  }
+
+  return {
+    athleteUserId,
+    linkedParentUserIds: Array.from(linkedParents),
+  };
+}
+
+export function buildSupervisedParticipants(
+  channel: Pick<DemoChatChannel, 'athleteId' | 'memberUserIds' | 'supervisedParticipants'>,
+  directory: readonly DemoTeamMember[],
+  riders: readonly DemoYouthRider[] = [],
+): DemoSupervisedParticipant[] {
+  const guard = resolveSupervisedGuardContext(channel, directory, riders);
+  const existingById = new Map(
+    (channel.supervisedParticipants ?? []).map((p) => [p.userId, p]),
+  );
+
+  return channel.memberUserIds.map((userId) => {
+    const member = directory.find((m) => m.userId === userId);
+    if (member) {
+      const isLinkedParent = guard.linkedParentUserIds.includes(userId);
+      return {
+        userId: member.userId,
+        name: member.name,
+        roleLabel: isLinkedParent ? 'Linked Parent' : member.roleLabel,
+      };
+    }
+
+    const existing = existingById.get(userId);
+    if (existing) {
+      return existing;
+    }
+
+    const riderMatch = riders.find(
+      (r) => `${r.athleteId}-user` === userId || r.linkedParentUserId === userId,
+    );
+    if (riderMatch) {
+      if (riderMatch.linkedParentUserId === userId) {
+        return {
+          userId,
+          name: riderMatch.linkedParentName,
+          roleLabel: 'Linked Parent',
+        };
+      }
+      return {
+        userId,
+        name: `${riderMatch.fullName} (${riderMatch.age})`,
+        roleLabel: 'Athlete',
+      };
+    }
+
+    return {
+      userId,
+      name: userId,
+      roleLabel: 'Member',
+    };
+  });
+}
+
+export function isProtectedSupervisedMember(
+  channel: DemoChatChannel,
+  userId: string,
+  directory: readonly DemoTeamMember[],
+  riders: readonly DemoYouthRider[] = [],
+): 'athlete' | 'linked_parent' | null {
+  if (channel.type !== 'supervised') {
+    return null;
+  }
+  const guard = resolveSupervisedGuardContext(channel, directory, riders);
+  if (guard.athleteUserId && userId === guard.athleteUserId) {
+    return 'athlete';
+  }
+  if (guard.linkedParentUserIds.includes(userId)) {
+    const remainingLinkedParents = channel.memberUserIds.filter(
+      (id) => id !== userId && guard.linkedParentUserIds.includes(id),
+    );
+    if (remainingLinkedParents.length === 0) {
+      return 'linked_parent';
+    }
+  }
+  return null;
+}
+
+export interface ChannelMemberMutationResult {
+  readonly ok: boolean;
+  readonly channel: DemoChatChannel;
+  readonly changed: boolean;
+  readonly error?: string;
+}
+
+export function addChannelMember(
+  channel: DemoChatChannel,
+  userId: string,
+  directory: readonly DemoTeamMember[],
+  riders: readonly DemoYouthRider[] = [],
+): ChannelMemberMutationResult {
+  if (channel.memberUserIds.includes(userId)) {
+    return {
+      ok: true,
+      channel,
+      changed: false,
+    };
+  }
+
+  const nextMemberUserIds = [...channel.memberUserIds, userId];
+  const updatedChannel: DemoChatChannel = {
+    ...channel,
+    memberUserIds: nextMemberUserIds,
+    supervisedParticipants:
+      channel.type === 'supervised'
+        ? buildSupervisedParticipants(
+            {
+              ...channel,
+              memberUserIds: nextMemberUserIds,
+            },
+            directory,
+            riders,
+          )
+        : channel.supervisedParticipants,
+  };
+
+  return {
+    ok: true,
+    channel: updatedChannel,
+    changed: true,
+  };
+}
+
+export function removeChannelMember(
+  channel: DemoChatChannel,
+  userId: string,
+  directory: readonly DemoTeamMember[],
+  riders: readonly DemoYouthRider[] = [],
+): ChannelMemberMutationResult {
+  if (isTeamWideChannel(channel)) {
+    return {
+      ok: false,
+      channel,
+      changed: false,
+      error: 'Default team-wide channels include everyone on the squad automatically.',
+    };
+  }
+
+  const protection = isProtectedSupervisedMember(channel, userId, directory, riders);
+  if (protection === 'athlete') {
+    return {
+      ok: false,
+      channel,
+      changed: false,
+      error: 'Cannot remove the youth athlete from their SafeSport supervised thread.',
+    };
+  }
+  if (protection === 'linked_parent') {
+    return {
+      ok: false,
+      channel,
+      changed: false,
+      error: 'SafeSport requires at least one linked Parent on every thread with a minor athlete.',
+    };
+  }
+
+  if (!channel.memberUserIds.includes(userId)) {
+    return {
+      ok: false,
+      channel,
+      changed: false,
+      error: 'Member is not in this channel.',
+    };
+  }
+
+  const nextMemberUserIds = channel.memberUserIds.filter((id) => id !== userId);
+  const updatedChannel: DemoChatChannel = {
+    ...channel,
+    memberUserIds: nextMemberUserIds,
+    supervisedParticipants:
+      channel.type === 'supervised'
+        ? buildSupervisedParticipants(
+            {
+              ...channel,
+              memberUserIds: nextMemberUserIds,
+            },
+            directory,
+            riders,
+          )
+        : channel.supervisedParticipants,
+  };
+
+  return {
+    ok: true,
+    channel: updatedChannel,
+    changed: true,
+  };
 }

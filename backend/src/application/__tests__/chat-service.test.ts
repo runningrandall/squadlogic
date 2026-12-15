@@ -76,6 +76,18 @@ function createInMemoryChatRepo(): ChatRepository & {
         channels.set(key, { ...existing, lastMessageAt, updatedAt: nextIso() });
       }
     },
+    async updateChannelParticipants(orgId, teamId, channelId, participantUserIds) {
+      const key = `${orgId}#${teamId}#${channelId}`;
+      const existing = channels.get(key);
+      if (!existing) return null;
+      const updated: ChatChannel = {
+        ...existing,
+        participantUserIds,
+        updatedAt: nextIso(),
+      };
+      channels.set(key, updated);
+      return updated;
+    },
     async createMessage(input) {
       const now = nextIso();
       const msg: ChatMessage = {
@@ -829,5 +841,297 @@ describe('ChatService', () => {
       'Parent',
     );
     expect(unblockedFeed.items.some((m) => m.messageId === msg2.messageId)).toBe(true);
+  });
+
+  it('manages ride_group and supervised channel members with SafeSport supervision guardrails', async () => {
+    trace("FR-027-AC-2");
+    // Creating a channel with participantUserIds deduplicates and always includes creator
+    const rideGroup = await service.createChannel(
+      'org-1',
+      'team-1',
+      'coach-1',
+      'RideLeader',
+      {
+        type: 'ride_group',
+        name: 'JV Trail',
+        participantUserIds: ['rider-1', 'coach-1', 'rider-1'],
+      },
+    );
+    expect(rideGroup.participantUserIds).toEqual(['coach-1', 'rider-1']);
+
+    // Non-coach cannot add or remove channel members
+    await expect(
+      service.addChannelMember(
+        'org-1',
+        'team-1',
+        rideGroup.channelId,
+        'parent-1',
+        'Parent',
+        'rider-2',
+      ),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      service.removeChannelMember(
+        'org-1',
+        'team-1',
+        rideGroup.channelId,
+        'parent-1',
+        'Parent',
+        'rider-1',
+      ),
+    ).rejects.toThrow(ForbiddenError);
+
+    // Rejects default team-wide channels (both before and after seeding)
+    await expect(
+      service.addChannelMember(
+        'org-1',
+        'team-1',
+        'announcements',
+        'coach-1',
+        'RideLeader',
+        'rider-2',
+      ),
+    ).rejects.toThrow(ValidationError);
+
+    await service.listChannels('org-1', 'team-1', 'coach-1', 'RideLeader');
+    await expect(
+      service.addChannelMember(
+        'org-1',
+        'team-1',
+        'general',
+        'coach-1',
+        'RideLeader',
+        'rider-2',
+      ),
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      service.removeChannelMember(
+        'org-1',
+        'team-1',
+        'announcements',
+        'coach-1',
+        'RideLeader',
+        'rider-1',
+      ),
+    ).rejects.toThrow(ValidationError);
+
+    // Missing channel throws 404
+    await expect(
+      service.addChannelMember(
+        'org-1',
+        'team-1',
+        'missing-ch',
+        'coach-1',
+        'RideLeader',
+        'rider-2',
+      ),
+    ).rejects.toThrow(NotFoundError);
+    await expect(
+      service.removeChannelMember(
+        'org-1',
+        'team-1',
+        'missing-ch',
+        'coach-1',
+        'RideLeader',
+        'rider-2',
+      ),
+    ).rejects.toThrow(NotFoundError);
+
+    // Add & deduplicate members on ride_group (including channel created without participantUserIds)
+    const emptyRideGroup = await service.createChannel(
+      'org-1',
+      'team-1',
+      'coach-1',
+      'RideLeader',
+      { type: 'ride_group', name: 'Open Group' },
+    );
+    const addedFirst = await service.addChannelMember(
+      'org-1',
+      'team-1',
+      emptyRideGroup.channelId,
+      'coach-1',
+      'RideLeader',
+      'rider-2',
+    );
+    expect(addedFirst.participantUserIds).toEqual(['rider-2']);
+
+    const dedupedAdd = await service.addChannelMember(
+      'org-1',
+      'team-1',
+      rideGroup.channelId,
+      'coach-1',
+      'RideLeader',
+      'rider-1',
+    );
+    expect(dedupedAdd.participantUserIds).toEqual(['coach-1', 'rider-1']);
+
+    const addedRideMember = await service.addChannelMember(
+      'org-1',
+      'team-1',
+      rideGroup.channelId,
+      'coach-1',
+      'RideLeader',
+      'rider-2',
+    );
+    expect(addedRideMember.participantUserIds).toEqual([
+      'coach-1',
+      'rider-1',
+      'rider-2',
+    ]);
+
+    // Remove members freely on ride_group (even down to empty)
+    const removedOne = await service.removeChannelMember(
+      'org-1',
+      'team-1',
+      emptyRideGroup.channelId,
+      'coach-1',
+      'RideLeader',
+      'rider-2',
+    );
+    expect(removedOne.participantUserIds).toEqual([]);
+
+    // Supervised thread member add/remove + SafeSport guardrails
+    athleteRepo.getById.mockResolvedValue(sampleAthlete);
+    teamMemberRepo.getByTeamAndMember.mockResolvedValue(activeMembership);
+    const twoGuardians: GuardianLink[] = [
+      {
+        organizationId: 'org-1',
+        parentUserId: 'parent-1',
+        athleteId: 'ath-1',
+        relationship: 'parent',
+        status: 'active',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        organizationId: 'org-1',
+        parentUserId: 'parent-2',
+        athleteId: 'ath-1',
+        relationship: 'parent',
+        status: 'active',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    guardianLinkRepo.listByAthlete.mockResolvedValue(twoGuardians);
+
+    const supervised = await service.createSupervisedThread(
+      'org-1',
+      'team-1',
+      'coach-1',
+      'RideLeader',
+      { athleteId: 'ath-1' },
+    );
+
+    // Adding an extra coach to supervised thread succeeds
+    const withCoach2 = await service.addChannelMember(
+      'org-1',
+      'team-1',
+      supervised.channelId,
+      'coach-1',
+      'RideLeader',
+      'coach-2',
+    );
+    expect(withCoach2.participantUserIds).toContain('coach-2');
+
+    // Blocking removal of minor athlete -> 400 ValidationError
+    await expect(
+      service.removeChannelMember(
+        'org-1',
+        'team-1',
+        supervised.channelId,
+        'coach-1',
+        'RideLeader',
+        'ath-user-1',
+      ),
+    ).rejects.toThrow(ValidationError);
+
+    // Removing extra coach succeeds while linked guardians remain
+    const afterRemovingCoach2 = await service.removeChannelMember(
+      'org-1',
+      'team-1',
+      supervised.channelId,
+      'coach-1',
+      'RideLeader',
+      'coach-2',
+    );
+    expect(afterRemovingCoach2.participantUserIds).not.toContain('coach-2');
+
+    // Removing parent-2 succeeds because parent-1 remains
+    const afterRemovingParent2 = await service.removeChannelMember(
+      'org-1',
+      'team-1',
+      supervised.channelId,
+      'coach-1',
+      'RideLeader',
+      'parent-2',
+    );
+    expect(afterRemovingParent2.participantUserIds).not.toContain('parent-2');
+    expect(afterRemovingParent2.participantUserIds).toContain('parent-1');
+
+    // Removing the LAST linked Parent -> 422 SAFESPORT_SUPERVISION_REQUIRED
+    try {
+      await service.removeChannelMember(
+        'org-1',
+        'team-1',
+        supervised.channelId,
+        'coach-1',
+        'RideLeader',
+        'parent-1',
+      );
+      expect.unreachable('Expected UnprocessableEntityError');
+    } catch (err) {
+      expect(err).toBeInstanceOf(UnprocessableEntityError);
+      expect((err as UnprocessableEntityError).code).toBe(
+        SAFESPORT_SUPERVISION_ERROR_CODE,
+      );
+    }
+
+    // Supervised thread with missing athleteId still blocks removal cleanly
+    const orphanSupervised = await chatRepo.putChannel({
+      organizationId: 'org-1',
+      teamId: 'team-1',
+      channelId: 'sup-no-athlete',
+      type: 'supervised',
+      name: 'Orphan Supervised',
+      createdByUserId: 'coach-1',
+    });
+    await expect(
+      service.removeChannelMember(
+        'org-1',
+        'team-1',
+        orphanSupervised.channelId,
+        'coach-1',
+        'RideLeader',
+        'coach-1',
+      ),
+    ).rejects.toThrow(UnprocessableEntityError);
+
+    // Concurrent channel deletion during updateChannelParticipants -> 404
+    const updateSpy = vi
+      .spyOn(chatRepo, 'updateChannelParticipants')
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null);
+    await expect(
+      service.addChannelMember(
+        'org-1',
+        'team-1',
+        rideGroup.channelId,
+        'coach-1',
+        'RideLeader',
+        'rider-3',
+      ),
+    ).rejects.toThrow(NotFoundError);
+    await expect(
+      service.removeChannelMember(
+        'org-1',
+        'team-1',
+        rideGroup.channelId,
+        'coach-1',
+        'RideLeader',
+        'rider-1',
+      ),
+    ).rejects.toThrow(NotFoundError);
+    updateSpy.mockRestore();
   });
 });

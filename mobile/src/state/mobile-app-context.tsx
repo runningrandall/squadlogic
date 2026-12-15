@@ -43,18 +43,24 @@ import {
 import { resolveMobileTheme, type MobileTheme } from '../theme/theme.js';
 import {
   DEMO_TEAM,
+  addChannelMember,
+  buildSupervisedParticipants,
   createInitialDemoChannels,
+  createInitialDemoDirectory,
   createInitialDemoMessages,
   createInitialDemoRiders,
   createInitialDemoSchedule,
   createInitialNotificationPreferences,
   formatClockLabel,
+  normalizeChannelSlug,
+  removeChannelMember,
   type DemoChatChannel,
   type DemoChatMessage,
   type DemoLapSplit,
   type DemoNotificationPreferences,
   type DemoRiderMedicalCard,
   type DemoScheduleEvent,
+  type DemoTeamMember,
   type DemoYouthRider,
   type TrailheadAttendanceStatus,
 } from './demo-data.js';
@@ -107,13 +113,28 @@ export interface MobileAppContextValue {
   lockMedicalCards: () => void;
   readRiderMedicalCard: (athleteId: string) => Promise<DemoRiderMedicalCard | null>;
 
-  // Chat (SafeSport + Apple Guideline 1.2)
+  // Chat (SafeSport + Apple Guideline 1.2 + Slack Workspace Membership)
+  readonly teamDirectory: readonly DemoTeamMember[];
   readonly channels: readonly DemoChatChannel[];
   readonly messages: readonly DemoChatMessage[];
   readonly blockedUserIds: readonly string[];
   readonly reportedMessageIds: readonly string[];
   sendChatMessage: (channelId: string, body: string) => void;
   sendChatReply: (messageId: string, body: string) => void;
+  markChannelRead: (channelId: string) => void;
+  createChannel: (input: {
+    name: string;
+    description?: string;
+    memberUserIds: string[];
+  }) => DemoChatChannel | null;
+  addMemberToChannel: (
+    channelId: string,
+    userId: string,
+  ) => { ok: boolean; error?: string };
+  removeMemberFromChannel: (
+    channelId: string,
+    userId: string,
+  ) => { ok: boolean; error?: string };
   createSupervisedThread: (athleteId: string, topic: string) => DemoChatChannel | null;
   reportMessage: (messageId: string, reason: string) => void;
   toggleMuteChannel: (channelId: string) => void;
@@ -202,6 +223,7 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
   const [isMedicalUnlocked, setIsMedicalUnlocked] = useState(false);
   const [biometricNotice, setBiometricNotice] = useState<string | null>(null);
 
+  const [teamDirectory] = useState<DemoTeamMember[]>(createInitialDemoDirectory);
   const [channels, setChannels] = useState<DemoChatChannel[]>(createInitialDemoChannels);
   const [messages, setMessages] = useState<DemoChatMessage[]>(createInitialDemoMessages);
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
@@ -613,6 +635,178 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
     [session.role, session.userId, session.userName],
   );
 
+  const markChannelRead = useCallback((channelId: string) => {
+    setChannels((prev) => {
+      const target = prev.find((c) => c.channelId === channelId);
+      if (!target || target.unreadCount === 0) {
+        return prev;
+      }
+      return prev.map((c) =>
+        c.channelId === channelId ? { ...c, unreadCount: 0 } : c,
+      );
+    });
+  }, []);
+
+  const createChannel = useCallback(
+    (input: {
+      name: string;
+      description?: string;
+      memberUserIds: string[];
+    }): DemoChatChannel | null => {
+      const normalizedName = normalizeChannelSlug(input.name);
+      if (!normalizedName) {
+        return null;
+      }
+      const uniqueMembers = Array.from(
+        new Set([session.userId, ...input.memberUserIds]),
+      );
+      const channelId = `chan-group-${normalizedName.slice(1)}-${Date.now().toString(36)}`;
+      const cleanDescription =
+        input.description?.trim() ||
+        `Scoped team channel for ${normalizedName}`;
+
+      const channel: DemoChatChannel = {
+        channelId,
+        name: normalizedName,
+        type: 'group',
+        description: cleanDescription,
+        unreadCount: 0,
+        isMuted: false,
+        isTeamWide: false,
+        memberUserIds: uniqueMembers,
+      };
+
+      setChannels((prev) => [...prev, channel]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          messageId: `msg-sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          channelId,
+          authorUserId: session.userId,
+          authorName: session.userName,
+          authorRole: session.role,
+          body: `${session.userName} created ${normalizedName} with ${uniqueMembers.length} ${uniqueMembers.length === 1 ? 'member' : 'members'}.`,
+          timestampLabel: `Just now · ${formatClockLabel()}`,
+          replies: [],
+          isSystemEvent: true,
+        },
+      ]);
+      return channel;
+    },
+    [session.role, session.userId, session.userName],
+  );
+
+  const resolveMemberDisplayName = useCallback(
+    (userId: string): string => {
+      const fromDir = teamDirectory.find((m) => m.userId === userId);
+      if (fromDir) {
+        return fromDir.name;
+      }
+      const fromRider = riders.find(
+        (r) => `${r.athleteId}-user` === userId || r.linkedParentUserId === userId,
+      );
+      if (fromRider) {
+        return fromRider.linkedParentUserId === userId
+          ? fromRider.linkedParentName
+          : `${fromRider.fullName} (${fromRider.age})`;
+      }
+      return userId;
+    },
+    [riders, teamDirectory],
+  );
+
+  const addMemberToChannel = useCallback(
+    (channelId: string, userId: string): { ok: boolean; error?: string } => {
+      const target = channels.find((c) => c.channelId === channelId);
+      if (!target) {
+        return { ok: false, error: 'Channel not found.' };
+      }
+
+      const result = addChannelMember(target, userId, teamDirectory, riders);
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+
+      if (result.changed) {
+        setChannels((prev) =>
+          prev.map((c) => (c.channelId === channelId ? result.channel : c)),
+        );
+        const memberName = resolveMemberDisplayName(userId);
+        setMessages((prev) => [
+          ...prev,
+          {
+            messageId: `msg-sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            channelId,
+            authorUserId: session.userId,
+            authorName: session.userName,
+            authorRole: session.role,
+            body: `${session.userName} added ${memberName} to ${target.name}`,
+            timestampLabel: `Just now · ${formatClockLabel()}`,
+            replies: [],
+            isSystemEvent: true,
+          },
+        ]);
+      }
+
+      return { ok: true };
+    },
+    [
+      channels,
+      resolveMemberDisplayName,
+      riders,
+      session.role,
+      session.userId,
+      session.userName,
+      teamDirectory,
+    ],
+  );
+
+  const removeMemberFromChannel = useCallback(
+    (channelId: string, userId: string): { ok: boolean; error?: string } => {
+      const target = channels.find((c) => c.channelId === channelId);
+      if (!target) {
+        return { ok: false, error: 'Channel not found.' };
+      }
+
+      const result = removeChannelMember(target, userId, teamDirectory, riders);
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+
+      if (result.changed) {
+        setChannels((prev) =>
+          prev.map((c) => (c.channelId === channelId ? result.channel : c)),
+        );
+        const memberName = resolveMemberDisplayName(userId);
+        setMessages((prev) => [
+          ...prev,
+          {
+            messageId: `msg-sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            channelId,
+            authorUserId: session.userId,
+            authorName: session.userName,
+            authorRole: session.role,
+            body: `${session.userName} removed ${memberName} from ${target.name}`,
+            timestampLabel: `Just now · ${formatClockLabel()}`,
+            replies: [],
+            isSystemEvent: true,
+          },
+        ]);
+      }
+
+      return { ok: true };
+    },
+    [
+      channels,
+      resolveMemberDisplayName,
+      riders,
+      session.role,
+      session.userId,
+      session.userName,
+      teamDirectory,
+    ],
+  );
+
   const createSupervisedThread = useCallback(
     (athleteId: string, topic: string): DemoChatChannel | null => {
       const rider = riders.find((r) => r.athleteId === athleteId);
@@ -621,30 +815,47 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
       }
       const channelId = `chan-supervised-${rider.athleteId}-${Date.now().toString(36)}`;
       const cleanTopic = topic.trim() || 'Rider Check-In';
+      const athleteUserId = `${rider.athleteId}-user`;
+      const memberUserIds = Array.from(
+        new Set([session.userId, athleteUserId, rider.linkedParentUserId]),
+      );
+      const supervisedParticipants = buildSupervisedParticipants(
+        {
+          athleteId: rider.athleteId,
+          memberUserIds,
+          supervisedParticipants: [
+            {
+              userId: session.userId,
+              name: session.userName,
+              roleLabel: session.role,
+            },
+            {
+              userId: athleteUserId,
+              name: `${rider.fullName} (${rider.age})`,
+              roleLabel: 'Athlete',
+            },
+            {
+              userId: rider.linkedParentUserId,
+              name: rider.linkedParentName,
+              roleLabel: 'Linked Parent',
+            },
+          ],
+        },
+        teamDirectory,
+        riders,
+      );
+
       const channel: DemoChatChannel = {
         channelId,
-        name: `${rider.fullName} — Supervised`,
+        name: `${rider.fullName} — Supervised Thread`,
         type: 'supervised',
         description: `SafeSport supervised thread · ${cleanTopic}`,
         unreadCount: 0,
         isMuted: false,
-        supervisedParticipants: [
-          {
-            userId: session.userId,
-            name: session.userName,
-            roleLabel: session.role,
-          },
-          {
-            userId: `${rider.athleteId}-user`,
-            name: `${rider.fullName} (${rider.age})`,
-            roleLabel: 'Athlete',
-          },
-          {
-            userId: rider.linkedParentUserId,
-            name: rider.linkedParentName,
-            roleLabel: 'Linked Parent (Auto-Attached)',
-          },
-        ],
+        isTeamWide: false,
+        athleteId: rider.athleteId,
+        memberUserIds,
+        supervisedParticipants,
       };
 
       setChannels((prev) => [...prev, channel]);
@@ -656,14 +867,15 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
           authorUserId: session.userId,
           authorName: session.userName,
           authorRole: session.role,
-          body: `Started SafeSport supervised thread (${cleanTopic}). ${rider.linkedParentName} is automatically included on all messages.`,
+          body: `${session.userName} started SafeSport supervised thread (${cleanTopic}). ${rider.linkedParentName} is automatically included on all messages.`,
           timestampLabel: `Just now · ${formatClockLabel()}`,
           replies: [],
+          isSystemEvent: true,
         },
       ]);
       return channel;
     },
-    [riders, session.role, session.userId, session.userName],
+    [riders, session.role, session.userId, session.userName, teamDirectory],
   );
 
   const reportMessage = useCallback((messageId: string, _reason: string) => {
@@ -880,12 +1092,17 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
       unlockMedicalCards,
       lockMedicalCards,
       readRiderMedicalCard,
+      teamDirectory,
       channels,
       messages,
       blockedUserIds,
       reportedMessageIds,
       sendChatMessage,
       sendChatReply,
+      markChannelRead,
+      createChannel,
+      addMemberToChannel,
+      removeMemberFromChannel,
       createSupervisedThread,
       reportMessage,
       toggleMuteChannel,
@@ -923,12 +1140,17 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
       unlockMedicalCards,
       lockMedicalCards,
       readRiderMedicalCard,
+      teamDirectory,
       channels,
       messages,
       blockedUserIds,
       reportedMessageIds,
       sendChatMessage,
       sendChatReply,
+      markChannelRead,
+      createChannel,
+      addMemberToChannel,
+      removeMemberFromChannel,
       createSupervisedThread,
       reportMessage,
       toggleMuteChannel,

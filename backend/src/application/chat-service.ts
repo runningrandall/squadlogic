@@ -280,6 +280,10 @@ export class ChatService {
       );
     }
 
+    const participantUserIds = dto.participantUserIds
+      ? Array.from(new Set([actorUserId, ...dto.participantUserIds]))
+      : undefined;
+
     return this.chatRepo.putChannel({
       organizationId,
       teamId,
@@ -288,8 +292,143 @@ export class ChatService {
       name: dto.name,
       ...(dto.description !== undefined && { description: dto.description }),
       ...(dto.groupId !== undefined && { groupId: dto.groupId }),
+      ...(participantUserIds !== undefined && { participantUserIds }),
       createdByUserId: actorUserId,
     });
+  }
+
+  private async getManageableChannel(
+    organizationId: string,
+    teamId: string,
+    channelId: string,
+    actorRole: UserRole,
+  ): Promise<ChatChannel> {
+    if (!isCoachRole(actorRole)) {
+      throw new ForbiddenError(
+        'Only coaches and ride leaders may manage chat channel members',
+      );
+    }
+
+    const channel = await this.chatRepo.getChannel(
+      organizationId,
+      teamId,
+      channelId,
+    );
+    if (!channel) {
+      if (DEFAULT_CHANNELS.some((seed) => seed.channelId === channelId)) {
+        throw new ValidationError(
+          'Default team-wide channels automatically include all team members',
+        );
+      }
+      throw new NotFoundError(`Chat channel ${channelId} not found`);
+    }
+
+    if (channel.type === 'announcements' || channel.type === 'general') {
+      throw new ValidationError(
+        'Default team-wide channels automatically include all team members',
+      );
+    }
+
+    return channel;
+  }
+
+  async addChannelMember(
+    organizationId: string,
+    teamId: string,
+    channelId: string,
+    _actorUserId: string,
+    actorRole: UserRole,
+    targetUserId: string,
+  ): Promise<ChatChannel> {
+    const channel = await this.getManageableChannel(
+      organizationId,
+      teamId,
+      channelId,
+      actorRole,
+    );
+
+    const nextParticipants = Array.from(
+      new Set([...(channel.participantUserIds ?? []), targetUserId]),
+    );
+
+    const updated = await this.chatRepo.updateChannelParticipants(
+      organizationId,
+      teamId,
+      channelId,
+      nextParticipants,
+    );
+    if (!updated) {
+      throw new NotFoundError(`Chat channel ${channelId} not found`);
+    }
+
+    return updated;
+  }
+
+  async removeChannelMember(
+    organizationId: string,
+    teamId: string,
+    channelId: string,
+    _actorUserId: string,
+    actorRole: UserRole,
+    targetUserId: string,
+  ): Promise<ChatChannel> {
+    const channel = await this.getManageableChannel(
+      organizationId,
+      teamId,
+      channelId,
+      actorRole,
+    );
+
+    const remainingParticipants = (channel.participantUserIds ?? []).filter(
+      (id) => id !== targetUserId,
+    );
+
+    if (channel.type === 'supervised') {
+      const [athlete, guardianLinks] = channel.athleteId
+        ? await Promise.all([
+            this.athleteRepo.getById(organizationId, channel.athleteId),
+            this.guardianLinkRepo.listByAthlete(
+              organizationId,
+              channel.athleteId,
+            ),
+          ])
+        : [null, []];
+
+      if (athlete?.userId && targetUserId === athlete.userId) {
+        throw new ValidationError(
+          'Cannot remove the minor athlete from their supervised thread',
+        );
+      }
+
+      const activeGuardianIds = new Set(
+        guardianLinks
+          .filter((link) => link.status === 'active')
+          .map((link) => link.parentUserId)
+          .filter(Boolean),
+      );
+      const hasRemainingGuardian = remainingParticipants.some((id) =>
+        activeGuardianIds.has(id),
+      );
+
+      if (!hasRemainingGuardian) {
+        throw new UnprocessableEntityError(
+          'SafeSport requires at least one linked parent/guardian to remain on a supervised athlete thread.',
+          SAFESPORT_SUPERVISION_ERROR_CODE,
+        );
+      }
+    }
+
+    const updated = await this.chatRepo.updateChannelParticipants(
+      organizationId,
+      teamId,
+      channelId,
+      remainingParticipants,
+    );
+    if (!updated) {
+      throw new NotFoundError(`Chat channel ${channelId} not found`);
+    }
+
+    return updated;
   }
 
   async createSupervisedThread(

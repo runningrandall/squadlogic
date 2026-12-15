@@ -174,6 +174,57 @@ describe('ChatDynamoRepository', () => {
     expect(mockSet).toHaveBeenCalledWith({
       lastMessageAt: '2026-12-14T01:05:00.000Z',
     });
+
+    // updateChannelParticipants: success, null data, conditional errors, and unexpected error rethrow
+    const updatedChannel = {
+      ...sampleChannel,
+      channelId: 'rg-1',
+      type: 'ride_group' as const,
+      participantUserIds: ['coach-1', 'rider-1'],
+    };
+    mockGo.mockResolvedValueOnce({ data: updatedChannel });
+    expect(
+      await repo.updateChannelParticipants('org-1', 'team-1', 'rg-1', [
+        'coach-1',
+        'rider-1',
+      ]),
+    ).toEqual(updatedChannel);
+    expect(ChatChannelEntity.patch).toHaveBeenLastCalledWith({
+      organizationId: 'org-1',
+      teamId: 'team-1',
+      channelId: 'rg-1',
+    });
+    expect(mockSet).toHaveBeenLastCalledWith({
+      participantUserIds: ['coach-1', 'rider-1'],
+      updatedAt: expect.any(String),
+    });
+    expect(mockGo).toHaveBeenLastCalledWith({ response: 'all_new' });
+
+    mockGo.mockResolvedValueOnce({ data: null });
+    expect(
+      await repo.updateChannelParticipants('org-1', 'team-1', 'missing', []),
+    ).toBeNull();
+
+    const conditionalErr = Object.assign(new Error('Condition failed'), {
+      name: 'ConditionalCheckFailedException',
+    });
+    mockGo.mockRejectedValueOnce(conditionalErr);
+    expect(
+      await repo.updateChannelParticipants('org-1', 'team-1', 'missing', []),
+    ).toBeNull();
+
+    const wrappedConditionalErr = Object.assign(new Error('ElectroError'), {
+      cause: { name: 'ConditionalCheckFailedException' },
+    });
+    mockGo.mockRejectedValueOnce(wrappedConditionalErr);
+    expect(
+      await repo.updateChannelParticipants('org-1', 'team-1', 'missing', []),
+    ).toBeNull();
+
+    mockGo.mockRejectedValueOnce(new Error('DynamoDB throttled'));
+    await expect(
+      repo.updateChannelParticipants('org-1', 'team-1', 'rg-1', ['coach-1']),
+    ).rejects.toThrow('DynamoDB throttled');
   });
 
   it('handles message create, get, list (with and without after), replies, counters, and soft delete', async () => {

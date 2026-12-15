@@ -83,6 +83,37 @@ export class ChatDynamoRepository implements ChatRepository {
       .go();
   }
 
+  async updateChannelParticipants(
+    organizationId: string,
+    teamId: string,
+    channelId: string,
+    participantUserIds: string[],
+  ): Promise<ChatChannel | null> {
+    try {
+      const result = await ChatChannelEntity.patch({
+        organizationId,
+        teamId,
+        channelId,
+      })
+        .set({
+          participantUserIds,
+          updatedAt: new Date().toISOString(),
+        })
+        .go({ response: 'all_new' });
+
+      return (result.data as unknown as ChatChannel) ?? null;
+    } catch (error) {
+      const err = error as { name?: string; cause?: { name?: string } } | null;
+      if (
+        err?.name === 'ConditionalCheckFailedException' ||
+        err?.cause?.name === 'ConditionalCheckFailedException'
+      ) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   async createMessage(input: CreateChatMessageInput): Promise<ChatMessage> {
     const result = await ChatMessageEntity.create({
       organizationId: input.organizationId,
