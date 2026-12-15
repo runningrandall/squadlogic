@@ -153,9 +153,21 @@ export const CreateChatChannelSchema = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(300).optional(),
   groupId: z.string().trim().min(1).max(120).optional(),
+  participantUserIds: z
+    .array(z.string().trim().min(1).max(200))
+    .max(100)
+    .optional(),
 });
 
 export type CreateChatChannelDto = z.output<typeof CreateChatChannelSchema>;
+
+export const ManageChatChannelMemberSchema = z.object({
+  userId: z.string().trim().min(1).max(200),
+});
+
+export type ManageChatChannelMemberDto = z.output<
+  typeof ManageChatChannelMemberSchema
+>;
 
 export const CreateSupervisedThreadSchema = z.object({
   athleteId: z.string().trim().min(1).max(120),

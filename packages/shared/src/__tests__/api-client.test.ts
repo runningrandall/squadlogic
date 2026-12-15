@@ -37,12 +37,13 @@ describe('SquadLogicApiClient', () => {
     await client.getOnboardingStatus();
     await client.deleteDevice('dev-1');
     await client.deleteChatMessage('team-1', 'general', 'msg-1');
+    await client.removeChatChannelMember('team-1', 'ch-1', 'user-2');
     await client.muteChatChannel('general');
     await client.unmuteChatChannel('general');
     await client.blockChatUser('user-bad');
     await client.unblockChatUser('user-bad');
 
-    expect(calls).toHaveLength(7);
+    expect(calls).toHaveLength(8);
     for (const call of calls) {
       const headers = call.init?.headers as Record<string, string>;
       expect(headers['Authorization']).toBe('Bearer jwt-token-123');
@@ -55,10 +56,13 @@ describe('SquadLogicApiClient', () => {
     expect(calls[2]!.url).toBe(
       'https://api.squadlogic.io/teams/team-1/chat/channels/general/messages/msg-1',
     );
-    expect(calls[3]!.url).toBe('https://api.squadlogic.io/me/chat-mutes/general');
+    expect(calls[3]!.url).toBe(
+      'https://api.squadlogic.io/teams/team-1/chat/channels/ch-1/members/user-2',
+    );
     expect(calls[4]!.url).toBe('https://api.squadlogic.io/me/chat-mutes/general');
-    expect(calls[5]!.url).toBe('https://api.squadlogic.io/me/chat-blocks/user-bad');
+    expect(calls[5]!.url).toBe('https://api.squadlogic.io/me/chat-mutes/general');
     expect(calls[6]!.url).toBe('https://api.squadlogic.io/me/chat-blocks/user-bad');
+    expect(calls[7]!.url).toBe('https://api.squadlogic.io/me/chat-blocks/user-bad');
   });
 
   it('sets Content-Type: application/json when body is present including DELETE /me/account', async () => {
@@ -158,6 +162,13 @@ describe('SquadLogicApiClient', () => {
     await client.listTeams({ limit: 25 });
     await client.listMyAthletes();
     await client.listChatChannels('team-1');
+    await client.createChatChannel('team-1', {
+      type: 'ride_group',
+      name: 'Varsity',
+      participantUserIds: ['coach-1', 'rider-1'],
+    });
+    await client.addChatChannelMember('team-1', 'ch-1', 'rider-2');
+    await client.removeChatChannelMember('team-1', 'ch-1', 'rider-1');
     await client.listChatMessages('team-1', 'general', { after: 'm1', limit: 50 });
     await client.listChatReplies('team-1', 'general', 'm1');
     await client.postChatMessage('team-1', 'general', {
@@ -226,6 +237,25 @@ describe('SquadLogicApiClient', () => {
       {
         method: 'GET',
         url: 'https://api.squadlogic.io/teams/team-1/chat/channels',
+        body: undefined,
+      },
+      {
+        method: 'POST',
+        url: 'https://api.squadlogic.io/teams/team-1/chat/channels',
+        body: {
+          type: 'ride_group',
+          name: 'Varsity',
+          participantUserIds: ['coach-1', 'rider-1'],
+        },
+      },
+      {
+        method: 'POST',
+        url: 'https://api.squadlogic.io/teams/team-1/chat/channels/ch-1/members',
+        body: { userId: 'rider-2' },
+      },
+      {
+        method: 'DELETE',
+        url: 'https://api.squadlogic.io/teams/team-1/chat/channels/ch-1/members/rider-1',
         body: undefined,
       },
       {

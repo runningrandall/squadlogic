@@ -10,6 +10,7 @@ import {
   CreateSupervisedThreadSchema,
   ListChatMessagesQuerySchema,
   ListChatReportsQuerySchema,
+  ManageChatChannelMemberSchema,
   MarkChannelReadSchema,
   PostChatMessageSchema,
   ReportChatMessageSchema,
@@ -88,6 +89,64 @@ export default async function chatRoutes(
       );
 
       return created(reply, channel);
+    },
+  );
+
+  fastify.post(
+    '/teams/:teamId/chat/channels/:channelId/members',
+    async (
+      request: FastifyRequest<{
+        Params: { teamId: string; channelId: string };
+        Body: unknown;
+      }>,
+      reply,
+    ) => {
+      const effectiveRole = await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: COACH_ROLES,
+        cedarAction: 'Update',
+        resourceId: request.params.channelId,
+      });
+
+      const dto = validate(ManageChatChannelMemberSchema, request.body);
+      const updated = await service.addChannelMember(
+        request.organizationId,
+        request.params.teamId,
+        request.params.channelId,
+        request.userId,
+        effectiveRole,
+        dto.userId,
+      );
+
+      return success(reply, updated);
+    },
+  );
+
+  fastify.delete(
+    '/teams/:teamId/chat/channels/:channelId/members/:userId',
+    async (
+      request: FastifyRequest<{
+        Params: { teamId: string; channelId: string; userId: string };
+      }>,
+      reply,
+    ) => {
+      const effectiveRole = await authorizeTeamAction(request, {
+        teamId: request.params.teamId,
+        allowedRoles: COACH_ROLES,
+        cedarAction: 'Update',
+        resourceId: request.params.channelId,
+      });
+
+      const updated = await service.removeChannelMember(
+        request.organizationId,
+        request.params.teamId,
+        request.params.channelId,
+        request.userId,
+        effectiveRole,
+        request.params.userId,
+      );
+
+      return success(reply, updated);
     },
   );
 

@@ -200,6 +200,14 @@ export interface PostChatMessageInput {
   parentMessageId?: string;
 }
 
+export interface CreateChatChannelInput {
+  type?: 'general' | 'ride_group';
+  name: string;
+  description?: string;
+  groupId?: string;
+  participantUserIds?: string[];
+}
+
 export interface CreateSupervisedThreadInput {
   athleteId: string;
   additionalAdultUserIds?: string[];
@@ -612,6 +620,40 @@ export class SquadLogicApiClient {
     return this.request<{ items: ChatChannelSummary[] }>(
       'GET',
       `/teams/${enc(teamId)}/chat/channels`,
+    );
+  }
+
+  createChatChannel(
+    teamId: string,
+    payload: CreateChatChannelInput,
+  ): Promise<ChatChannel> {
+    return this.request<ChatChannel>(
+      'POST',
+      `/teams/${enc(teamId)}/chat/channels`,
+      payload,
+    );
+  }
+
+  addChatChannelMember(
+    teamId: string,
+    channelId: string,
+    userId: string,
+  ): Promise<ChatChannel> {
+    return this.request<ChatChannel>(
+      'POST',
+      `/teams/${enc(teamId)}/chat/channels/${enc(channelId)}/members`,
+      { userId },
+    );
+  }
+
+  removeChatChannelMember(
+    teamId: string,
+    channelId: string,
+    userId: string,
+  ): Promise<ChatChannel> {
+    return this.request<ChatChannel>(
+      'DELETE',
+      `/teams/${enc(teamId)}/chat/channels/${enc(channelId)}/members/${enc(userId)}`,
     );
   }
 

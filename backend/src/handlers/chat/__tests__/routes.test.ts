@@ -10,6 +10,8 @@ import { SAFESPORT_SUPERVISION_ERROR_CODE } from '../../../domain/chat.js';
 const mockService = {
   listChannels: vi.fn(),
   createChannel: vi.fn(),
+  addChannelMember: vi.fn(),
+  removeChannelMember: vi.fn(),
   createSupervisedThread: vi.fn(),
   listMessages: vi.fn(),
   postMessage: vi.fn(),
@@ -176,6 +178,101 @@ describe('Chat routes', () => {
     });
     expect(rejectedRes.statusCode).toBe(422);
     expect(rejectedRes.json().code).toBe(SAFESPORT_SUPERVISION_ERROR_CODE);
+  });
+
+  it('routes channel member add/remove for coaches and blocks unauthorized roles or SafeSport violations', async () => {
+    trace("FR-027-AC-2");
+    mockService.addChannelMember.mockResolvedValueOnce({
+      channelId: 'ch-1',
+      type: 'ride_group',
+      name: 'Varsity',
+      participantUserIds: ['rl-1', 'rider-1'],
+    });
+    const addRes = await app.inject({
+      method: 'POST',
+      url: '/teams/team-1/chat/channels/ch-1/members',
+      headers: rideLeaderHeaders,
+      payload: { userId: '  rider-1  ' },
+    });
+    expect(addRes.statusCode).toBe(200);
+    expect(mockService.addChannelMember).toHaveBeenCalledWith(
+      'org-1',
+      'team-1',
+      'ch-1',
+      'rl-1',
+      'RideLeader',
+      'rider-1',
+    );
+
+    // Invalid empty userId -> 400
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/teams/team-1/chat/channels/ch-1/members',
+          headers: rideLeaderHeaders,
+          payload: { userId: '   ' },
+        })
+      ).statusCode,
+    ).toBe(400);
+
+    // Parent cannot add or remove channel members -> 403
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/teams/team-1/chat/channels/ch-1/members',
+          headers: parentHeaders,
+          payload: { userId: 'rider-1' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: '/teams/team-1/chat/channels/ch-1/members/rider-1',
+          headers: parentHeaders,
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    // Coach removes member -> 200
+    mockService.removeChannelMember.mockResolvedValueOnce({
+      channelId: 'ch-1',
+      type: 'ride_group',
+      name: 'Varsity',
+      participantUserIds: ['rl-1'],
+    });
+    const removeRes = await app.inject({
+      method: 'DELETE',
+      url: '/teams/team-1/chat/channels/ch-1/members/rider-1',
+      headers: managerHeaders,
+    });
+    expect(removeRes.statusCode).toBe(200);
+    expect(mockService.removeChannelMember).toHaveBeenCalledWith(
+      'org-1',
+      'team-1',
+      'ch-1',
+      'mgr-1',
+      'TeamManager',
+      'rider-1',
+    );
+
+    // SafeSport violation removing last guardian -> 422
+    mockService.removeChannelMember.mockRejectedValueOnce(
+      new UnprocessableEntityError(
+        'SafeSport requires at least one linked parent/guardian',
+        SAFESPORT_SUPERVISION_ERROR_CODE,
+      ),
+    );
+    const blockedRemove = await app.inject({
+      method: 'DELETE',
+      url: '/teams/team-1/chat/channels/sup-1/members/parent-1',
+      headers: rideLeaderHeaders,
+    });
+    expect(blockedRemove.statusCode).toBe(422);
+    expect(blockedRemove.json().code).toBe(SAFESPORT_SUPERVISION_ERROR_CODE);
   });
 
   it('routes messages, replies, incremental sync, and read cursor updates', async () => {
