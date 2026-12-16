@@ -444,17 +444,17 @@ export default function PracticePlansPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs text-gray-500 mb-1">
-            <Link href={`/teams/${teamId}/schedule`} className="hover:underline text-blue-600 font-medium">
+          <div className="flex items-center gap-2 text-xs text-sl-ink-muted mb-1">
+            <Link href={`/teams/${teamId}/schedule`} className="hover:underline text-sl-pine font-medium">
               Practice Schedule
             </Link>
             <span>/</span>
             <span>Practice Plans &amp; Turnout Forecast</span>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-3xl font-bold text-sl-ink">
             Practice Plans, Turnout Forecast &amp; Attendance Streaks
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-sl-ink-muted mt-1">
             {activeRatio !== undefined
               ? `Skills templates, pre-practice ${activeRatio}:1 & Two-Adult Rule staffing alerts, and rider attendance streaks.`
               : 'Skills templates, pre-practice rider-to-leader ratio & Two-Adult Rule staffing alerts, and rider attendance streaks.'}
@@ -468,7 +468,7 @@ export default function PracticePlansPage() {
               setActiveTab('library');
               openCreateEditor();
             }}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover"
           >
             New Custom Template
           </button>
@@ -478,7 +478,7 @@ export default function PracticePlansPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-800"
+          className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200"
         >
           {error}
         </div>
@@ -487,13 +487,13 @@ export default function PracticePlansPage() {
       {feedback && (
         <div
           role="status"
-          className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800 flex items-center justify-between gap-3"
+          className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 text-sm text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-3"
         >
           <span>{feedback}</span>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-xs font-semibold text-emerald-700 hover:underline"
+            className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 hover:underline"
           >
             Dismiss
           </button>
@@ -504,7 +504,7 @@ export default function PracticePlansPage() {
       <div
         role="tablist"
         aria-label="Practice planning sections"
-        className="flex overflow-x-auto border-b border-gray-200 gap-6"
+        className="flex overflow-x-auto border-b border-sl-border gap-6"
       >
         {(
           [
@@ -537,14 +537,14 @@ export default function PracticePlansPage() {
               aria-selected={isSelected}
               onClick={() => setActiveTab(tab.id)}
               className={`relative shrink-0 pb-3 text-sm font-semibold transition-colors whitespace-nowrap ${
-                isSelected ? 'text-blue-700' : 'text-gray-600 hover:text-gray-900'
+                isSelected ? 'text-sl-pine' : 'text-sl-ink-muted hover:text-sl-ink'
               }`}
             >
               {tab.label}
               {isSelected && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 border-b-[3px] border-blue-600"
+                  className="absolute inset-x-0 bottom-0 border-b-[3px] border-sl-pine"
                 />
               )}
             </button>
@@ -553,7 +553,7 @@ export default function PracticePlansPage() {
       </div>
 
       {isLoading && templates.length === 0 && !forecast ? (
-        <div className="py-12 text-center text-sm text-gray-500">
+        <div className="py-12 text-center text-sm text-sl-ink-muted">
           Loading practice planning data...
         </div>
       ) : null}
@@ -562,11 +562,11 @@ export default function PracticePlansPage() {
       {activeTab === 'library' && (
         <div role="tabpanel" aria-labelledby="tab-library" className="space-y-5">
           {/* Filters */}
-          <div className="flex flex-wrap items-end gap-3 rounded-xl bg-white border border-gray-200 p-4">
+          <div className="flex flex-wrap items-end gap-3 rounded-xl bg-sl-surface border border-sl-border p-4">
             <div>
               <label
                 htmlFor="filter-category"
-                className="block text-xs font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-sl-ink-muted mb-1"
               >
                 Category
               </label>
@@ -574,7 +574,7 @@ export default function PracticePlansPage() {
                 id="filter-category"
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm text-sl-ink"
               >
                 <option value="">All Categories</option>
                 {(Object.keys(CATEGORY_LABELS) as PracticeTemplateCategory[]).map((cat) => (
@@ -587,7 +587,7 @@ export default function PracticePlansPage() {
             <div>
               <label
                 htmlFor="filter-skill"
-                className="block text-xs font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-sl-ink-muted mb-1"
               >
                 Skill Level
               </label>
@@ -595,7 +595,7 @@ export default function PracticePlansPage() {
                 id="filter-skill"
                 value={skillFilter}
                 onChange={(e) => setSkillFilter(e.target.value)}
-                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm text-sl-ink"
               >
                 <option value="">All Skill Levels</option>
                 {(Object.keys(SKILL_LEVEL_LABELS) as PracticeTemplateSkillLevel[]).map((lvl) => (
@@ -612,7 +612,7 @@ export default function PracticePlansPage() {
                   setCategoryFilter('');
                   setSkillFilter('');
                 }}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                className="rounded-lg border border-sl-border-strong px-3 py-2 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle"
               >
                 Clear Filters
               </button>
@@ -623,16 +623,16 @@ export default function PracticePlansPage() {
           {showEditor && (
             <form
               onSubmit={handleSaveTemplate}
-              className="rounded-xl bg-white border border-blue-200 p-5 space-y-4 shadow-sm"
+              className="rounded-xl bg-sl-surface border border-sl-pine/30 p-5 space-y-4 shadow-sm"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-gray-900">
+                <h2 className="text-lg font-bold text-sl-ink">
                   {editingTemplateId ? 'Edit Custom Template' : 'Create Custom Practice Template'}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowEditor(false)}
-                  className="text-xs font-semibold text-gray-500 hover:text-gray-800"
+                  className="text-xs font-semibold text-sl-ink-muted hover:text-sl-ink"
                 >
                   Cancel
                 </button>
@@ -642,7 +642,7 @@ export default function PracticePlansPage() {
                 <div className="md:col-span-2">
                   <label
                     htmlFor="tpl-title"
-                    className="block text-xs font-semibold text-gray-600 mb-1"
+                    className="block text-xs font-semibold text-sl-ink-muted mb-1"
                   >
                     Template Title
                   </label>
@@ -651,13 +651,13 @@ export default function PracticePlansPage() {
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
                     placeholder="Switchback Mastery & Braking Control"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="tpl-category"
-                    className="block text-xs font-semibold text-gray-600 mb-1"
+                    className="block text-xs font-semibold text-sl-ink-muted mb-1"
                   >
                     Category
                   </label>
@@ -665,7 +665,7 @@ export default function PracticePlansPage() {
                     id="tpl-category"
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value as PracticeTemplateCategory)}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   >
                     {(Object.keys(CATEGORY_LABELS) as PracticeTemplateCategory[]).map((cat) => (
                       <option key={cat} value={cat}>
@@ -678,7 +678,7 @@ export default function PracticePlansPage() {
                   <div>
                     <label
                       htmlFor="tpl-skill"
-                      className="block text-xs font-semibold text-gray-600 mb-1"
+                      className="block text-xs font-semibold text-sl-ink-muted mb-1"
                     >
                       Skill Level
                     </label>
@@ -688,7 +688,7 @@ export default function PracticePlansPage() {
                       onChange={(e) =>
                         setFormSkillLevel(e.target.value as PracticeTemplateSkillLevel)
                       }
-                      className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-2 py-2 text-sm bg-sl-surface text-sl-ink"
                     >
                       {(Object.keys(SKILL_LEVEL_LABELS) as PracticeTemplateSkillLevel[]).map(
                         (lvl) => (
@@ -702,7 +702,7 @@ export default function PracticePlansPage() {
                   <div>
                     <label
                       htmlFor="tpl-duration"
-                      className="block text-xs font-semibold text-gray-600 mb-1"
+                      className="block text-xs font-semibold text-sl-ink-muted mb-1"
                     >
                       Minutes
                     </label>
@@ -713,7 +713,7 @@ export default function PracticePlansPage() {
                       max={360}
                       value={formDuration}
                       onChange={(e) => setFormDuration(Number(e.target.value))}
-                      className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-2 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                 </div>
@@ -722,7 +722,7 @@ export default function PracticePlansPage() {
               <div>
                 <label
                   htmlFor="tpl-summary"
-                  className="block text-xs font-semibold text-gray-600 mb-1"
+                  className="block text-xs font-semibold text-sl-ink-muted mb-1"
                 >
                   Summary
                 </label>
@@ -732,7 +732,7 @@ export default function PracticePlansPage() {
                   value={formSummary}
                   onChange={(e) => setFormSummary(e.target.value)}
                   placeholder="Describe the session goals and terrain suitability..."
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                 />
               </div>
 
@@ -740,7 +740,7 @@ export default function PracticePlansPage() {
                 <div>
                   <label
                     htmlFor="tpl-equipment"
-                    className="block text-xs font-semibold text-gray-600 mb-1"
+                    className="block text-xs font-semibold text-sl-ink-muted mb-1"
                   >
                     Equipment Needed (comma-separated)
                   </label>
@@ -749,13 +749,13 @@ export default function PracticePlansPage() {
                     value={formEquipmentText}
                     onChange={(e) => setFormEquipmentText(e.target.value)}
                     placeholder="12 flat cones, Whistle, First-aid kit"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="tpl-safety"
-                    className="block text-xs font-semibold text-gray-600 mb-1"
+                    className="block text-xs font-semibold text-sl-ink-muted mb-1"
                   >
                     Safety Notes (optional)
                   </label>
@@ -764,20 +764,20 @@ export default function PracticePlansPage() {
                     value={formSafetyNotes}
                     onChange={(e) => setFormSafetyNotes(e.target.value)}
                     placeholder="Check brake pads during ABCDE check"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   />
                 </div>
               </div>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-sl-ink-muted">
                     Drill Progression
                   </span>
                   <button
                     type="button"
                     onClick={() => setFormDrills((prev) => [...prev, { ...EMPTY_DRILL }])}
-                    className="text-xs font-semibold text-blue-600 hover:underline"
+                    className="text-xs font-semibold text-sl-pine hover:underline"
                   >
                     + Add Drill
                   </button>
@@ -786,13 +786,13 @@ export default function PracticePlansPage() {
                 {formDrills.map((drill, idx) => (
                   <div
                     key={idx}
-                    className="rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-2"
+                    className="rounded-lg border border-sl-border bg-sl-surface-subtle p-3 space-y-2"
                   >
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
                       <div className="md:col-span-2">
                         <label
                           htmlFor={`drill-name-${idx}`}
-                          className="block text-xs font-medium text-gray-600 mb-1"
+                          className="block text-xs font-medium text-sl-ink-muted mb-1"
                         >
                           Drill Name
                         </label>
@@ -805,13 +805,13 @@ export default function PracticePlansPage() {
                             )
                           }
                           placeholder="Neutral-to-Ready Progression"
-                          className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="w-full rounded-lg border border-sl-border-strong bg-sl-surface px-2.5 py-1.5 text-sm text-sl-ink"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor={`drill-mins-${idx}`}
-                          className="block text-xs font-medium text-gray-600 mb-1"
+                          className="block text-xs font-medium text-sl-ink-muted mb-1"
                         >
                           Duration (min)
                         </label>
@@ -828,7 +828,7 @@ export default function PracticePlansPage() {
                               ),
                             )
                           }
-                          className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="w-full rounded-lg border border-sl-border-strong bg-sl-surface px-2.5 py-1.5 text-sm text-sl-ink"
                         />
                       </div>
                       <div className="flex items-end justify-end">
@@ -838,7 +838,7 @@ export default function PracticePlansPage() {
                             onClick={() =>
                               setFormDrills((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="text-xs font-semibold text-red-600 hover:underline py-1.5"
+                            className="text-xs font-semibold text-red-800 dark:text-red-200 hover:underline py-1.5"
                           >
                             Remove
                           </button>
@@ -849,7 +849,7 @@ export default function PracticePlansPage() {
                       <div>
                         <label
                           htmlFor={`drill-focus-${idx}`}
-                          className="block text-xs font-medium text-gray-600 mb-1"
+                          className="block text-xs font-medium text-sl-ink-muted mb-1"
                         >
                           Focus
                         </label>
@@ -864,13 +864,13 @@ export default function PracticePlansPage() {
                             )
                           }
                           placeholder="Balanced standing posture"
-                          className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="w-full rounded-lg border border-sl-border-strong bg-sl-surface px-2.5 py-1.5 text-sm text-sl-ink"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor={`drill-cues-${idx}`}
-                          className="block text-xs font-medium text-gray-600 mb-1"
+                          className="block text-xs font-medium text-sl-ink-muted mb-1"
                         >
                           Coaching Cues (one per line)
                         </label>
@@ -886,7 +886,7 @@ export default function PracticePlansPage() {
                             )
                           }
                           placeholder="Level pedals&#10;Heavy feet, light hands"
-                          className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="w-full rounded-lg border border-sl-border-strong bg-sl-surface px-2.5 py-1.5 text-sm text-sl-ink"
                         />
                       </div>
                     </div>
@@ -898,13 +898,13 @@ export default function PracticePlansPage() {
                 <button
                   type="button"
                   onClick={() => setShowEditor(false)}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-sl-border-strong px-4 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                  className="rounded-lg bg-sl-pine px-5 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover"
                 >
                   {editingTemplateId ? 'Save Changes' : 'Save Template'}
                 </button>
@@ -914,7 +914,7 @@ export default function PracticePlansPage() {
 
           {/* Template Cards */}
           {templates.length === 0 ? (
-            <div className="rounded-xl bg-white border border-gray-200 p-10 text-center text-sm text-gray-500">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-10 text-center text-sm text-sl-ink-muted">
               No practice templates match your current filters.
             </div>
           ) : (
@@ -924,7 +924,7 @@ export default function PracticePlansPage() {
                 return (
                   <article
                     key={tpl.templateId}
-                    className="rounded-xl bg-white border border-gray-200 shadow-sm p-5 flex flex-col justify-between gap-4"
+                    className="rounded-xl bg-sl-surface border border-sl-border shadow-sm p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -933,31 +933,31 @@ export default function PracticePlansPage() {
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                                 tpl.isBuiltIn
-                                  ? 'bg-indigo-100 text-indigo-800'
-                                  : 'bg-emerald-100 text-emerald-800'
+                                  ? 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200'
+                                  : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
                               }`}
                             >
                               {tpl.isBuiltIn ? 'NICA Starter' : 'Custom'}
                             </span>
-                            <span className="rounded-full bg-gray-100 text-gray-700 px-2.5 py-0.5 text-xs font-medium">
+                            <span className="rounded-full bg-sl-surface-subtle text-sl-ink px-2.5 py-0.5 text-xs font-medium">
                               {CATEGORY_LABELS[tpl.category]}
                             </span>
-                            <span className="rounded-full bg-blue-50 text-blue-700 px-2.5 py-0.5 text-xs font-medium">
+                            <span className="rounded-full bg-sl-pine-soft text-sl-ink px-2.5 py-0.5 text-xs font-medium">
                               {SKILL_LEVEL_LABELS[tpl.skillLevel]} · {tpl.durationMinutes} min
                             </span>
                           </div>
-                          <h2 className="text-lg font-bold text-gray-900">{tpl.title}</h2>
+                          <h2 className="text-lg font-bold text-sl-ink">{tpl.title}</h2>
                         </div>
                       </div>
 
-                      <p className="text-sm text-gray-600">{tpl.summary}</p>
+                      <p className="text-sm text-sl-ink-muted">{tpl.summary}</p>
 
                       {/* Mini Drill Timeline Bar */}
                       <div className="flex flex-wrap gap-1.5">
                         {tpl.drills.map((drill, idx) => (
                           <span
                             key={idx}
-                            className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+                            className="rounded bg-sl-surface-subtle px-2 py-0.5 text-xs text-sl-ink"
                           >
                             {drill.durationMinutes}m {drill.name}
                           </span>
@@ -965,27 +965,27 @@ export default function PracticePlansPage() {
                       </div>
 
                       {isExpanded && (
-                        <div className="mt-3 pt-3 border-t border-gray-100 space-y-3">
+                        <div className="mt-3 pt-3 border-t border-sl-border space-y-3">
                           <div className="space-y-2">
-                            <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">
+                            <h3 className="text-xs font-bold uppercase tracking-wide text-sl-ink-muted">
                               Drill Timeline &amp; NICA Coaching Cues
                             </h3>
                             <ol className="space-y-2">
                               {tpl.drills.map((drill, idx) => (
                                 <li
                                   key={idx}
-                                  className="rounded-lg bg-gray-50 border border-gray-200 p-3"
+                                  className="rounded-lg bg-sl-surface-subtle border border-sl-border p-3"
                                 >
                                   <div className="flex items-center justify-between gap-2">
-                                    <span className="text-sm font-semibold text-gray-900">
+                                    <span className="text-sm font-semibold text-sl-ink">
                                       {idx + 1}. {drill.name}
                                     </span>
-                                    <span className="text-xs font-semibold text-blue-700">
+                                    <span className="text-xs font-semibold text-sl-pine">
                                       {drill.durationMinutes} min
                                     </span>
                                   </div>
-                                  <p className="text-xs text-gray-600 mt-1">{drill.focus}</p>
-                                  <ul className="mt-2 list-disc list-inside text-xs text-gray-700 space-y-0.5">
+                                  <p className="text-xs text-sl-ink-muted mt-1">{drill.focus}</p>
+                                  <ul className="mt-2 list-disc list-inside text-xs text-sl-ink space-y-0.5">
                                     {drill.coachingCues.map((cue, cIdx) => (
                                       <li key={cIdx}>{cue}</li>
                                     ))}
@@ -996,14 +996,14 @@ export default function PracticePlansPage() {
                           </div>
 
                           {tpl.equipmentNeeded.length > 0 && (
-                            <div className="text-xs text-gray-700">
-                              <span className="font-semibold text-gray-900">Equipment: </span>
+                            <div className="text-xs text-sl-ink">
+                              <span className="font-semibold text-sl-ink">Equipment: </span>
                               {tpl.equipmentNeeded.join(' · ')}
                             </div>
                           )}
 
                           {tpl.safetyNotes && (
-                            <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">
+                            <div className="rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-2.5 text-xs text-amber-900 dark:text-amber-200">
                               <strong>Safety Note:</strong> {tpl.safetyNotes}
                             </div>
                           )}
@@ -1011,13 +1011,13 @@ export default function PracticePlansPage() {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-100">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-sl-border">
                       <button
                         type="button"
                         onClick={() =>
                           setExpandedTemplateId(isExpanded ? null : tpl.templateId)
                         }
-                        className="text-xs font-semibold text-blue-700 hover:underline"
+                        className="text-xs font-semibold text-sl-pine hover:underline"
                       >
                         {isExpanded ? 'Hide Drills & Cues' : `Inspect ${tpl.drills.length} Drills & Cues`}
                       </button>
@@ -1027,7 +1027,7 @@ export default function PracticePlansPage() {
                           <button
                             type="button"
                             onClick={() => handleCloneTemplate(tpl)}
-                            className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                            className="rounded-lg border border-sl-border-strong bg-sl-surface px-2.5 py-1.5 text-xs font-semibold text-sl-ink hover:bg-sl-surface-subtle"
                           >
                             Clone
                           </button>
@@ -1036,14 +1036,14 @@ export default function PracticePlansPage() {
                               <button
                                 type="button"
                                 onClick={() => openEditEditor(tpl)}
-                                className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                                className="rounded-lg border border-sl-border-strong bg-sl-surface px-2.5 py-1.5 text-xs font-semibold text-sl-ink hover:bg-sl-surface-subtle"
                               >
                                 Edit
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteTemplate(tpl)}
-                                className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-2.5 py-1.5 text-xs font-semibold text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70"
                               >
                                 Delete
                               </button>
@@ -1052,7 +1052,7 @@ export default function PracticePlansPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenApplyModal(tpl)}
-                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                            className="rounded-lg bg-sl-pine px-3 py-1.5 text-xs font-semibold text-sl-on-pine hover:bg-sl-pine-hover"
                           >
                             Apply to Upcoming Practice
                           </button>
@@ -1070,40 +1070,40 @@ export default function PracticePlansPage() {
       {/* TAB 2: TURNOUT FORECAST & RATIO ALERTS */}
       {activeTab === 'forecast' && (
         <div role="tabpanel" aria-labelledby="tab-forecast" className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white border border-gray-200 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sl-surface border border-sl-border p-4">
             <div className="flex flex-wrap gap-6">
               <div>
-                <div className="text-xs font-semibold uppercase text-gray-500">Active Roster</div>
-                <div className="text-2xl font-bold text-gray-900">
+                <div className="text-xs font-semibold uppercase text-sl-ink-muted">Active Roster</div>
+                <div className="text-2xl font-bold text-sl-ink">
                   {forecast?.activeRosterSize ?? 0}
                 </div>
               </div>
               <div>
-                <div className="text-xs font-semibold uppercase text-gray-500">
+                <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                   Expected Turnout Rate
                 </div>
-                <div className="text-2xl font-bold text-blue-700">
+                <div className="text-2xl font-bold text-sl-pine">
                   {forecast?.historicalAttendanceRatePct ?? 75}%
                 </div>
-                <div className="text-xs text-gray-500">
+                <div className="text-xs text-sl-ink-muted">
                   {forecast?.rateSource === 'historical_rolling'
                     ? `Rolling avg (${forecast.historicalSessionsSampled} sessions)`
                     : 'Default 75% baseline'}
                 </div>
               </div>
               <div>
-                <div className="text-xs font-semibold uppercase text-gray-500">
+                <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                   Assigned Ride Leaders
                 </div>
-                <div className="text-2xl font-bold text-gray-900">
+                <div className="text-2xl font-bold text-sl-ink">
                   {forecast?.totalAssignedLeaders ?? 0}
                 </div>
               </div>
               <div>
-                <div className="text-xs font-semibold uppercase text-gray-500">
+                <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                   Staffing Alerts
                 </div>
-                <div className="text-2xl font-bold text-red-600">
+                <div className="text-2xl font-bold text-red-800 dark:text-red-200">
                   {(forecast?.summary.criticalAlertCount ?? 0) +
                     (forecast?.summary.warningAlertCount ?? 0)}
                 </div>
@@ -1113,7 +1113,7 @@ export default function PracticePlansPage() {
             <div>
               <label
                 htmlFor="forecast-lookahead"
-                className="block text-xs font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-sl-ink-muted mb-1"
               >
                 Lookahead Window
               </label>
@@ -1121,7 +1121,7 @@ export default function PracticePlansPage() {
                 id="forecast-lookahead"
                 value={lookaheadDays}
                 onChange={(e) => setLookaheadDays(Number(e.target.value))}
-                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm text-sl-ink"
               >
                 <option value={7}>Next 7 days</option>
                 <option value={14}>Next 14 days</option>
@@ -1132,9 +1132,9 @@ export default function PracticePlansPage() {
           </div>
 
           {upcomingEvents.length === 0 ? (
-            <div className="rounded-xl bg-white border border-gray-200 p-10 text-center text-sm text-gray-500">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-10 text-center text-sm text-sl-ink-muted">
               No upcoming practices scheduled in the next {lookaheadDays} days.{' '}
-              <Link href={`/teams/${teamId}/schedule`} className="text-blue-600 font-semibold hover:underline">
+              <Link href={`/teams/${teamId}/schedule`} className="text-sl-pine font-semibold hover:underline">
                 Schedule a practice
               </Link>
             </div>
@@ -1143,25 +1143,25 @@ export default function PracticePlansPage() {
               {upcomingEvents.map((ev) => (
                 <section
                   key={ev.eventId}
-                  className={`rounded-xl bg-white border p-5 shadow-sm space-y-4 ${
+                  className={`rounded-xl bg-sl-surface border p-5 shadow-sm space-y-4 ${
                     ev.status === 'critical'
-                      ? 'border-red-300'
+                      ? 'border-red-200 dark:border-red-800'
                       : ev.status === 'warning'
-                        ? 'border-amber-300'
-                        : 'border-emerald-200'
+                        ? 'border-amber-200 dark:border-amber-800'
+                        : 'border-emerald-200 dark:border-emerald-800'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-lg font-bold text-gray-900">{ev.title}</h2>
+                        <h2 className="text-lg font-bold text-sl-ink">{ev.title}</h2>
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
                             ev.status === 'critical'
-                              ? 'bg-red-100 text-red-800'
+                              ? 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200'
                               : ev.status === 'warning'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-emerald-100 text-emerald-800'
+                                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200'
+                                : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
                           }`}
                         >
                           {ev.status === 'critical'
@@ -1171,29 +1171,29 @@ export default function PracticePlansPage() {
                               : 'Staffing Ready'}
                         </span>
                         {ev.totalAdditionalLeadersNeeded > 0 && (
-                          <span className="rounded-full bg-red-600 text-white px-2.5 py-0.5 text-xs font-bold">
+                          <span className="rounded-full bg-red-700 text-white px-2.5 py-0.5 text-xs font-bold">
                             +{ev.totalAdditionalLeadersNeeded} leader
                             {ev.totalAdditionalLeadersNeeded === 1 ? '' : 's'} needed
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-gray-600 mt-1">
+                      <p className="text-sm text-sl-ink-muted mt-1">
                         {new Date(ev.startsAt).toLocaleString()} · <strong>{ev.locationName}</strong>
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-800">
+                      <span className="rounded-lg bg-sl-surface-subtle px-3 py-1.5 font-semibold text-sl-ink">
                         Forecast: {ev.expectedTotalRiders} riders
                       </span>
-                      <span className="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-800">
+                      <span className="rounded-lg bg-sl-surface-subtle px-3 py-1.5 font-semibold text-sl-ink">
                         Capacity: {ev.teamMaxRiderCapacity} ({ev.totalAssignedLeaders} leaders)
                       </span>
                       <span
                         className={`rounded-lg px-3 py-1.5 font-semibold ${
                           ev.hasSessionPlan
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-gray-100 text-gray-700'
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                            : 'bg-sl-surface-subtle text-sl-ink'
                         }`}
                       >
                         {ev.hasSessionPlan
@@ -1211,10 +1211,10 @@ export default function PracticePlansPage() {
                           key={idx}
                           className={`rounded-lg border px-3 py-2 text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${
                             alert.severity === 'critical'
-                              ? 'bg-red-50 border-red-200 text-red-900'
+                              ? 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200'
                               : alert.severity === 'warning'
-                                ? 'bg-amber-50 border-amber-200 text-amber-900'
-                                : 'bg-blue-50 border-blue-200 text-blue-900'
+                                ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                                : 'bg-sl-pine-soft border-sl-pine/30 text-sl-ink'
                           }`}
                         >
                           <span>{alert.message}</span>
@@ -1235,14 +1235,14 @@ export default function PracticePlansPage() {
                       tabIndex={0}
                       role="region"
                       aria-label={`Ride group forecast for ${ev.title}`}
-                      className="overflow-x-auto rounded-lg border border-gray-200"
+                      className="overflow-x-auto rounded-lg border border-sl-border"
                     >
                       <table className="w-full text-sm">
                         <caption className="sr-only">
                           Predicted rider turnout and leader coverage by ride group for {ev.title}
                         </caption>
-                        <thead className="bg-gray-50 sticky top-0">
-                          <tr className="border-b border-gray-200 text-left text-xs font-semibold uppercase text-gray-500">
+                        <thead className="bg-sl-surface-subtle sticky top-0">
+                          <tr className="border-b border-sl-border text-left text-xs font-semibold uppercase text-sl-ink-muted">
                             <th className="px-4 py-2.5">Ride Group</th>
                             <th className="px-4 py-2.5">Roster</th>
                             <th className="px-4 py-2.5">Expected Riders</th>
@@ -1253,15 +1253,15 @@ export default function PracticePlansPage() {
                         </thead>
                         <tbody>
                           {ev.groups.map((grp) => (
-                            <tr key={grp.groupId} className="border-b border-gray-100 last:border-0">
-                              <th scope="row" className="px-4 py-2.5 text-left font-semibold text-gray-900">
+                            <tr key={grp.groupId} className="border-b border-sl-border last:border-0">
+                              <th scope="row" className="px-4 py-2.5 text-left font-semibold text-sl-ink">
                                 {grp.groupName}
                               </th>
-                              <td className="px-4 py-2.5 text-gray-600">{grp.rosterCount}</td>
-                              <td className="px-4 py-2.5 font-semibold text-gray-900">
+                              <td className="px-4 py-2.5 text-sl-ink-muted">{grp.rosterCount}</td>
+                              <td className="px-4 py-2.5 font-semibold text-sl-ink">
                                 {grp.expectedRiders}
                               </td>
-                              <td className="px-4 py-2.5 text-gray-700">
+                              <td className="px-4 py-2.5 text-sl-ink">
                                 {grp.assignedLeaders} leader{grp.assignedLeaders === 1 ? '' : 's'} (cap{' '}
                                 {grp.maxRiderCapacity} · {grp.targetRatio}:1)
                               </td>
@@ -1269,8 +1269,8 @@ export default function PracticePlansPage() {
                                 <span
                                   className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                                     grp.meetsTwoAdultRule
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-red-100 text-red-800'
+                                      ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                                      : 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200'
                                   }`}
                                 >
                                   {grp.meetsTwoAdultRule ? 'Compliant' : `Need ${grp.minLeaders}+`}
@@ -1280,8 +1280,8 @@ export default function PracticePlansPage() {
                                 <span
                                   className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                                     grp.meetsRatio
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-amber-100 text-amber-800'
+                                      ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                                      : 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200'
                                   }`}
                                 >
                                   {grp.meetsRatio
@@ -1307,35 +1307,35 @@ export default function PracticePlansPage() {
         <div role="tabpanel" aria-labelledby="tab-streaks" className="space-y-5">
           {/* Summary KPIs */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-semibold uppercase text-gray-500">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                 Completed Practices
               </div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
+              <div className="text-2xl font-bold text-sl-ink mt-1">
                 {streaks?.totalCompletedSessions ?? 0}
               </div>
             </div>
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-semibold uppercase text-gray-500">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                 Team Avg Turnout Rate
               </div>
-              <div className="text-2xl font-bold text-emerald-700 mt-1">
+              <div className="text-2xl font-bold text-emerald-900 dark:text-emerald-200 mt-1">
                 {streaks?.averageTurnoutRatePct ?? 0}%
               </div>
             </div>
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-semibold uppercase text-gray-500">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                 Avg Riders / Practice
               </div>
-              <div className="text-2xl font-bold text-blue-700 mt-1">
+              <div className="text-2xl font-bold text-sl-pine mt-1">
                 {streaks?.averageRidersPerSession ?? 0}
               </div>
             </div>
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-semibold uppercase text-gray-500">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                 Active Riders Tracked
               </div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
+              <div className="text-2xl font-bold text-sl-ink mt-1">
                 {streaks?.activeRiderCount ?? 0}
               </div>
             </div>
@@ -1343,24 +1343,24 @@ export default function PracticePlansPage() {
 
           {/* Top Streak Leaders */}
           {streaks && streaks.topStreakLeaders.length > 0 && (
-            <section className="rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-5 space-y-3">
-              <h2 className="text-base font-bold text-amber-950">Top Active Streak Leaders</h2>
+            <section className="rounded-xl bg-gradient-to-r from-amber-50 dark:from-amber-950/40 to-orange-50 dark:to-orange-950/40 border border-amber-200 dark:border-amber-800 p-5 space-y-3">
+              <h2 className="text-base font-bold text-amber-900 dark:text-amber-200">Top Active Streak Leaders</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 {streaks.topStreakLeaders.map((leader, idx) => (
                   <div
                     key={leader.athleteId}
-                    className="rounded-lg bg-white border border-amber-200 p-3 shadow-xs"
+                    className="rounded-lg bg-sl-surface border border-amber-200 dark:border-amber-800 p-3 shadow-xs"
                   >
-                    <div className="text-xs font-bold text-amber-700">#{idx + 1} Streak</div>
-                    <div className="text-sm font-bold text-gray-900 mt-0.5">
+                    <div className="text-xs font-bold text-amber-900 dark:text-amber-200">#{idx + 1} Streak</div>
+                    <div className="text-sm font-bold text-sl-ink mt-0.5">
                       {leader.firstName} {leader.lastName}
                     </div>
-                    <div className="text-xs text-gray-500">{leader.groupName}</div>
+                    <div className="text-xs text-sl-ink-muted">{leader.groupName}</div>
                     <div className="mt-2 flex items-baseline gap-2">
-                      <span className="text-lg font-extrabold text-orange-600">
+                      <span className="text-lg font-extrabold text-sl-sandstone">
                         {leader.currentStreak}
                       </span>
-                      <span className="text-xs text-gray-600">
+                      <span className="text-xs text-sl-ink-muted">
                         in a row ({leader.attendanceRatePct}%)
                       </span>
                     </div>
@@ -1375,14 +1375,14 @@ export default function PracticePlansPage() {
             tabIndex={0}
             role="region"
             aria-labelledby="streaks-table-caption"
-            className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-x-auto"
+            className="rounded-xl bg-sl-surface border border-sl-border shadow-sm overflow-x-auto"
           >
             <table className="w-full text-sm">
               <caption id="streaks-table-caption" className="sr-only">
                 Rider attendance streak leaderboard
               </caption>
-              <thead className="bg-gray-50 sticky top-0">
-                <tr className="border-b border-gray-200 text-left text-xs font-semibold uppercase text-gray-500">
+              <thead className="bg-sl-surface-subtle sticky top-0">
+                <tr className="border-b border-sl-border text-left text-xs font-semibold uppercase text-sl-ink-muted">
                   <th className="px-5 py-3">Rider</th>
                   <th className="px-5 py-3">Ride Group</th>
                   <th className="px-5 py-3">Current Streak</th>
@@ -1395,47 +1395,47 @@ export default function PracticePlansPage() {
               <tbody>
                 {!streaks || streaks.riders.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-sm text-gray-500">
+                    <td colSpan={7} className="px-6 py-10 text-center text-sm text-sl-ink-muted">
                       No active riders or attendance records yet.
                     </td>
                   </tr>
                 ) : (
                   streaks.riders.map((rider) => (
-                    <tr key={rider.athleteId} className="border-b border-gray-100 last:border-0">
-                      <th scope="row" className="px-5 py-3 text-left font-semibold text-gray-900">
+                    <tr key={rider.athleteId} className="border-b border-sl-border last:border-0">
+                      <th scope="row" className="px-5 py-3 text-left font-semibold text-sl-ink">
                         {rider.firstName} {rider.lastName}
                         {rider.grade ? (
-                          <span className="ml-1.5 text-xs font-normal text-gray-500">
+                          <span className="ml-1.5 text-xs font-normal text-sl-ink-muted">
                             Gr {rider.grade}
                           </span>
                         ) : null}
                       </th>
-                      <td className="px-5 py-3 text-xs text-gray-600">{rider.groupName}</td>
+                      <td className="px-5 py-3 text-xs text-sl-ink-muted">{rider.groupName}</td>
                       <td className="px-5 py-3">
                         <span
                           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
                             rider.currentStreak >= 3
-                              ? 'bg-orange-100 text-orange-800'
+                              ? 'bg-sl-sandstone-soft text-sl-sandstone'
                               : rider.currentStreak > 0
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-gray-100 text-gray-600'
+                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                                : 'bg-sl-surface-subtle text-sl-ink-muted'
                           }`}
                         >
                           {rider.currentStreak}
                         </span>
                       </td>
-                      <td className="px-5 py-3 font-medium text-gray-800">
+                      <td className="px-5 py-3 font-medium text-sl-ink">
                         {rider.longestStreak}
                       </td>
                       <td className="px-5 py-3">
-                        <span className="font-semibold text-gray-900">
+                        <span className="font-semibold text-sl-ink">
                           {rider.attendanceRatePct}%
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-xs text-gray-600">
+                      <td className="px-5 py-3 text-xs text-sl-ink-muted">
                         {rider.attendedCount} / {rider.totalSessions}
                       </td>
-                      <td className="px-5 py-3 text-xs text-gray-500">
+                      <td className="px-5 py-3 text-xs text-sl-ink-muted">
                         {rider.lastAttendedDate ?? '—'}
                       </td>
                     </tr>
@@ -1456,20 +1456,20 @@ export default function PracticePlansPage() {
           e.preventDefault();
           handleCloseApplyModal();
         }}
-        className="m-auto w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-xl backdrop:bg-black/40 overscroll-contain"
+        className="m-auto w-full max-w-md rounded-xl border border-sl-border bg-sl-surface p-6 shadow-xl backdrop:bg-black/40 overscroll-contain"
       >
-        <h2 id={applyDialogId} className="text-lg font-bold text-gray-900">
+        <h2 id={applyDialogId} className="text-lg font-bold text-sl-ink">
           Apply Practice Template
         </h2>
         {applyTemplate && (
           <form onSubmit={handleConfirmApply} className="mt-3 space-y-4">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-sl-ink-muted">
               Attach <strong>{applyTemplate.title}</strong> ({applyTemplate.durationMinutes} min) as
               the structured session plan on an upcoming practice:
             </p>
 
             {upcomingEvents.length === 0 ? (
-              <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+              <div className="rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-3 text-xs text-amber-900 dark:text-amber-200">
                 No upcoming practices found in the next {lookaheadDays} days. Schedule a practice
                 first.
               </div>
@@ -1477,7 +1477,7 @@ export default function PracticePlansPage() {
               <div>
                 <label
                   htmlFor="apply-event-select"
-                  className="block text-xs font-semibold text-gray-700 mb-1"
+                  className="block text-xs font-semibold text-sl-ink mb-1"
                 >
                   Upcoming Practice
                 </label>
@@ -1485,7 +1485,7 @@ export default function PracticePlansPage() {
                   id="apply-event-select"
                   value={selectedEventId}
                   onChange={(e) => setSelectedEventId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm text-sl-ink"
                 >
                   {upcomingEvents.map((ev) => (
                     <option key={ev.eventId} value={ev.eventId}>
@@ -1500,14 +1500,14 @@ export default function PracticePlansPage() {
               <button
                 type="button"
                 onClick={handleCloseApplyModal}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                className="rounded-lg border border-sl-border-strong px-4 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isApplying || !selectedEventId}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
               >
                 {isApplying ? 'Applying...' : 'Confirm Apply'}
               </button>

@@ -697,7 +697,7 @@ export default function TeamLapTapperPage() {
       {quarantinedItems.length > 0 && (
         <div
           role="alert"
-          className="rounded-xl border border-red-300 bg-red-50 p-4 text-xs text-red-900 space-y-2"
+          className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 p-4 text-xs text-red-800 dark:text-red-200 space-y-2"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -705,7 +705,7 @@ export default function TeamLapTapperPage() {
                 {quarantinedItems.length} lap sync update(s) were rejected due to an authorization or
                 missing-record error and quarantined.
               </p>
-              <ul className="mt-1 list-disc pl-4 space-y-0.5 text-red-800">
+              <ul className="mt-1 list-disc pl-4 space-y-0.5 text-red-800 dark:text-red-200">
                 {quarantinedItems.slice(0, 3).map((item) => (
                   <li key={item.mutationId}>
                     [{item.statusCode}] {item.raceName}: {item.reason}
@@ -716,7 +716,7 @@ export default function TeamLapTapperPage() {
             <button
               type="button"
               onClick={() => void handleDismissQuarantined()}
-              className="shrink-0 rounded border border-red-300 bg-white px-2.5 py-1 font-semibold text-red-800 hover:bg-red-100"
+              className="shrink-0 rounded border border-red-200 dark:border-red-800 bg-sl-surface px-2.5 py-1 font-semibold text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70"
             >
               Dismiss
             </button>
@@ -729,8 +729,8 @@ export default function TeamLapTapperPage() {
           role={statusTone === 'warning' ? 'alert' : 'status'}
           className={`rounded-xl border p-3.5 text-sm font-medium ${
             statusTone === 'warning'
-              ? 'bg-amber-50 border-amber-300 text-amber-950'
-              : 'bg-emerald-50 border-emerald-300 text-emerald-950'
+              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
           }`}
         >
           {statusMsg}
@@ -739,41 +739,41 @@ export default function TeamLapTapperPage() {
 
       {/* Race Session Setup & Offline Roster Cache */}
       {showSetup && (
-        <div className="rounded-2xl bg-white border-2 border-slate-200 p-5 space-y-4 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">
+        <div className="rounded-2xl bg-sl-surface border-2 border-sl-border p-5 space-y-4 shadow-sm">
+          <h2 className="text-lg font-bold text-sl-ink">
             1. Configure Race &amp; Cache Start List for Offline Use
           </h2>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-sl-ink-muted">
             Load your team roster while you have signal before heading to the feed zone. Every tap
             stores locally in IndexedDB and syncs automatically once back online.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Race Name</label>
+              <label className="block text-xs font-bold text-sl-ink mb-1">Race Name</label>
               <input
                 type="text"
                 value={raceName}
                 onChange={(e) => setRaceName(e.target.value)}
                 placeholder="Region 1 — Soldier Hollow"
-                className="w-full min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                className="w-full min-h-[44px] rounded-lg border border-sl-border-strong px-3 py-2 text-sm text-sl-ink bg-sl-surface"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Race Date</label>
+              <label className="block text-xs font-bold text-sl-ink mb-1">Race Date</label>
               <input
                 type="date"
                 value={raceDate}
                 onChange={(e) => setRaceDate(e.target.value)}
-                className="w-full min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                className="w-full min-h-[44px] rounded-lg border border-sl-border-strong px-3 py-2 text-sm text-sl-ink bg-sl-surface"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Series Stage</label>
+              <label className="block text-xs font-bold text-sl-ink mb-1">Series Stage</label>
               <select
                 value={seriesStage}
                 onChange={(e) => setSeriesStage(e.target.value as SeriesStage)}
-                className="w-full min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white"
+                className="w-full min-h-[44px] rounded-lg border border-sl-border-strong px-3 py-2 text-sm text-sl-ink bg-sl-surface"
               >
                 {(Object.keys(STAGE_LABELS) as SeriesStage[]).map((stage) => (
                   <option key={stage} value={stage}>
@@ -796,15 +796,15 @@ export default function TeamLapTapperPage() {
                 : `Cache ${teamDisplayName ?? 'Team'} Roster Offline`}
             </button>
             {!isOnline && (
-              <span className="text-xs font-medium text-amber-800">
+              <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
                 You are offline — resume a cached session below.
               </span>
             )}
           </div>
 
           {cachedSessions.length > 0 && (
-            <div className="border-t border-slate-200 pt-4 space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <div className="border-t border-sl-border pt-4 space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-sl-ink-muted">
                 Cached Offline Sessions on This Device
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -821,12 +821,12 @@ export default function TeamLapTapperPage() {
                     }}
                     className={`min-h-[48px] text-left rounded-xl border p-3 transition ${
                       session?.sessionId === s.sessionId
-                        ? 'border-blue-600 bg-blue-50'
-                        : 'border-slate-200 hover:bg-slate-50'
+                        ? 'border-sl-pine bg-sl-pine-soft'
+                        : 'border-sl-border hover:bg-sl-surface-subtle'
                     }`}
                   >
-                    <div className="text-sm font-bold text-slate-900">{s.raceName}</div>
-                    <div className="text-xs text-slate-600">
+                    <div className="text-sm font-bold text-sl-ink">{s.raceName}</div>
+                    <div className="text-xs text-sl-ink-muted">
                       {STAGE_LABELS[s.seriesStage]} · {s.raceDate} · {s.riders.length} riders
                     </div>
                   </button>
@@ -840,7 +840,7 @@ export default function TeamLapTapperPage() {
       {/* Active Tapper Filter Bar & Rider Tap Cards */}
       {session && (
         <div className="space-y-3">
-          <div className="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-3 shadow-sm">
+          <div className="rounded-2xl bg-sl-surface border border-sl-border p-3.5 space-y-3 shadow-sm">
             <div className="flex flex-wrap gap-2">
               <input
                 type="search"
@@ -848,13 +848,13 @@ export default function TeamLapTapperPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search rider name, bib #, or category..."
                 aria-label="Filter riders"
-                className="flex-1 min-w-[200px] min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                className="flex-1 min-w-[200px] min-h-[44px] rounded-lg border border-sl-border-strong px-3 py-2 text-sm text-sl-ink bg-sl-surface"
               />
               <select
                 aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'ALL' | RiderTapperStatus)}
-                className="min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-900 bg-white"
+                className="min-h-[44px] rounded-lg border border-sl-border-strong px-3 py-2 text-sm font-medium text-sl-ink bg-sl-surface"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="racing">On Course</option>
@@ -904,7 +904,7 @@ export default function TeamLapTapperPage() {
           </div>
 
           {filteredRiders.length === 0 ? (
-            <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center text-sm text-slate-600">
+            <div className="rounded-2xl bg-sl-surface border border-sl-border p-8 text-center text-sm text-sl-ink-muted">
               No riders match the current filter.
             </div>
           ) : (
@@ -921,14 +921,14 @@ export default function TeamLapTapperPage() {
                     key={rider.athleteId}
                     className={`rounded-2xl border-2 p-4 space-y-3 transition ${
                       justTapped
-                        ? 'border-emerald-500 bg-emerald-50'
+                        ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50'
                         : progress.status === 'finished'
-                          ? 'border-emerald-300 bg-white'
+                          ? 'border-emerald-200 dark:border-emerald-800 bg-sl-surface'
                           : progress.status === 'dnf'
-                            ? 'border-red-300 bg-red-50/40'
+                            ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50'
                             : progress.status === 'dns'
-                              ? 'border-slate-300 bg-slate-100/70'
-                              : 'border-slate-200 bg-white'
+                              ? 'border-sl-border-strong bg-sl-surface-subtle'
+                              : 'border-sl-border bg-sl-surface'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -939,14 +939,14 @@ export default function TeamLapTapperPage() {
                               #{rider.bibNumber}
                             </span>
                           )}
-                          <span className="text-base font-extrabold text-slate-950">
+                          <span className="text-base font-extrabold text-sl-ink">
                             {rider.athleteName}
                           </span>
                         </div>
-                        <div className="text-xs font-medium text-slate-600 mt-0.5">
+                        <div className="text-xs font-medium text-sl-ink-muted mt-0.5">
                           {rider.category}
                           {progress.totalTimeSeconds !== undefined && (
-                            <span className="ml-2 font-mono font-bold text-slate-900">
+                            <span className="ml-2 font-mono font-bold text-sl-ink">
                               Total {formatRaceClock(progress.totalTimeSeconds)}
                             </span>
                           )}
@@ -956,12 +956,12 @@ export default function TeamLapTapperPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase ${
                           progress.status === 'finished'
-                            ? 'bg-emerald-100 text-emerald-900'
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
                             : progress.status === 'dnf'
-                              ? 'bg-red-100 text-red-900'
+                              ? 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200'
                               : progress.status === 'dns'
-                                ? 'bg-slate-200 text-slate-800'
-                                : 'bg-blue-100 text-blue-900'
+                                ? 'bg-sl-surface-subtle text-sl-ink'
+                                : 'bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200'
                         }`}
                       >
                         {progress.status === 'racing' ? 'On Course' : progress.status}
@@ -973,7 +973,7 @@ export default function TeamLapTapperPage() {
                       type="button"
                       disabled={progress.status === 'dns' || progress.status === 'dnf'}
                       onClick={() => void handleTapLap(rider)}
-                      className="w-full min-h-[60px] rounded-xl bg-[#1B5E3F] px-4 py-3 text-left text-white shadow hover:bg-[#144730] active:scale-[0.99] disabled:bg-slate-300 disabled:text-slate-600 flex items-center justify-between"
+                      className="w-full min-h-[60px] rounded-xl bg-[#1B5E3F] px-4 py-3 text-left text-white shadow hover:bg-[#144730] active:scale-[0.99] disabled:bg-sl-surface-subtle disabled:text-sl-ink-muted flex items-center justify-between"
                     >
                       <span className="font-display text-lg font-black tracking-tight">
                         {justTapped ? `RECORDED LAP ${lapCount}!` : `TAP LAP ${lapCount + 1}`}
@@ -1000,12 +1000,12 @@ export default function TeamLapTapperPage() {
                     )}
 
                     {/* Secondary Controls: Undo + Status Toggles */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-sl-border">
                       <button
                         type="button"
                         disabled={lapCount === 0}
                         onClick={() => void handleUndoLastLap(rider)}
-                        className="min-h-[44px] rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                        className="min-h-[44px] rounded-lg border border-sl-border-strong px-3 py-1.5 text-xs font-bold text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-40"
                       >
                         Undo Lap
                       </button>
@@ -1028,7 +1028,7 @@ export default function TeamLapTapperPage() {
                                   : st === 'dnf'
                                     ? 'bg-red-700 text-white border-red-700'
                                     : 'bg-slate-700 text-white border-slate-700'
-                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                : 'bg-sl-surface text-sl-ink border-sl-border-strong hover:bg-sl-surface-subtle'
                             }`}
                           >
                             {st}

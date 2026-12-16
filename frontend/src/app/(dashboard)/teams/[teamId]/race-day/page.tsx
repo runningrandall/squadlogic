@@ -277,34 +277,34 @@ export default function TeamRaceDayPage() {
     <div className="max-w-4xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Race Day Schedule</h1>
+          <h1 className="text-2xl font-bold text-sl-ink">Race Day Schedule</h1>
           {teamDisplayName && (
-            <p className="text-xs text-gray-500 mt-0.5">Team: {teamDisplayName}</p>
+            <p className="text-xs text-sl-ink-muted mt-0.5">Team: {teamDisplayName}</p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <Link
             href={`/teams/${teamId}/race-day/results`}
-            className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-100"
+            className="rounded-lg border border-sl-pine/30 bg-sl-pine-soft px-3 py-1.5 text-sm font-medium text-sl-ink hover:bg-sl-pine-soft"
           >
             Season Race Results
           </Link>
           <Link
             href={`/teams/${teamId}/race-day/lap-tapper`}
-            className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+            className="rounded-lg bg-sl-pine px-3 py-1.5 text-sm font-medium text-sl-on-pine hover:bg-sl-pine-hover"
           >
             Feed-Zone Lap Tapper
           </Link>
           <Link
             href={`/teams/${teamId}/branding`}
-            className="text-sm text-blue-600 hover:text-blue-800"
+            className="text-sm text-sl-pine hover:text-sl-pine-hover"
           >
             Team Branding
           </Link>
           {step !== 'upload' && (
             <button
               onClick={handleReset}
-              className="text-sm text-gray-500 hover:text-gray-700"
+              className="text-sm text-sl-ink-muted hover:text-sl-ink"
             >
               Start Over
             </button>
@@ -319,73 +319,73 @@ export default function TeamRaceDayPage() {
             <div
               className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
                 step === s
-                  ? 'bg-blue-600 text-white'
+                  ? 'bg-sl-pine text-sl-on-pine'
                   : i < ['upload', 'team', 'schedule'].indexOf(step)
-                    ? 'bg-green-500 text-white'
-                    : 'bg-gray-200 text-gray-500'
+                    ? 'bg-sl-pine text-sl-on-pine'
+                    : 'bg-sl-surface-subtle text-sl-ink-muted'
               }`}
             >
               {i + 1}
             </div>
             <span
               className={`text-sm ${
-                step === s ? 'font-medium text-gray-900' : 'text-gray-500'
+                step === s ? 'font-medium text-sl-ink' : 'text-sl-ink-muted'
               }`}
             >
               {s === 'upload' ? 'Upload' : s === 'team' ? 'Select Team' : 'Schedule'}
             </span>
-            {i < 2 && <div className="w-12 h-px bg-gray-300" />}
+            {i < 2 && <div className="w-12 h-px bg-sl-border" />}
           </div>
         ))}
       </div>
 
       {error && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+        <div className="mb-6 p-4 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg text-red-800 dark:text-red-200 text-sm">
           {error}
         </div>
       )}
 
       {/* Step 1: Upload */}
       {step === 'upload' && (
-        <div className="bg-white rounded-lg shadow p-6">
-          <p className="text-sm text-gray-500 mb-4">
+        <div className="bg-sl-surface rounded-lg shadow p-6">
+          <p className="text-sm text-sl-ink-muted mb-4">
             Upload the league&apos;s call-up list (.xlsx or .pdf) to import categories, staging/start
             times, and staging numbers, and generate your team&apos;s race day schedule.
           </p>
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Event Name</label>
+                <label className="block text-sm font-medium text-sl-ink mb-1">Event Name</label>
                 <input
                   type="text"
                   value={eventName}
                   onChange={(e) => setEventName(e.target.value)}
                   placeholder="UTAH HS MTB 2026 - REGION 5"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                  className="w-full px-3 py-2 border border-sl-border-strong rounded-lg focus:ring-2 focus:ring-sl-pine outline-none text-sm bg-sl-surface text-sl-ink"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                <label className="block text-sm font-medium text-sl-ink mb-1">Location</label>
                 <input
                   type="text"
                   value={eventLocation}
                   onChange={(e) => setEventLocation(e.target.value)}
                   placeholder="Beaver County, UT"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                  className="w-full px-3 py-2 border border-sl-border-strong rounded-lg focus:ring-2 focus:ring-sl-pine outline-none text-sm bg-sl-surface text-sl-ink"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Call-Up List File (.xlsx or .pdf) *</label>
+              <label className="block text-sm font-medium text-sl-ink mb-1">Call-Up List File (.xlsx or .pdf) *</label>
               <div className="flex gap-3 items-center">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
+                  className="px-4 py-2 border border-sl-border-strong rounded-lg text-sm text-sl-ink hover:bg-sl-surface-subtle"
                 >
                   Choose file
                 </button>
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-sl-ink-muted">
                   {fileName || 'No file selected'}
                 </span>
                 <input
@@ -400,7 +400,7 @@ export default function TeamRaceDayPage() {
             <button
               onClick={handleImport}
               disabled={!fileData || isLoading || !teamId}
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed font-medium"
+              className="px-6 py-2 bg-sl-pine text-sl-on-pine rounded-lg hover:bg-sl-pine-hover disabled:bg-sl-surface-subtle disabled:cursor-not-allowed font-medium"
             >
               {isLoading ? 'Importing...' : 'Import'}
             </button>
@@ -410,8 +410,8 @@ export default function TeamRaceDayPage() {
 
       {/* Step 2: Team Selection */}
       {step === 'team' && importResult && (
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="mb-4 p-3 bg-blue-50 rounded-lg text-sm">
+        <div className="bg-sl-surface rounded-lg shadow p-6">
+          <div className="mb-4 p-3 bg-sl-pine-soft rounded-lg text-sm">
             <strong>{importResult.eventName}</strong> &mdash; {formatEventDates(importResult.eventDate, importResult.eventDates)} &mdash;{' '}
             {importResult.eventLocation} &mdash; {importResult.participantCount} participants
           </div>
@@ -421,7 +421,7 @@ export default function TeamRaceDayPage() {
           <select
             value={selectedTeam}
             onChange={(e) => setSelectedTeam(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none mb-4"
+            className="w-full px-4 py-2 border border-sl-border-strong rounded-lg focus:ring-2 focus:ring-sl-pine focus:border-sl-pine outline-none mb-4 bg-sl-surface text-sl-ink"
           >
             <option value="">Choose a team...</option>
             {teams.map((team) => (
@@ -434,7 +434,7 @@ export default function TeamRaceDayPage() {
           <button
             onClick={handleTeamSelect}
             disabled={!selectedTeam || isLoading}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed font-medium"
+            className="px-6 py-2 bg-sl-pine text-sl-on-pine rounded-lg hover:bg-sl-pine-hover disabled:bg-sl-surface-subtle disabled:cursor-not-allowed font-medium"
           >
             {isLoading ? 'Generating...' : 'Generate Schedule'}
           </button>
@@ -445,11 +445,11 @@ export default function TeamRaceDayPage() {
       {step === 'schedule' && schedule && (
         <div>
           {/* Event Header */}
-          <div className="bg-white rounded-lg shadow p-6 mb-4">
+          <div className="bg-sl-surface rounded-lg shadow p-6 mb-4">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold">{schedule.teamName}</h2>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-sl-ink-muted">
                   {schedule.eventName} &mdash; {formatEventDates(schedule.eventDate, schedule.eventDates)} &mdash;{' '}
                   {schedule.totalAthletes} athletes
                 </p>
@@ -458,26 +458,26 @@ export default function TeamRaceDayPage() {
                 <button
                   onClick={() => handleExportPdf('schedule')}
                   disabled={isExporting}
-                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-gray-300 text-sm font-medium"
+                  className="px-4 py-2 bg-red-700 text-white rounded-lg hover:bg-red-800 disabled:opacity-50 text-sm font-medium"
                 >
                   {isExporting ? 'Exporting...' : 'Export PDF'}
                 </button>
                 <button
                   onClick={() => handleExportPdf('roster')}
                   disabled={isExporting}
-                  className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:bg-gray-300 text-sm font-medium"
+                  className="px-4 py-2 bg-sl-pine text-sl-on-pine rounded-lg hover:bg-sl-pine-hover disabled:opacity-50 text-sm font-medium"
                 >
                   {isExporting ? 'Exporting...' : 'Check-In Roster'}
                 </button>
                 <button
                   onClick={() => handleExportPdf('pocket')}
                   disabled={isExporting}
-                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:bg-gray-300 text-sm font-medium"
+                  className="px-4 py-2 bg-purple-700 text-white rounded-lg hover:bg-purple-800 disabled:opacity-50 text-sm font-medium"
                 >
                   {isExporting ? 'Exporting...' : 'Pocket Sheet'}
                 </button>
                 <button
-                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 text-sm font-medium"
+                  className="px-4 py-2 bg-sl-pine text-sl-on-pine rounded-lg hover:bg-sl-pine-hover disabled:opacity-50 text-sm font-medium"
                   disabled={isExporting}
                   onClick={async () => {
                     if (!teamId || !schedule || !importResult) return;
@@ -507,7 +507,7 @@ export default function TeamRaceDayPage() {
                   type="button"
                   onClick={handleCheckEligibility}
                   disabled={isCheckingEligibility}
-                  className="px-4 py-2 border border-gray-300 bg-white text-gray-700 rounded-lg hover:bg-gray-50 disabled:bg-gray-100 text-sm font-medium"
+                  className="px-4 py-2 border border-sl-border-strong bg-sl-surface text-sl-ink rounded-lg hover:bg-sl-surface-subtle disabled:bg-sl-surface-subtle text-sm font-medium"
                 >
                   {isCheckingEligibility ? 'Checking...' : 'Check Eligibility'}
                 </button>
@@ -517,18 +517,18 @@ export default function TeamRaceDayPage() {
 
           {/* Optional Roster Eligibility Summary */}
           {eligibility && (
-            <div className="mb-4 p-4 bg-white border border-gray-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-sm">
-              <div className="font-medium text-gray-800">
+            <div className="mb-4 p-4 bg-sl-surface border border-sl-border rounded-lg flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div className="font-medium text-sl-ink">
                 Roster Eligibility ({eligibility.seasonYear} Season):
               </div>
               <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5">
+                <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 px-2.5 py-0.5">
                   {eligibility.summary.eligible} Eligible
                 </span>
-                <span className="rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5">
+                <span className="rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 px-2.5 py-0.5">
                   {eligibility.summary.actionNeeded} Action Needed
                 </span>
-                <span className="rounded-full bg-gray-200 text-gray-700 px-2.5 py-0.5">
+                <span className="rounded-full bg-sl-surface-subtle text-sl-ink px-2.5 py-0.5">
                   {eligibility.summary.unmatched} Unmatched
                 </span>
               </div>
@@ -537,13 +537,13 @@ export default function TeamRaceDayPage() {
 
           {/* Sheets URL */}
           {sheetsUrl && (
-            <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg text-sm">
+            <div className="mb-4 p-4 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-lg text-sm">
               Google Sheet created:{' '}
               <a
                 href={sheetsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-green-700 underline font-medium"
+                className="text-emerald-900 dark:text-emerald-200 underline font-medium"
               >
                 Open Spreadsheet
               </a>
@@ -552,27 +552,27 @@ export default function TeamRaceDayPage() {
 
           {/* Wave Schedule Table */}
           {schedule.waves.length === 0 ? (
-            <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">
+            <div className="bg-sl-surface rounded-lg shadow p-8 text-center text-sl-ink-muted">
               No wave schedule data available. Configure wave times in Settings.
             </div>
           ) : (
             schedule.waves.map((wave) => (
-              <div key={wave.waveName} className="bg-white rounded-lg shadow mb-4 overflow-hidden">
-                <div className="bg-gray-800 text-white px-4 py-3 font-semibold">
+              <div key={wave.waveName} className="bg-sl-surface rounded-lg shadow mb-4 overflow-hidden">
+                <div className="bg-[#1C201E] text-[#F4F3EE] border-b border-sl-border px-4 py-3 font-semibold">
                   {wave.waveName}
                 </div>
                 {wave.categories.map((cat) => (
-                  <div key={cat.categoryName} className="border-b last:border-b-0">
-                    <div className="bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 flex justify-between">
+                  <div key={cat.categoryName} className="border-b border-sl-border last:border-b-0">
+                    <div className="bg-sl-surface-subtle px-4 py-2 text-sm font-medium text-sl-ink flex justify-between">
                       <span>{cat.categoryName}</span>
-                      <span className="text-gray-500">
+                      <span className="text-sl-ink-muted">
                         Stage: {formatTime12Hour(cat.stageTime)} &mdash; Start: {formatTime12Hour(cat.startTime)} &mdash;{' '}
                         {cat.laps ? `${cat.laps} laps` : ''}
                       </span>
                     </div>
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="text-left text-xs text-gray-500 border-b">
+                        <tr className="text-left text-xs text-sl-ink-muted border-b border-sl-border">
                           <th className="px-4 py-2 font-medium">Athlete</th>
                           <th className="px-4 py-2 font-medium">Staging #</th>
                           <th className="px-4 py-2 font-medium">Bib</th>
@@ -587,7 +587,7 @@ export default function TeamRaceDayPage() {
                         {cat.athletes.map((athlete, idx) => (
                           <tr
                             key={`${athlete.lastName}-${athlete.firstName}`}
-                            className={idx % 2 === 1 ? 'bg-gray-50' : ''}
+                            className={idx % 2 === 1 ? 'bg-sl-surface-subtle' : ''}
                           >
                             <td className="px-4 py-2 font-medium">
                               <div>
@@ -598,7 +598,7 @@ export default function TeamRaceDayPage() {
                                 if (!check) return null;
                                 if (check.status === 'eligible') {
                                   return (
-                                    <span className="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                                    <span className="inline-flex items-center rounded bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 text-[11px] font-medium text-emerald-900 dark:text-emerald-200">
                                       Eligible
                                     </span>
                                   );
@@ -607,14 +607,14 @@ export default function TeamRaceDayPage() {
                                   return (
                                     <span
                                       title={check.issues.join(', ')}
-                                      className="inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800"
+                                      className="inline-flex items-center rounded bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-200"
                                     >
                                       {check.issues.join(' · ')}
                                     </span>
                                   );
                                 }
                                 return (
-                                  <span className="inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600">
+                                  <span className="inline-flex items-center rounded bg-sl-surface-subtle px-1.5 py-0.5 text-[11px] font-medium text-sl-ink-muted">
                                     Unmatched
                                   </span>
                                 );

@@ -56,15 +56,15 @@ const WEATHER_BADGE_STYLES: Record<
 > = {
   scheduled: {
     label: 'On Schedule',
-    className: 'bg-emerald-100 text-emerald-900 border border-emerald-200',
+    className: 'bg-emerald-100 text-emerald-900 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800',
   },
   modified: {
     label: 'Weather Modified',
-    className: 'bg-amber-100 text-amber-900 border border-amber-200',
+    className: 'bg-amber-100 text-amber-900 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800',
   },
   cancelled: {
     label: 'Cancelled',
-    className: 'bg-red-100 text-red-900 border border-red-200',
+    className: 'bg-red-100 text-red-900 border border-red-200 dark:bg-red-950/60 dark:text-red-200 dark:border-red-800',
   },
 };
 
@@ -158,8 +158,8 @@ export default function PublicTeamHubPage({
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-        <p role="status" className="text-sm text-gray-600">
+      <main className="min-h-screen bg-sl-bg flex items-center justify-center p-6">
+        <p role="status" className="text-sm text-sl-ink-muted">
           Loading team hub...
         </p>
       </main>
@@ -168,20 +168,20 @@ export default function PublicTeamHubPage({
 
   if (notFound) {
     return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-xs p-6 sm:p-8 text-center space-y-4">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-500 text-lg font-bold">
+      <main className="min-h-screen bg-sl-bg flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-md rounded-2xl bg-sl-surface border border-sl-border shadow-xs p-6 sm:p-8 text-center space-y-4">
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-sl-surface-subtle text-sl-ink-muted text-lg font-bold">
             404
           </div>
-          <h1 className="text-xl font-bold text-gray-900">Team Hub Unavailable</h1>
-          <p className="text-sm text-gray-600 leading-relaxed">
+          <h1 className="text-xl font-bold text-sl-ink">Team Hub Unavailable</h1>
+          <p className="text-sm text-sl-ink-muted leading-relaxed">
             This public team hub could not be found or is currently disabled by the team coaches.
             Double-check the link from your coach or contact your team director.
           </p>
           <div className="pt-2">
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover"
             >
               Go to SquadLogic
             </Link>
@@ -193,13 +193,13 @@ export default function PublicTeamHubPage({
 
   if (error || !hub) {
     return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-6">
+      <main className="min-h-screen bg-sl-bg flex items-center justify-center p-4 sm:p-6">
         <div
           role="alert"
-          className="w-full max-w-md rounded-2xl bg-white border border-red-200 shadow-xs p-6 space-y-2 text-center"
+          className="w-full max-w-md rounded-2xl bg-sl-surface border border-red-200 dark:border-red-800 shadow-xs p-6 space-y-2 text-center"
         >
-          <h1 className="text-lg font-bold text-red-900">Unable to Load Team Hub</h1>
-          <p className="text-sm text-red-700">{error ?? 'Unexpected error occurred.'}</p>
+          <h1 className="text-lg font-bold text-red-900 dark:text-red-200">Unable to Load Team Hub</h1>
+          <p className="text-sm text-red-800 dark:text-red-200">{error ?? 'Unexpected error occurred.'}</p>
         </div>
       </main>
     );
@@ -238,7 +238,7 @@ export default function PublicTeamHubPage({
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ ...cssVars, backgroundColor: safeSurface }}>
+    <div className="min-h-screen flex flex-col bg-sl-bg" style={cssVars}>
       {/* Branded Hero */}
       <header
         className="w-full shadow-sm"
@@ -253,11 +253,11 @@ export default function PublicTeamHubPage({
               <img
                 src={safeLogoUrl}
                 alt={`${branding.teamDisplayName} logo`}
-                className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl object-contain bg-white p-2 shadow-sm shrink-0"
+                className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl object-contain bg-sl-surface p-2 shadow-sm shrink-0"
               />
             ) : (
               <div
-                className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-white/15 flex items-center justify-center text-2xl sm:text-3xl font-bold shrink-0"
+                className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-current/15 flex items-center justify-center text-2xl sm:text-3xl font-bold shrink-0"
                 aria-hidden="true"
               >
                 {branding.teamDisplayName.slice(0, 1).toUpperCase()}
@@ -283,7 +283,7 @@ export default function PublicTeamHubPage({
                       href={safeWebsiteUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center rounded-full bg-white/15 hover:bg-white/25 px-3 py-1 transition-colors"
+                      className="inline-flex items-center rounded-full bg-current/15 hover:bg-current/25 px-3 py-1 transition-colors"
                     >
                       Team Website &rarr;
                     </a>
@@ -291,7 +291,7 @@ export default function PublicTeamHubPage({
                   {branding.contactEmail && (
                     <a
                       href={`mailto:${branding.contactEmail}`}
-                      className="inline-flex items-center rounded-full bg-white/15 hover:bg-white/25 px-3 py-1 transition-colors"
+                      className="inline-flex items-center rounded-full bg-current/15 hover:bg-current/25 px-3 py-1 transition-colors"
                     >
                       {branding.contactEmail}
                     </a>
@@ -307,16 +307,16 @@ export default function PublicTeamHubPage({
         {/* 1-Click Calendar Subscription Card */}
         <section
           aria-labelledby="calendar-subscribe-heading"
-          className="rounded-2xl bg-white border border-gray-200 shadow-xs p-5 sm:p-6 space-y-4"
+          className="rounded-2xl bg-sl-surface border border-sl-border shadow-xs p-5 sm:p-6 space-y-4"
         >
           <div className="space-y-1">
             <h2
               id="calendar-subscribe-heading"
-              className="text-base sm:text-lg font-bold text-gray-900"
+              className="text-base sm:text-lg font-bold text-sl-ink"
             >
               Subscribe to Live Team Calendar
             </h2>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-sl-ink-muted">
               Practices, skills sessions, and race days stay automatically synced in Apple Calendar,
               Google Calendar, or Outlook — no login required.
             </p>
@@ -333,14 +333,14 @@ export default function PublicTeamHubPage({
             <a
               href={downloadUrl}
               download={`${branding.publicSlug}.ics`}
-              className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-white border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+              className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-sl-surface border border-sl-border-strong px-4 py-2.5 text-sm font-semibold text-sl-ink hover:bg-sl-surface-subtle"
             >
               Download .ics File
             </a>
             <button
               type="button"
               onClick={() => void handleCopyCalendarUrl()}
-              className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-800 hover:bg-gray-200"
+              className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-sl-surface-subtle border border-sl-border px-4 py-2.5 text-sm font-semibold text-sl-ink hover:opacity-90"
             >
               {copiedFeed ? 'Calendar URL Copied!' : 'Copy Calendar URL'}
             </button>
@@ -351,13 +351,13 @@ export default function PublicTeamHubPage({
         {branding.raceScheduleNote && (
           <section
             aria-labelledby="race-note-heading"
-            className="rounded-2xl bg-white border border-gray-200 shadow-xs p-5 sm:p-6 space-y-2"
+            className="rounded-2xl bg-sl-surface border border-sl-border shadow-xs p-5 sm:p-6 space-y-2"
             style={{ borderLeftWidth: '4px', borderLeftColor: safePrimary }}
           >
-            <h2 id="race-note-heading" className="text-base font-bold text-gray-900">
+            <h2 id="race-note-heading" className="text-base font-bold text-sl-ink">
               Race &amp; Season Notes
             </h2>
-            <p className="text-sm text-gray-700 whitespace-pre-line leading-relaxed">
+            <p className="text-sm text-sl-ink whitespace-pre-line leading-relaxed">
               {branding.raceScheduleNote}
             </p>
           </section>
@@ -368,15 +368,15 @@ export default function PublicTeamHubPage({
           <div className="flex items-center justify-between gap-2">
             <h2
               id="upcoming-events-heading"
-              className="text-lg font-bold text-gray-900"
+              className="text-lg font-bold text-sl-ink"
             >
               Upcoming Practices &amp; Races
             </h2>
-            <span className="text-xs font-medium text-gray-500">Next 60 days</span>
+            <span className="text-xs font-medium text-sl-ink-muted">Next 60 days</span>
           </div>
 
           {upcomingEvents.length === 0 ? (
-            <div className="rounded-2xl bg-white border border-gray-200 p-8 text-center text-sm text-gray-500">
+            <div className="rounded-2xl bg-sl-surface border border-sl-border p-8 text-center text-sm text-sl-ink-muted">
               No upcoming practices or races are posted for the next 60 days yet. Subscribe to the
               calendar above to get notified automatically when coaches publish new sessions.
             </div>
@@ -390,7 +390,7 @@ export default function PublicTeamHubPage({
                 return (
                   <li
                     key={ev.eventId}
-                    className={`rounded-2xl bg-white border border-gray-200 shadow-xs p-4 sm:p-5 space-y-2 ${
+                    className={`rounded-2xl bg-sl-surface border border-sl-border shadow-xs p-4 sm:p-5 space-y-2 ${
                       isCancelled ? 'opacity-85' : ''
                     }`}
                   >
@@ -407,19 +407,19 @@ export default function PublicTeamHubPage({
                           >
                             {EVENT_TYPE_LABELS[ev.eventType] ?? ev.eventType}
                           </span>
-                          <span className="text-xs font-semibold text-gray-600">
+                          <span className="text-xs font-semibold text-sl-ink-muted">
                             {dateLabel}
                             {timeLabel ? ` · ${timeLabel}` : ''}
                           </span>
                         </div>
                         <h3
-                          className={`text-base font-bold text-gray-900 ${
-                            isCancelled ? 'line-through text-gray-500' : ''
+                          className={`text-base font-bold ${
+                            isCancelled ? 'line-through text-sl-ink-muted' : 'text-sl-ink'
                           }`}
                         >
                           {ev.title}
                         </h3>
-                        <p className="text-sm text-gray-600">{ev.location}</p>
+                        <p className="text-sm text-sl-ink-muted">{ev.location}</p>
                       </div>
 
                       <span
@@ -433,8 +433,8 @@ export default function PublicTeamHubPage({
                       <div
                         className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
                           ev.weatherStatus === 'cancelled'
-                            ? 'bg-red-50 text-red-900 border border-red-200'
-                            : 'bg-amber-50 text-amber-900 border border-amber-200'
+                            ? 'bg-red-50 dark:bg-red-950/50 text-red-900 dark:text-red-200 border border-red-200 dark:border-red-800'
+                            : 'bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800'
                         }`}
                       >
                         <strong>Update:</strong> {ev.weatherNote}
@@ -448,9 +448,9 @@ export default function PublicTeamHubPage({
         </section>
       </main>
 
-      <footer className="w-full border-t border-gray-200/80 bg-white/80 py-4 px-4 text-center text-xs text-gray-500">
+      <footer className="w-full border-t border-sl-border bg-sl-surface/90 py-4 px-4 text-center text-xs text-sl-ink-muted">
         {branding.teamDisplayName} · Powered by{' '}
-        <Link href="/" className="font-semibold text-gray-700 hover:underline">
+        <Link href="/" className="font-semibold text-sl-ink hover:underline">
           SquadLogic
         </Link>
       </footer>

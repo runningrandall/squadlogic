@@ -31,13 +31,16 @@ All semantic tokens are defined once in `frontend/src/app/globals.css` using CSS
 | `--sl-pine-hover` | `#144730` | `#47BC88` | Hover/pressed state for primary actions |
 | `--sl-on-pine` | `#FFFFFF` | `#0A1F15` | Foreground text/icons on primary (>= 7:1 AAA) |
 | `--sl-pine-soft` | `#E6F2EC` | `#153325` | Active nav pills, positive status surfaces |
-| `--sl-sandstone` *(Secondary)* | `#C24A27` | `#EF7B56` | Trailhead/Race Day CTAs, athletic highlights |
-| `--sl-sandstone-hover` | `#A23B1D` | `#F49373` | Hover/pressed state for sandstone CTAs |
-| `--sl-on-sandstone` | `#FFFFFF` | `#1B0B06` | Foreground on sandstone (>= 4.8:1 AA) |
+| `--sl-sandstone` *(Secondary)* | `#B5401F` | `#EF7B56` | Trailhead/Race Day CTAs, athletic highlights (>= 4.6:1 on subtle) |
+| `--sl-sandstone-hover` | `#993518` | `#F49373` | Hover/pressed state for sandstone CTAs |
+| `--sl-on-sandstone` | `#FFFFFF` | `#1B0B06` | Foreground on sandstone (>= 5.6:1 AA) |
 | `--sl-sandstone-soft` | `#FDF1EC` | `#3B1E14` | Sandstone subtle badges & callouts |
 | `--sl-success` | `#1F6E4A` | `#34D399` | Cleared status, active sync, pass states |
-| `--sl-warning` | `#B45309` | `#FBBF24` | Ratio/weather/license expiry warnings |
+| `--sl-on-success` | `#FFFFFF` | `#0A1F15` | Foreground text/icons on success surfaces (>= 6.2:1) |
+| `--sl-warning` | `#A14A07` | `#FBBF24` | Ratio/weather/license expiry warnings (>= 4.9:1 on subtle) |
+| `--sl-on-warning` | `#FFFFFF` | `#1B1404` | Foreground text/icons on warning surfaces (>= 6.0:1) |
 | `--sl-danger` | `#B91C1C` | `#F87171` | Revoke, destructive deletes, medical alerts |
+| `--sl-on-danger` | `#FFFFFF` | `#1F0909` | Foreground text/icons on danger surfaces (>= 6.4:1) |
 
 ### Color Usage Rules
 - **Never rely on color alone:** Pair status badges and alerts with clear text labels and/or icons (WCAG 1.4.1).
@@ -62,7 +65,7 @@ Loaded via `next/font/google` (CSS variables `--font-display`, `--font-sans`, `-
 
 ## 4. Logo, Mark & App Icons
 
-- **Logomark (`frontend/public/icons/squadlogic-mark.svg`):** Geometric Utah mountain ridge + singletrack trail switchback shield in **Uinta Pine (`#1B5E3F`)** with a **Red Sandstone (`#C24A27`)** summit trail accent.
+- **Logomark (`frontend/public/icons/squadlogic-mark.svg`):** Geometric Utah mountain ridge + singletrack trail switchback shield in **Uinta Pine (`#1B5E3F`)** with a **Red Sandstone (`#B5401F`)** summit trail accent.
 - **Wordmark:** `SquadLogic` in `Barlow` Bold (`Squad` in `--sl-ink`, `Logic` in `--sl-pine` on light / `#FFFFFF` + `#EF7B56` on dark surfaces).
 - **Clear Space:** Minimum padding equal to 25% of the mark height on all sides.
 - **PWA & Store Icons:** Generated from the canonical SVG into `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (safe-zone padded for Android adaptive icons), and `apple-touch-icon.png` (180×180).

@@ -47,28 +47,28 @@ export default function NewGroupPage() {
     <RoleGuard
       allowedRoles={['SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager']}
       fallback={
-        <div className="text-center py-12 text-gray-500">
+        <div className="text-center py-12 text-sl-ink-muted">
           You do not have permission to create squads.
         </div>
       }
     >
       <div className="max-w-2xl">
         <div className="mb-8">
-          <Link href={`/teams/${teamId}/groups`} className="text-sm text-blue-600 hover:underline">
+          <Link href={`/teams/${teamId}/groups`} className="text-sm text-sl-pine hover:underline">
             &larr; Back to Squads
           </Link>
-          <h1 className="text-3xl font-bold text-gray-900 mt-2">Create Squad</h1>
+          <h1 className="text-3xl font-bold text-sl-ink mt-2">Create Squad</h1>
         </div>
 
         {error && (
-          <div className="rounded-lg bg-red-50 border border-red-200 p-4 mb-6">
-            <p className="text-red-800">{error}</p>
+          <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 mb-6">
+            <p className="text-red-800 dark:text-red-200">{error}</p>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <form onSubmit={handleSubmit} className="space-y-6 bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
           <div>
-            <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="name" className="block text-sm font-medium text-sl-ink mb-1">
               Squad Name *
             </label>
             <input
@@ -78,12 +78,12 @@ export default function NewGroupPage() {
               required
               value={form.name}
               onChange={handleChange}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             />
           </div>
 
           <div>
-            <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="description" className="block text-sm font-medium text-sl-ink mb-1">
               Description
             </label>
             <textarea
@@ -92,12 +92,12 @@ export default function NewGroupPage() {
               rows={3}
               value={form.description}
               onChange={handleChange}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             />
           </div>
 
           <div>
-            <label htmlFor="aliases" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="aliases" className="block text-sm font-medium text-sl-ink mb-1">
               Aliases
             </label>
             <input
@@ -107,22 +107,22 @@ export default function NewGroupPage() {
               value={form.aliases}
               onChange={handleChange}
               placeholder="e.g. First Team, A-Squad, Starters"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             />
-            <p className="text-xs text-gray-500 mt-1">Comma-separated list of alternative names</p>
+            <p className="text-xs text-sl-ink-muted mt-1">Comma-separated list of alternative names</p>
           </div>
 
           <div className="flex gap-3">
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors disabled:opacity-50"
             >
               {isSubmitting ? 'Creating...' : 'Create Squad'}
             </button>
             <Link
               href={`/teams/${teamId}/groups`}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              className="rounded-lg border border-sl-border-strong px-4 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle transition-colors"
             >
               Cancel
             </Link>

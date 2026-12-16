@@ -308,15 +308,15 @@ export default function CoachesPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="text-gray-500">Loading coaches...</div>
+        <div className="text-sl-ink-muted">Loading coaches...</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="rounded-lg bg-red-50 border border-red-200 p-4">
-        <p className="text-red-800">{error}</p>
+      <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4">
+        <p className="text-red-800 dark:text-red-200">{error}</p>
       </div>
     );
   }
@@ -326,14 +326,14 @@ export default function CoachesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-3xl font-bold text-gray-900">
+            <h1 className="text-3xl font-bold text-sl-ink">
               All Coaches &amp; Invites
             </h1>
-            <span className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 px-3 py-0.5 text-xs font-semibold">
+            <span className="inline-flex items-center rounded-full bg-indigo-100 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 px-3 py-0.5 text-xs font-semibold">
               Organization Directory
             </span>
           </div>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-sl-ink-muted mt-1">
             Organization-wide coach directory, team assignments, NICA license
             levels, and staff invitations.
           </p>
@@ -343,7 +343,7 @@ export default function CoachesPage() {
             aria-label="Filter by team"
             value={teamFilter}
             onChange={(e) => setTeamFilter(e.target.value)}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700"
+            className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm text-sl-ink"
           >
             <option value="all">All Authorized Teams</option>
             {authorizedTeams.map((team) => (
@@ -367,7 +367,7 @@ export default function CoachesPage() {
             <button
               type="button"
               onClick={() => router.push('/coaches/new')}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors"
             >
               Add Coach
             </button>
@@ -378,7 +378,7 @@ export default function CoachesPage() {
       {actionError && (
         <div
           role="alert"
-          className="mb-6 rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-800"
+          className="mb-6 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200"
         >
           {actionError}
         </div>
@@ -389,40 +389,40 @@ export default function CoachesPage() {
           role="status"
           className={`mb-6 rounded-lg border p-4 text-sm ${
             actionNotice.tone === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-amber-50 border-amber-200 text-amber-800'
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+              : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
           }`}
         >
           {actionNotice.message}
         </div>
       )}
 
-      <div className="rounded-xl bg-white shadow-sm border border-gray-200 overflow-x-auto">
+      <div className="rounded-xl bg-sl-surface shadow-sm border border-sl-border overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="border-b border-gray-200">
-              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+            <tr className="border-b border-sl-border">
+              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">
                 Name
               </th>
-              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">
                 Teams
               </th>
-              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">
                 Account &amp; Org Access
               </th>
-              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">
                 Role
               </th>
-              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">
                 NICA License
               </th>
-              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">
                 License Expiry
               </th>
-              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">
                 Shadow Clearance
               </th>
-              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+              <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">
                 Status
               </th>
             </tr>
@@ -432,7 +432,7 @@ export default function CoachesPage() {
               <tr>
                 <td
                   colSpan={8}
-                  className="px-6 py-12 text-center text-sm text-gray-500"
+                  className="px-6 py-12 text-center text-sm text-sl-ink-muted"
                 >
                   {teamFilter === 'all'
                     ? 'No coaches yet. Click "Add Coach" to get started.'
@@ -460,16 +460,16 @@ export default function CoachesPage() {
                 return (
                   <tr
                     key={coach.coachId}
-                    className="border-b border-gray-100 hover:bg-gray-50"
+                    className="border-b border-sl-border hover:bg-sl-surface-subtle"
                   >
                     <td className="px-6 py-4">
                       <Link
                         href={`/coaches/${coach.coachId}`}
-                        className="text-blue-600 hover:underline font-medium"
+                        className="text-sl-pine hover:underline font-medium"
                       >
                         {coachDisplayName}
                       </Link>
-                      <div className="text-xs text-gray-500">{coach.email}</div>
+                      <div className="text-xs text-sl-ink-muted">{coach.email}</div>
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex flex-wrap items-center gap-2">
@@ -480,7 +480,7 @@ export default function CoachesPage() {
                           <button
                             type="button"
                             onClick={() => setManagingCoach(coach)}
-                            className="text-xs font-medium text-blue-600 hover:underline"
+                            className="text-xs font-medium text-sl-pine hover:underline"
                           >
                             Manage Teams
                           </button>
@@ -491,15 +491,15 @@ export default function CoachesPage() {
                       <div className="flex flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {isAccountActive ? (
-                            <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-medium">
+                            <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 px-2.5 py-0.5 text-xs font-medium">
                               Account Active
                             </span>
                           ) : pendingInvite ? (
-                            <span className="inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2.5 py-0.5 text-xs font-medium">
+                            <span className="inline-flex items-center rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 px-2.5 py-0.5 text-xs font-medium">
                               Invite Pending
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-medium">
+                            <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-xs font-medium">
                               Not Invited
                             </span>
                           )}
@@ -508,8 +508,8 @@ export default function CoachesPage() {
                             <span
                               className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                                 orgMember.orgRole
-                                  ? 'bg-purple-50 border border-purple-200 text-purple-800'
-                                  : 'bg-gray-100 text-gray-700'
+                                  ? 'bg-purple-100 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200'
+                                  : 'bg-sl-surface-subtle text-sl-ink'
                               }`}
                             >
                               {orgMember.orgRole ?? 'Team-Only'}
@@ -517,7 +517,7 @@ export default function CoachesPage() {
                           )}
 
                           {isSelf && (
-                            <span className="text-xs font-medium text-gray-500">
+                            <span className="text-xs font-medium text-sl-ink-muted">
                               (You)
                             </span>
                           )}
@@ -539,7 +539,7 @@ export default function CoachesPage() {
                                     coachDisplayName,
                                   )
                                 }
-                                className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-800 disabled:bg-gray-50 disabled:text-gray-500"
+                                className="rounded-md border border-sl-border-strong bg-sl-surface px-2 py-1 text-xs text-sl-ink disabled:bg-sl-surface-subtle disabled:text-sl-ink-muted"
                               >
                                 <option value="OrgAdmin">OrgAdmin</option>
                                 <option value="OrgManager">OrgManager</option>
@@ -559,7 +559,7 @@ export default function CoachesPage() {
                                       coachDisplayName,
                                     )
                                   }
-                                  className="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                                  className="rounded-md border border-red-200 dark:border-red-800 px-2 py-1 text-xs font-medium text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70 disabled:opacity-50"
                                 >
                                   {isUpdatingMember
                                     ? 'Updating...'
@@ -577,7 +577,7 @@ export default function CoachesPage() {
                               onClick={() =>
                                 handleCopyInviteLink(pendingInvite)
                               }
-                              className="rounded-md border border-gray-300 px-2 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                              className="rounded-md border border-sl-border-strong px-2 py-0.5 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle"
                             >
                               {copiedInviteId === pendingInvite.invitationId
                                 ? 'Copied!'
@@ -593,7 +593,7 @@ export default function CoachesPage() {
                                 onClick={() =>
                                   handleResendInvite(pendingInvite)
                                 }
-                                className="rounded-md border border-blue-200 px-2 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                                className="rounded-md border border-sl-pine/30 px-2 py-0.5 text-xs font-medium text-sl-pine hover:bg-sl-pine-soft disabled:opacity-50"
                               >
                                 {resendingInviteId ===
                                 pendingInvite.invitationId
@@ -610,7 +610,7 @@ export default function CoachesPage() {
                               <button
                                 type="button"
                                 onClick={() => handleQuickInviteCoach(coach)}
-                                className="rounded-md border border-blue-200 px-2.5 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                                className="rounded-md border border-sl-pine/30 px-2.5 py-0.5 text-xs font-medium text-sl-pine hover:bg-sl-pine-soft"
                               >
                                 Invite
                               </button>
@@ -619,17 +619,17 @@ export default function CoachesPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-700">
+                    <td className="px-6 py-4 text-sm text-sl-ink">
                       {coach.roleType ? ROLE_LABELS[coach.roleType] : 'Coach'}
                     </td>
                     <td className="px-6 py-4 text-sm">
                       {coach.nicaLicenseLevel &&
                       coach.nicaLicenseLevel !== 'none' ? (
-                        <span className="inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2.5 py-0.5 text-xs font-medium">
+                        <span className="inline-flex items-center rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 px-2.5 py-0.5 text-xs font-medium">
                           Level {coach.nicaLicenseLevel}
                         </span>
                       ) : (
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-sl-ink-muted">
                           Unlicensed
                         </span>
                       )}
@@ -639,23 +639,23 @@ export default function CoachesPage() {
                         <span
                           className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-medium ${
                             expiring
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-gray-100 text-gray-700'
+                              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200'
+                              : 'bg-sl-surface-subtle text-sl-ink'
                           }`}
                         >
                           {coach.licenseExpiresAt}
                         </span>
                       ) : (
-                        <span className="text-gray-400">—</span>
+                        <span className="text-sl-ink-muted">—</span>
                       )}
                     </td>
                     <td className="px-6 py-4 text-xs">
                       {coach.shadowCleared ? (
-                        <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-medium">
+                        <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 px-2.5 py-0.5 font-medium">
                           Cleared
                         </span>
                       ) : (
-                        <span className="text-gray-600">
+                        <span className="text-sl-ink-muted">
                           {coach.shadowRidesCompleted ?? 0} shadow ride(s)
                         </span>
                       )}
@@ -664,8 +664,8 @@ export default function CoachesPage() {
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           coach.status === 'active'
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-gray-100 text-gray-800'
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                            : 'bg-sl-surface-subtle text-sl-ink'
                         }`}
                       >
                         {coach.status}
@@ -680,26 +680,26 @@ export default function CoachesPage() {
       </div>
 
       {canViewOrgAccess && coachMatches.unmatchedOrgMembers.length > 0 && (
-        <section className="mt-8 rounded-xl bg-white shadow-sm border border-gray-200 p-6">
+        <section className="mt-8 rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6">
           <div className="mb-4">
-            <h2 className="text-lg font-bold text-gray-900">
+            <h2 className="text-lg font-bold text-sl-ink">
               Other Organization Accounts
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-sl-ink-muted">
               Signed-in organization accounts without a matching coach profile
               in this directory view.
             </p>
           </div>
-          <div className="overflow-x-auto border border-gray-200 rounded-lg">
+          <div className="overflow-x-auto border border-sl-border rounded-lg">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase text-gray-500">
+                <tr className="border-b border-sl-border bg-sl-surface-subtle text-left text-xs font-semibold uppercase text-sl-ink-muted">
                   <th className="px-4 py-2.5">Account</th>
                   <th className="px-4 py-2.5">Org Role</th>
                   <th className="px-4 py-2.5 text-right">Access Controls</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-sl-border">
                 {coachMatches.unmatchedOrgMembers.map((member) => {
                   const displayName =
                     member.coachName || member.email || member.username;
@@ -712,18 +712,18 @@ export default function CoachesPage() {
                   const isUpdatingMember = updatingOrgUserId === member.userId;
 
                   return (
-                    <tr key={member.userId} className="hover:bg-gray-50">
+                    <tr key={member.userId} className="hover:bg-sl-surface-subtle">
                       <td className="px-4 py-3">
-                        <div className="font-medium text-gray-900">
+                        <div className="font-medium text-sl-ink">
                           {displayName}{' '}
                           {isSelf && (
-                            <span className="text-xs font-normal text-gray-500">
+                            <span className="text-xs font-normal text-sl-ink-muted">
                               (You)
                             </span>
                           )}
                         </div>
                         {member.email && member.email !== displayName && (
-                          <div className="text-xs text-gray-500">
+                          <div className="text-xs text-sl-ink-muted">
                             {member.email}
                           </div>
                         )}
@@ -732,8 +732,8 @@ export default function CoachesPage() {
                         <span
                           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                             member.orgRole
-                              ? 'bg-purple-50 border border-purple-200 text-purple-800'
-                              : 'bg-gray-100 text-gray-700'
+                              ? 'bg-purple-100 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200'
+                              : 'bg-sl-surface-subtle text-sl-ink'
                           }`}
                         >
                           {member.orgRole ?? 'Team-Only'}
@@ -755,7 +755,7 @@ export default function CoachesPage() {
                                   displayName,
                                 )
                               }
-                              className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-800 disabled:bg-gray-50 disabled:text-gray-500"
+                              className="rounded-md border border-sl-border-strong bg-sl-surface px-2 py-1 text-xs text-sl-ink disabled:bg-sl-surface-subtle disabled:text-sl-ink-muted"
                             >
                               <option value="OrgAdmin">OrgAdmin</option>
                               <option value="OrgManager">OrgManager</option>
@@ -769,7 +769,7 @@ export default function CoachesPage() {
                                 onClick={() =>
                                   handleUpdateOrgRole(member, null, displayName)
                                 }
-                                className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                                className="rounded-md border border-red-200 dark:border-red-800 px-2.5 py-1 text-xs font-medium text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70 disabled:opacity-50"
                               >
                                 {isUpdatingMember
                                   ? 'Updating...'

@@ -247,9 +247,9 @@ function StravaConnectContent() {
   const brandLogoUrl = sanitizeHttpUrl(teamBrand?.logoUrl);
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-6">
+    <main className="min-h-screen bg-sl-bg flex items-center justify-center p-4 sm:p-6">
       <div
-        className="w-full max-w-lg rounded-2xl bg-white shadow-sm border border-gray-200 overflow-hidden"
+        className="w-full max-w-lg rounded-2xl bg-sl-surface shadow-sm border border-sl-border overflow-hidden"
         style={brandPrimary ? { accentColor: brandPrimary } : undefined}
       >
         {brandPrimary && (
@@ -261,24 +261,24 @@ function StravaConnectContent() {
               <img
                 src={brandLogoUrl}
                 alt={`${teamBrand?.teamDisplayName ?? 'Team'} logo`}
-                className="h-12 w-12 rounded-xl object-contain border border-gray-200 bg-gray-50 p-1 shrink-0"
+                className="h-12 w-12 rounded-xl object-contain border border-sl-border bg-sl-surface-subtle p-1 shrink-0"
               />
             )}
             <div className="min-w-0">
               <p
-                className="text-xs font-semibold uppercase tracking-wide text-orange-600"
+                className="text-xs font-semibold uppercase tracking-wide text-sl-sandstone"
                 style={brandPrimary ? { color: brandPrimary } : undefined}
               >
                 {teamBrand ? `${teamBrand.teamDisplayName} · Optional Strava Sync` : 'SquadLogic · Optional Strava Sync'}
               </p>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
+              <h1 className="text-xl sm:text-2xl font-bold text-sl-ink mt-1">
                 Connect Rider Strava Account
               </h1>
             </div>
           </div>
 
         {loading || submitting ? (
-          <p role="status" className="text-sm text-gray-600">
+          <p role="status" className="text-sm text-sl-ink-muted">
             {submitting
               ? 'Completing Strava authorization and syncing recent totals...'
               : 'Verifying invite link...'}
@@ -286,10 +286,10 @@ function StravaConnectContent() {
         ) : completed !== null ? (
           <div
             role="status"
-            className="rounded-xl bg-emerald-50 border border-emerald-200 p-5 space-y-2"
+            className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-5 space-y-2"
           >
-            <h2 className="text-lg font-semibold text-emerald-900">Strava Connected!</h2>
-            <p className="text-sm text-emerald-800 leading-relaxed">
+            <h2 className="text-lg font-semibold text-emerald-900 dark:text-emerald-200">Strava Connected!</h2>
+            <p className="text-sm text-emerald-900 dark:text-emerald-200 leading-relaxed">
               {completed.athleteFirstName ? (
                 <>
                   <strong>{completed.athleteFirstName}&apos;s</strong> Strava account is now linked
@@ -300,7 +300,7 @@ function StravaConnectContent() {
               and <strong>{completed.activitiesSynced}</strong> recent activity total(s) were
               synced.
             </p>
-            <p className="text-xs text-emerald-800 leading-relaxed">
+            <p className="text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
               <strong>Zero GPS stored:</strong> Only aggregate ride totals (date, distance,
               climbing, moving time) were saved. No maps, routes, or home locations are ever stored.
               You can safely close this page.
@@ -309,15 +309,15 @@ function StravaConnectContent() {
         ) : error ? (
           <div
             role="alert"
-            className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-800 space-y-2"
+            className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200 space-y-2"
           >
             <div className="font-semibold">Unable to Connect Strava</div>
             <p className="leading-relaxed">{error}</p>
           </div>
         ) : info ? (
           <form onSubmit={handleContinueToStrava} className="space-y-5" noValidate>
-            <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-900 space-y-1">
-              <div className="font-semibold">Privacy by Design</div>
+            <div className="rounded-xl bg-sl-pine-soft border border-sl-border p-4 text-sm text-sl-ink space-y-1">
+              <div className="font-semibold text-sl-pine">Privacy by Design</div>
               <p className="text-xs leading-relaxed">
                 SquadLogic only stores aggregate ride totals for{' '}
                 <strong>{info.athleteFirstName}</strong> (date, distance, climbing, and moving
@@ -329,7 +329,7 @@ function StravaConnectContent() {
             {info.alreadyConnected && (
               <div
                 role="status"
-                className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-900"
+                className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-3.5 text-xs text-emerald-900 dark:text-emerald-200"
               >
                 <strong>Already connected:</strong> {info.athleteFirstName}&apos;s Strava account is
                 already linked. Completing this form will refresh the authorization.
@@ -339,7 +339,7 @@ function StravaConnectContent() {
             {formError && (
               <div
                 role="alert"
-                className="rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700"
+                className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-3.5 text-sm text-red-800 dark:text-red-200"
               >
                 {formError}
               </div>
@@ -348,7 +348,7 @@ function StravaConnectContent() {
             {!info.ageEligible ? (
               <div
                 role="alert"
-                className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900"
+                className="rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-4 text-sm text-amber-900 dark:text-amber-200"
               >
                 Strava requires riders to be at least {info.minimumAge} years old.{' '}
                 {info.athleteFirstName} is currently under the minimum age requirement, so Strava
@@ -359,7 +359,7 @@ function StravaConnectContent() {
                 <div>
                   <label
                     htmlFor="guardian-name"
-                    className="block text-sm font-medium text-gray-800 mb-1.5"
+                    className="block text-sm font-medium text-sl-ink mb-1.5"
                   >
                     Parent / Guardian Full Name <span aria-hidden="true">*</span>
                   </label>
@@ -377,13 +377,13 @@ function StravaConnectContent() {
                       if (formError) setFormError(null);
                     }}
                     placeholder="Jane Doe"
-                    className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm text-gray-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-200"
+                    className="min-h-[48px] w-full rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2.5 text-base sm:text-sm text-sl-ink placeholder:text-sl-ink-muted focus:border-sl-sandstone focus:outline-none focus:ring-2 focus:ring-sl-sandstone/40"
                   />
                 </div>
 
                 <label
                   htmlFor="guardian-confirmed"
-                  className="flex items-start gap-3 rounded-xl border border-gray-200 p-3.5 text-sm text-gray-800 cursor-pointer min-h-[48px]"
+                  className="flex items-start gap-3 rounded-xl border border-sl-border p-3.5 text-sm text-sl-ink cursor-pointer min-h-[48px]"
                 >
                   <input
                     id="guardian-confirmed"
@@ -395,7 +395,7 @@ function StravaConnectContent() {
                       setGuardianConfirmed(e.target.checked);
                       if (formError) setFormError(null);
                     }}
-                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-400 accent-orange-600"
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-sl-border-strong accent-sl-sandstone"
                   />
                   <span className="leading-relaxed">
                     I confirm I am the parent or legal guardian of{' '}
@@ -408,7 +408,7 @@ function StravaConnectContent() {
                 <button
                   type="submit"
                   disabled={redirecting}
-                  className="min-h-[48px] w-full rounded-lg bg-orange-600 px-4 py-3 text-base sm:text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                  className="min-h-[48px] w-full rounded-lg bg-sl-sandstone px-4 py-3 text-base sm:text-sm font-semibold text-sl-on-sandstone hover:bg-sl-sandstone-hover disabled:opacity-60"
                   style={
                     brandPrimary
                       ? {
@@ -434,8 +434,8 @@ export default function PublicStravaConnectPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-          <p className="text-sm text-gray-500">Loading Strava connect page...</p>
+        <main className="min-h-screen bg-sl-bg flex items-center justify-center p-6">
+          <p className="text-sm text-sl-ink-muted">Loading Strava connect page...</p>
         </main>
       }
     >

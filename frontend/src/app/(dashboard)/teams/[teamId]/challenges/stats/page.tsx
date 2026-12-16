@@ -71,111 +71,111 @@ export default function ChallengeStatsPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="text-gray-500">Loading stats...</div>
+        <div className="text-sl-ink-muted">Loading stats...</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="rounded-lg bg-red-50 border border-red-200 p-4">
-        <p className="text-red-800">{error}</p>
+      <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4">
+        <p className="text-red-800 dark:text-red-200">{error}</p>
       </div>
     );
   }
 
   if (!stats) {
     return (
-      <div className="text-center py-12 text-gray-500">No stats available.</div>
+      <div className="text-center py-12 text-sl-ink-muted">No stats available.</div>
     );
   }
 
   return (
     <div>
       <div className="mb-6">
-        <Link href={`/teams/${teamId}/challenges`} className="text-sm text-blue-600 hover:underline">
+        <Link href={`/teams/${teamId}/challenges`} className="text-sm text-sl-pine hover:underline">
           &larr; Back to Challenges
         </Link>
       </div>
 
-      <h1 className="text-3xl font-bold text-gray-900 mb-8">Challenge Stats</h1>
+      <h1 className="text-3xl font-bold text-sl-ink mb-8">Challenge Stats</h1>
 
       {/* Overview cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 className="text-sm font-medium text-gray-500">Total Challenges</h3>
-          <p className="text-2xl font-bold text-gray-900 mt-1">{stats.totalChallenges}</p>
+        <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
+          <h3 className="text-sm font-medium text-sl-ink-muted">Total Challenges</h3>
+          <p className="text-2xl font-bold text-sl-ink mt-1">{stats.totalChallenges}</p>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 className="text-sm font-medium text-gray-500">Total Completions</h3>
-          <p className="text-2xl font-bold text-gray-900 mt-1">{stats.totalCompletions}</p>
+        <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
+          <h3 className="text-sm font-medium text-sl-ink-muted">Total Completions</h3>
+          <p className="text-2xl font-bold text-sl-ink mt-1">{stats.totalCompletions}</p>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 className="text-sm font-medium text-gray-500">Points Available</h3>
-          <p className="text-2xl font-bold text-gray-900 mt-1">{stats.totalPointsAvailable}</p>
+        <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
+          <h3 className="text-sm font-medium text-sl-ink-muted">Points Available</h3>
+          <p className="text-2xl font-bold text-sl-ink mt-1">{stats.totalPointsAvailable}</p>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 className="text-sm font-medium text-gray-500">Points Earned</h3>
-          <p className="text-2xl font-bold text-gray-900 mt-1">{stats.totalPointsEarned}</p>
+        <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
+          <h3 className="text-sm font-medium text-sl-ink-muted">Points Earned</h3>
+          <p className="text-2xl font-bold text-sl-ink mt-1">{stats.totalPointsEarned}</p>
         </div>
       </div>
 
       {/* Progress bar */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
+      <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6 mb-8">
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-sm font-medium text-gray-700">Overall Progress</h3>
-          <span className="text-sm font-medium text-gray-500">{progressPercent}%</span>
+          <h3 className="text-sm font-medium text-sl-ink">Overall Progress</h3>
+          <span className="text-sm font-medium text-sl-ink-muted">{progressPercent}%</span>
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-3">
+        <div className="w-full bg-sl-surface-subtle rounded-full h-3">
           <div
-            className="bg-blue-600 h-3 rounded-full transition-all"
+            className="bg-sl-pine h-3 rounded-full transition-all"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
-        <p className="text-xs text-gray-400 mt-2">
+        <p className="text-xs text-sl-ink-muted mt-2">
           {stats.totalPointsEarned} / {stats.totalPointsAvailable} points earned
         </p>
       </div>
 
       {/* Squad leaderboard */}
-      <div className="rounded-xl bg-white shadow-sm border border-gray-200">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">Squad Leaderboard</h2>
+      <div className="rounded-xl bg-sl-surface shadow-sm border border-sl-border">
+        <div className="px-6 py-4 border-b border-sl-border">
+          <h2 className="text-lg font-semibold text-sl-ink">Squad Leaderboard</h2>
         </div>
 
         {sortedSquadStats.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-gray-500">
+          <div className="px-6 py-12 text-center text-sm text-sl-ink-muted">
             No squad stats available yet.
           </div>
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="border-b border-gray-100">
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <tr className="border-b border-sl-border">
+                <th className="px-6 py-3 text-left text-xs font-medium text-sl-ink-muted uppercase tracking-wider">
                   Rank
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-sl-ink-muted uppercase tracking-wider">
                   Squad
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-sl-ink-muted uppercase tracking-wider">
                   Completions
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-sl-ink-muted uppercase tracking-wider">
                   Points
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-sl-border">
               {sortedSquadStats.map((squad, index) => (
-                <tr key={squad.groupId} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm text-gray-500">{index + 1}</td>
-                  <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                <tr key={squad.groupId} className="hover:bg-sl-surface-subtle">
+                  <td className="px-6 py-4 text-sm text-sl-ink-muted">{index + 1}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-sl-ink">
                     {getGroupName(squad.groupId)}
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-500 text-right">
+                  <td className="px-6 py-4 text-sm text-sl-ink-muted text-right">
                     {squad.completionCount}
                   </td>
-                  <td className="px-6 py-4 text-sm font-semibold text-gray-900 text-right">
+                  <td className="px-6 py-4 text-sm font-semibold text-sl-ink text-right">
                     {squad.pointsEarned}
                   </td>
                 </tr>

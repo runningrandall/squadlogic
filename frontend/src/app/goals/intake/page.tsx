@@ -191,9 +191,9 @@ function GoalIntakeContent() {
   const brandLogoUrl = sanitizeHttpUrl(teamBrand?.logoUrl);
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-6">
+    <main className="min-h-screen bg-sl-bg flex items-center justify-center p-4 sm:p-6">
       <div
-        className="w-full max-w-xl rounded-2xl bg-white shadow-sm border border-gray-200 overflow-hidden"
+        className="w-full max-w-xl rounded-2xl bg-sl-surface shadow-sm border border-sl-border overflow-hidden"
         style={brandPrimary ? { accentColor: brandPrimary } : undefined}
       >
         {brandPrimary && (
@@ -205,22 +205,22 @@ function GoalIntakeContent() {
               <img
                 src={brandLogoUrl}
                 alt={`${teamBrand?.teamDisplayName ?? 'Team'} logo`}
-                className="h-12 w-12 rounded-xl object-contain border border-gray-200 bg-gray-50 p-1 shrink-0"
+                className="h-12 w-12 rounded-xl object-contain border border-sl-border bg-sl-surface-subtle p-1 shrink-0"
               />
             )}
             <div className="min-w-0">
               <p
-                className="text-xs font-semibold uppercase tracking-wide text-blue-600"
+                className="text-xs font-semibold uppercase tracking-wide text-sl-pine"
                 style={brandPrimary ? { color: brandPrimary } : undefined}
               >
                 {teamBrand
                   ? `${teamBrand.teamDisplayName} · Season Goal Check-In`
                   : 'SquadLogic · Season Goal Check-In'}
               </p>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
+              <h1 className="text-xl sm:text-2xl font-bold text-sl-ink mt-1">
                 {info ? `Hey ${info.athleteFirstName}! Set Your ${info.seasonYear} Goals` : 'Season Goals'}
               </h1>
-              <p className="text-sm text-gray-600 mt-1">
+              <p className="text-sm text-sl-ink-muted mt-1">
                 Tell your coaches what you want out of this season so we can help you train smart and
                 have a blast.
               </p>
@@ -228,20 +228,20 @@ function GoalIntakeContent() {
           </div>
 
         {loading ? (
-          <p role="status" className="text-sm text-gray-600">
+          <p role="status" className="text-sm text-sl-ink-muted">
             Loading your check-in...
           </p>
         ) : submitted ? (
           <div
             role="status"
-            className="rounded-xl bg-emerald-50 border border-emerald-200 p-5 space-y-3"
+            className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-5 space-y-3"
           >
-            <h2 className="text-lg font-semibold text-emerald-900">Goals Sent to Your Coaches!</h2>
-            <p className="text-sm text-emerald-800 leading-relaxed">
+            <h2 className="text-lg font-semibold text-emerald-900 dark:text-emerald-200">Goals Sent to Your Coaches!</h2>
+            <p className="text-sm text-emerald-900 dark:text-emerald-200 leading-relaxed">
               Your coach will review your goals and baseline with you so we can build the right
               weekly rhythm together. You can close this page.
             </p>
-            <div className="rounded-lg bg-white/80 border border-emerald-200 p-3 text-xs text-emerald-950 space-y-1">
+            <div className="rounded-lg bg-sl-surface/90 border border-emerald-200 dark:border-emerald-800 p-3 text-xs text-sl-ink space-y-1">
               <div>
                 <strong>#1 Focus:</strong> {selectedFocusLabel}
               </div>
@@ -257,7 +257,7 @@ function GoalIntakeContent() {
             <button
               type="button"
               onClick={() => setSubmitted(false)}
-              className="min-h-[44px] rounded-lg border border-emerald-300 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+              className="min-h-[44px] rounded-lg border border-emerald-300 dark:border-emerald-700 bg-sl-surface px-4 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-950/70"
             >
               Edit My Goals
             </button>
@@ -265,7 +265,7 @@ function GoalIntakeContent() {
         ) : error && !info ? (
           <div
             role="alert"
-            className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-800 space-y-1"
+            className="rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200 space-y-1"
           >
             <div className="font-semibold">Unable to Open Check-In</div>
             <p className="leading-relaxed">{error}</p>
@@ -275,7 +275,7 @@ function GoalIntakeContent() {
             {info?.existingGoal && (
               <div
                 role="status"
-                className="rounded-xl bg-blue-50 border border-blue-200 p-3.5 text-xs text-blue-900"
+                className="rounded-xl bg-sl-pine-soft border border-sl-border p-3.5 text-xs text-sl-ink"
               >
                 You already submitted {info.seasonYear} goals — editing below will update your
                 goals for your coaches.
@@ -285,14 +285,14 @@ function GoalIntakeContent() {
             {error && (
               <div
                 role="alert"
-                className="rounded-lg bg-red-50 border border-red-200 p-3.5 text-sm text-red-700"
+                className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-3.5 text-sm text-red-800 dark:text-red-200"
               >
                 {error}
               </div>
             )}
 
             <fieldset className="space-y-2">
-              <legend className="block text-sm font-semibold text-gray-800 mb-2">
+              <legend className="block text-sm font-semibold text-sl-ink mb-2">
                 1. What&apos;s your #1 focus this season?
               </legend>
               <div className="space-y-2">
@@ -302,8 +302,8 @@ function GoalIntakeContent() {
                     htmlFor={`focus-${opt.value}`}
                     className={`flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer min-h-[48px] ${
                       primaryFocus === opt.value
-                        ? 'border-blue-500 bg-blue-50'
-                        : 'border-gray-200 hover:bg-gray-50'
+                        ? 'border-sl-pine bg-sl-pine-soft'
+                        : 'border-sl-border hover:bg-sl-surface-subtle'
                     }`}
                   >
                     <input
@@ -313,11 +313,11 @@ function GoalIntakeContent() {
                       value={opt.value}
                       checked={primaryFocus === opt.value}
                       onChange={() => setPrimaryFocus(opt.value)}
-                      className="mt-1 h-4 w-4 shrink-0 accent-blue-600"
+                      className="mt-1 h-4 w-4 shrink-0 accent-sl-pine"
                     />
                     <div>
-                      <div className="text-sm font-medium text-gray-900">{opt.label}</div>
-                      <div className="text-xs text-gray-600">{opt.desc}</div>
+                      <div className="text-sm font-medium text-sl-ink">{opt.label}</div>
+                      <div className="text-xs text-sl-ink-muted">{opt.desc}</div>
                     </div>
                   </label>
                 ))}
@@ -328,7 +328,7 @@ function GoalIntakeContent() {
               <div>
                 <label
                   htmlFor="category-tier"
-                  className="block text-sm font-semibold text-gray-800 mb-1"
+                  className="block text-sm font-semibold text-sl-ink mb-1"
                 >
                   2. Rider Level / Category
                 </label>
@@ -337,7 +337,7 @@ function GoalIntakeContent() {
                   name="categoryTier"
                   value={categoryTier}
                   onChange={(e) => setCategoryTier(e.target.value as GoalCategoryTier)}
-                  className="min-h-[48px] w-full rounded-lg border border-gray-400 bg-white px-3 py-2.5 text-base sm:text-sm"
+                  className="min-h-[48px] w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2.5 text-base sm:text-sm"
                 >
                   <option value="devo">Devo / Beginner (6th–8th)</option>
                   <option value="freshman_jvb">Freshman / JV B</option>
@@ -348,7 +348,7 @@ function GoalIntakeContent() {
               <div>
                 <label
                   htmlFor="target-event-name"
-                  className="block text-sm font-semibold text-gray-800 mb-1"
+                  className="block text-sm font-semibold text-sl-ink mb-1"
                 >
                   Big Milestone / A-Race (optional)
                 </label>
@@ -361,7 +361,7 @@ function GoalIntakeContent() {
                   value={targetEventName}
                   onChange={(e) => setTargetEventName(e.target.value)}
                   placeholder="e.g. State Champs or First 15-mi Ride"
-                  className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
+                  className="min-h-[48px] w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted px-3 py-2.5 text-base sm:text-sm"
                 />
               </div>
             </div>
@@ -370,7 +370,7 @@ function GoalIntakeContent() {
               <div>
                 <label
                   htmlFor="target-event-date"
-                  className="block text-xs font-semibold text-gray-700 mb-1"
+                  className="block text-xs font-semibold text-sl-ink mb-1"
                 >
                   Target Date (optional)
                 </label>
@@ -380,13 +380,13 @@ function GoalIntakeContent() {
                   type="date"
                   value={targetEventDate}
                   onChange={(e) => setTargetEventDate(e.target.value)}
-                  className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
+                  className="min-h-[48px] w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2.5 text-base sm:text-sm"
                 />
               </div>
               <div>
                 <label
                   htmlFor="committed-days"
-                  className="block text-xs font-semibold text-gray-700 mb-1"
+                  className="block text-xs font-semibold text-sl-ink mb-1"
                 >
                   Realistic Days / Week (1–7)
                 </label>
@@ -404,13 +404,13 @@ function GoalIntakeContent() {
                     setDaysInput(e.target.value);
                     if (error) setError(null);
                   }}
-                  className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
+                  className="min-h-[48px] w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2.5 text-base sm:text-sm"
                 />
               </div>
               <div>
                 <label
                   htmlFor="committed-hours"
-                  className="block text-xs font-semibold text-gray-700 mb-1"
+                  className="block text-xs font-semibold text-sl-ink mb-1"
                 >
                   Realistic Hours / Week (1–20)
                 </label>
@@ -428,7 +428,7 @@ function GoalIntakeContent() {
                     setHoursInput(e.target.value);
                     if (error) setError(null);
                   }}
-                  className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
+                  className="min-h-[48px] w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2.5 text-base sm:text-sm"
                 />
               </div>
             </div>
@@ -436,7 +436,7 @@ function GoalIntakeContent() {
             <div>
               <label
                 htmlFor="rider-statement"
-                className="block text-sm font-semibold text-gray-800 mb-1"
+                className="block text-sm font-semibold text-sl-ink mb-1"
               >
                 3. In your own words: What would make this season awesome?{' '}
                 <span aria-hidden="true">*</span>
@@ -454,14 +454,14 @@ function GoalIntakeContent() {
                   if (error) setError(null);
                 }}
                 placeholder="I want to finish every region race without walking the climbs and move up to Ride Group 2."
-                className="w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted px-3 py-2.5 text-base sm:text-sm"
               />
             </div>
 
             <div>
               <label
                 htmlFor="skill-goal"
-                className="block text-sm font-semibold text-gray-800 mb-1"
+                className="block text-sm font-semibold text-sl-ink mb-1"
               >
                 4. One skill or trail feature you want to conquer (optional)
               </label>
@@ -474,14 +474,14 @@ function GoalIntakeContent() {
                 value={skillGoal}
                 onChange={(e) => setSkillGoal(e.target.value)}
                 placeholder="e.g. Smooth cornering on loose gravel or cleaning switchbacks"
-                className="min-h-[48px] w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base sm:text-sm"
+                className="min-h-[48px] w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted px-3 py-2.5 text-base sm:text-sm"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[48px] w-full rounded-lg bg-blue-600 px-4 py-3 text-base sm:text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+              className="min-h-[48px] w-full rounded-lg bg-sl-pine px-4 py-3 text-base sm:text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-60"
               style={
                 brandPrimary
                   ? {
@@ -505,8 +505,8 @@ export default function PublicGoalIntakePage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-          <p className="text-sm text-gray-500">Loading season goal check-in...</p>
+        <main className="min-h-screen bg-sl-bg flex items-center justify-center p-6">
+          <p className="text-sm text-sl-ink-muted">Loading season goal check-in...</p>
         </main>
       }
     >

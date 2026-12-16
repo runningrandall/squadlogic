@@ -255,8 +255,8 @@ export default function TeamStravaSyncPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Strava Training &amp; Volume Sync</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-3xl font-bold text-sl-ink">Strava Training &amp; Volume Sync</h1>
+          <p className="text-sm text-sl-ink-muted mt-1">
             {teamDisplayName
               ? `Team: ${teamDisplayName} · Fitness/Fatigue/Form & overtraining guardrails (no GPS stored)`
               : 'Fitness/Fatigue/Form & overtraining guardrails (no GPS stored)'}
@@ -269,7 +269,7 @@ export default function TeamStravaSyncPage() {
                 type="button"
                 disabled={isSyncing}
                 onClick={() => handleSync(30)}
-                className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                className="rounded-lg bg-sl-sandstone px-4 py-2 text-sm font-semibold text-sl-on-sandstone hover:bg-sl-sandstone-hover disabled:opacity-50"
               >
                 {isSyncing ? 'Syncing...' : 'Sync 30d Now'}
               </button>
@@ -277,7 +277,7 @@ export default function TeamStravaSyncPage() {
                 type="button"
                 disabled={isSyncing}
                 onClick={() => handleSync(365)}
-                className="rounded-lg border border-orange-300 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-800 hover:bg-orange-100 disabled:opacity-50"
+                className="rounded-lg border border-sl-sandstone/40 bg-sl-sandstone-soft px-4 py-2 text-sm font-semibold text-sl-sandstone hover:bg-sl-sandstone-soft disabled:opacity-50"
               >
                 Backfill Season (365d)
               </button>
@@ -285,7 +285,7 @@ export default function TeamStravaSyncPage() {
                 type="button"
                 disabled={isSyncing}
                 onClick={handlePublishBrief}
-                className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-lg border border-sl-border-strong bg-sl-surface px-4 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
               >
                 Send Weekly #Coaches Brief
               </button>
@@ -295,24 +295,24 @@ export default function TeamStravaSyncPage() {
       </div>
 
       {teamId && (
-        <div className="rounded-xl bg-white border border-gray-200 p-4 flex flex-wrap items-end justify-between gap-4">
+        <div className="rounded-xl bg-sl-surface border border-sl-border p-4 flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Season Start</label>
+              <label className="block text-xs font-medium text-sl-ink-muted mb-1">Season Start</label>
               <input
                 type="date"
                 value={seasonStart}
                 onChange={(e) => setSeasonStart(e.target.value)}
-                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+                className="rounded-lg border border-sl-border-strong px-3 py-1.5 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Season End</label>
+              <label className="block text-xs font-medium text-sl-ink-muted mb-1">Season End</label>
               <input
                 type="date"
                 value={seasonEnd}
                 onChange={(e) => setSeasonEnd(e.target.value)}
-                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+                className="rounded-lg border border-sl-border-strong px-3 py-1.5 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
@@ -323,7 +323,7 @@ export default function TeamStravaSyncPage() {
                 setSeasonStart(`${currentYear}-01-01`);
                 setSeasonEnd(`${currentYear}-12-31`);
               }}
-              className="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-sl-border-strong px-3 py-1.5 font-medium text-sl-ink hover:bg-sl-surface-subtle"
             >
               Full Year
             </button>
@@ -333,7 +333,7 @@ export default function TeamStravaSyncPage() {
                 setSeasonStart(`${currentYear}-04-01`);
                 setSeasonEnd(`${currentYear}-11-15`);
               }}
-              className="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-sl-border-strong px-3 py-1.5 font-medium text-sl-ink hover:bg-sl-surface-subtle"
             >
               NICA Season (Apr–Nov)
             </button>
@@ -342,25 +342,25 @@ export default function TeamStravaSyncPage() {
       )}
 
       {error && (
-        <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+        <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200">
           {error}
         </div>
       )}
 
       {statusMessage && (
-        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
+        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 text-sm text-emerald-900 dark:text-emerald-200">
           {statusMessage}
         </div>
       )}
 
       {/* Coaches Overtraining & Recovery Watchlist */}
       {watchlist && watchlist.flaggedRiders.length > 0 && (
-        <div className="rounded-xl bg-amber-50 border border-amber-200 p-5 space-y-3">
+        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-amber-950">
+            <h2 className="text-base font-semibold text-amber-900 dark:text-amber-200">
               Coaches Watchlist ({watchlist.flaggedRiders.length} flagged)
             </h2>
-            <span className="text-xs text-amber-800">
+            <span className="text-xs text-amber-900 dark:text-amber-200">
               Overtraining risk, consecutive active days, or 14d+ inactivity
             </span>
           </div>
@@ -369,19 +369,19 @@ export default function TeamStravaSyncPage() {
               <Link
                 key={rider.athleteId}
                 href={`/athletes/${rider.athleteId}/training?teamId=${encodeURIComponent(teamId)}`}
-                className="rounded-lg bg-white border border-amber-200 p-3.5 hover:border-amber-400 transition-colors block"
+                className="rounded-lg bg-sl-surface border border-amber-200 dark:border-amber-800 p-3.5 hover:border-amber-400 dark:hover:border-amber-600 transition-colors block"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-gray-900 text-sm">
+                  <span className="font-semibold text-sl-ink text-sm">
                     {rider.firstName} {rider.lastName}
                   </span>
                   <ReadinessBadge status={rider.status} />
                 </div>
-                <div className="text-xs text-gray-600 mt-1">
+                <div className="text-xs text-sl-ink-muted mt-1">
                   CTL {rider.fitnessCtl} · TSB {rider.formTsb} · ACWR {rider.acwr ?? '—'}
                 </div>
                 {rider.alerts[0] && (
-                  <div className="text-xs text-amber-900 mt-1">{rider.alerts[0].message}</div>
+                  <div className="text-xs text-amber-900 dark:text-amber-200 mt-1">{rider.alerts[0].message}</div>
                 )}
               </Link>
             ))}
@@ -392,44 +392,44 @@ export default function TeamStravaSyncPage() {
       {teamId && summary && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-medium text-gray-500">Connected Riders</div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-medium text-sl-ink-muted">Connected Riders</div>
+              <div className="text-2xl font-bold text-sl-ink mt-1">
                 {summary.connectedRiders}
               </div>
             </div>
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-medium text-gray-500">Team 7-Day Miles</div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-medium text-sl-ink-muted">Team 7-Day Miles</div>
+              <div className="text-2xl font-bold text-sl-ink mt-1">
                 {summary.totalMiles7d} mi
               </div>
             </div>
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-medium text-gray-500">Team 7-Day Climbing</div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-medium text-sl-ink-muted">Team 7-Day Climbing</div>
+              <div className="text-2xl font-bold text-sl-ink mt-1">
                 {summary.totalElevationFeet7d.toLocaleString()} ft
               </div>
             </div>
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-medium text-gray-500">Team 30-Day Miles</div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-medium text-sl-ink-muted">Team 30-Day Miles</div>
+              <div className="text-2xl font-bold text-sl-ink mt-1">
                 {summary.totalMiles30d} mi
               </div>
             </div>
           </div>
 
-          <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          <div className="rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6">
+            <h2 className="text-lg font-semibold text-sl-ink mb-4">
               Rider Training Readiness &amp; Consent Links
             </h2>
             {isLoading ? (
-              <p className="text-sm text-gray-500">Loading riders...</p>
+              <p className="text-sm text-sl-ink-muted">Loading riders...</p>
             ) : summary.riders.length === 0 ? (
-              <p className="text-sm text-gray-500">No active riders found.</p>
+              <p className="text-sm text-sl-ink-muted">No active riders found.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
-                  <thead className="border-b border-gray-200 text-xs uppercase text-gray-500">
+                  <thead className="border-b border-sl-border text-xs uppercase text-sl-ink-muted">
                     <tr>
                       <th className="py-2 pr-4">Rider</th>
                       <th className="py-2 pr-4">Readiness</th>
@@ -439,7 +439,7 @@ export default function TeamStravaSyncPage() {
                       <th className="py-2">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-sl-border">
                     {summary.riders.map((r) => {
                       const wlRow = watchlistByAthlete.get(r.athleteId);
                       return (
@@ -447,12 +447,12 @@ export default function TeamStravaSyncPage() {
                           <td className="py-2.5 pr-4">
                             <Link
                               href={`/athletes/${r.athleteId}/training?teamId=${encodeURIComponent(teamId)}`}
-                              className="font-medium text-blue-700 hover:underline"
+                              className="font-medium text-sl-pine hover:underline"
                             >
                               {r.firstName} {r.lastName}
                             </Link>
                             {r.connected && r.stravaConsentBy && (
-                              <div className="text-[11px] text-gray-500">
+                              <div className="text-[11px] text-sl-ink-muted">
                                 Consent: {r.stravaConsentBy}
                               </div>
                             )}
@@ -461,20 +461,20 @@ export default function TeamStravaSyncPage() {
                             {r.connected && wlRow ? (
                               <ReadinessBadge status={wlRow.status} />
                             ) : (
-                              <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-600">
+                              <span className="inline-flex items-center rounded-full bg-sl-surface-subtle px-2.5 py-0.5 text-xs text-sl-ink-muted">
                                 Not Connected
                               </span>
                             )}
                           </td>
-                          <td className="py-2.5 pr-4 text-xs text-gray-700 font-mono">
+                          <td className="py-2.5 pr-4 text-xs text-sl-ink font-mono">
                             {wlRow && r.connected
                               ? `${wlRow.fitnessCtl} / ${wlRow.formTsb > 0 ? '+' : ''}${wlRow.formTsb} / ${wlRow.acwr ?? '—'}`
                               : '—'}
                           </td>
-                          <td className="py-2.5 pr-4 text-gray-700">
+                          <td className="py-2.5 pr-4 text-sl-ink">
                             {r.miles7d} mi · {r.elevationFeet7d.toLocaleString()} ft
                           </td>
-                          <td className="py-2.5 pr-4 text-gray-700">
+                          <td className="py-2.5 pr-4 text-sl-ink">
                             {wlRow
                               ? `${wlRow.seasonMiles} mi · ${wlRow.seasonElevationFeet.toLocaleString()} ft`
                               : `${r.miles30d} mi`}
@@ -482,7 +482,7 @@ export default function TeamStravaSyncPage() {
                           <td className="py-2.5 flex flex-wrap gap-2">
                             <Link
                               href={`/athletes/${r.athleteId}/training?teamId=${encodeURIComponent(teamId)}`}
-                              className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                              className="rounded border border-sl-pine/30 bg-sl-pine-soft px-2.5 py-1 text-xs font-medium text-sl-ink hover:bg-sl-pine-soft"
                             >
                               Dashboard
                             </Link>
@@ -490,7 +490,7 @@ export default function TeamStravaSyncPage() {
                               <button
                                 type="button"
                                 onClick={() => handleCopyConnectLink(r.athleteId)}
-                                className="rounded border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                className="rounded border border-sl-border-strong px-2.5 py-1 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle"
                               >
                                 {copiedAthleteId === r.athleteId
                                   ? 'Copied Link!'
@@ -504,7 +504,7 @@ export default function TeamStravaSyncPage() {
                                   onClick={() =>
                                     handleRevoke(r.athleteId, `${r.firstName} ${r.lastName}`)
                                   }
-                                  className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                                  className="rounded border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-2.5 py-1 text-xs font-medium text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70"
                                 >
                                   Disconnect
                                 </button>
@@ -523,21 +523,21 @@ export default function TeamStravaSyncPage() {
           <RoleGuard allowedRoles={ORG_ADMIN_ROLES} teamId={teamId}>
             <form
               onSubmit={handleSaveConfig}
-              className="rounded-xl bg-white shadow-sm border border-gray-200 p-6 space-y-4"
+              className="rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">Strava API Settings</h2>
-                  <p className="text-xs text-gray-500">
+                  <h2 className="text-lg font-semibold text-sl-ink">Strava API Settings</h2>
+                  <p className="text-xs text-sl-ink-muted">
                     Stored encrypted per organization in AWS Secrets Manager (OrgAdmin only).
                   </p>
                 </div>
-                <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                <label className="flex items-center gap-2 text-sm font-medium text-sl-ink">
                   <input
                     type="checkbox"
                     checked={enabled}
                     onChange={(e) => setEnabled(e.target.checked)}
-                    className="rounded border-gray-300"
+                    className="rounded border-sl-border-strong"
                   />
                   Enable Strava Sync
                 </label>
@@ -545,7 +545,7 @@ export default function TeamStravaSyncPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-sl-ink mb-1">
                     Strava Client ID
                   </label>
                   <input
@@ -553,11 +553,11 @@ export default function TeamStravaSyncPage() {
                     value={clientId}
                     onChange={(e) => setClientId(e.target.value)}
                     placeholder="123456"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-sl-ink mb-1">
                     Client Secret {config?.hasClientSecret ? '(saved)' : ''}
                   </label>
                   <input
@@ -565,11 +565,11 @@ export default function TeamStravaSyncPage() {
                     value={clientSecret}
                     onChange={(e) => setClientSecret(e.target.value)}
                     placeholder={config?.hasClientSecret ? '••••••••••••' : 'Paste secret'}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-sl-ink mb-1">
                     Webhook Verify Token {config?.hasWebhookVerifyToken ? '(saved)' : ''}
                   </label>
                   <input
@@ -577,7 +577,7 @@ export default function TeamStravaSyncPage() {
                     value={webhookVerifyToken}
                     onChange={(e) => setWebhookVerifyToken(e.target.value)}
                     placeholder={config?.hasWebhookVerifyToken ? '••••••••' : 'Optional token'}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   />
                 </div>
               </div>
@@ -585,7 +585,7 @@ export default function TeamStravaSyncPage() {
               <button
                 type="submit"
                 disabled={isSavingConfig}
-                className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
               >
                 {isSavingConfig ? 'Saving...' : 'Save Strava Settings'}
               </button>

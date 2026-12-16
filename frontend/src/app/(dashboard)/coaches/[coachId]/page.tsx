@@ -290,57 +290,57 @@ export default function CoachDetailPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="text-gray-500">Loading coach...</div>
+        <div className="text-sl-ink-muted">Loading coach...</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="rounded-lg bg-red-50 border border-red-200 p-4">
-        <p className="text-red-800">{error}</p>
+      <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4">
+        <p className="text-red-800 dark:text-red-200">{error}</p>
       </div>
     );
   }
 
   if (!coach) {
     return (
-      <div className="text-center py-12 text-gray-500">Coach not found.</div>
+      <div className="text-center py-12 text-sl-ink-muted">Coach not found.</div>
     );
   }
 
   return (
     <div>
       <div className="mb-6">
-        <Link href="/coaches" className="text-sm text-blue-600 hover:underline">
+        <Link href="/coaches" className="text-sm text-sl-pine hover:underline">
           &larr; Back to Coaches
         </Link>
       </div>
 
       {saveSuccess && (
-        <div className="rounded-lg bg-green-50 border border-green-200 p-4 mb-6">
-          <p className="text-green-800">Coach updated successfully.</p>
+        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 mb-6">
+          <p className="text-emerald-900 dark:text-emerald-200">Coach updated successfully.</p>
         </div>
       )}
 
       {saveError && (
-        <div className="rounded-lg bg-red-50 border border-red-200 p-4 mb-6">
-          <p className="text-red-800">{saveError}</p>
+        <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 mb-6">
+          <p className="text-red-800 dark:text-red-200">{saveError}</p>
         </div>
       )}
 
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-3xl font-bold text-sl-ink">
             {coach.firstName} {coach.lastName}
           </h1>
-          <p className="text-gray-500 mt-1">{coach.email}</p>
+          <p className="text-sl-ink-muted mt-1">{coach.email}</p>
         </div>
         <div className="flex items-center gap-3">
           <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ${
             coach.status === 'active'
-              ? 'bg-green-100 text-green-800'
-              : 'bg-gray-100 text-gray-800'
+              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+              : 'bg-sl-surface-subtle text-sl-ink'
           }`}>
             {coach.status}
           </span>
@@ -350,7 +350,7 @@ export default function CoachDetailPage() {
                 <button
                   type="button"
                   onClick={startEditing}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors"
+                  className="rounded-lg bg-sl-pine px-4 py-2 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors"
                 >
                   Edit
                 </button>
@@ -362,7 +362,7 @@ export default function CoachDetailPage() {
                       type="button"
                       disabled={isDeleting}
                       onClick={handleDelete}
-                      className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                      className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
                     >
                       {isDeleting ? 'Deleting...' : 'Confirm Delete'}
                     </button>
@@ -370,7 +370,7 @@ export default function CoachDetailPage() {
                       type="button"
                       disabled={isDeleting}
                       onClick={() => setConfirmingDelete(false)}
-                      className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                      className="rounded-lg border border-sl-border-strong px-3 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle"
                     >
                       Cancel
                     </button>
@@ -379,7 +379,7 @@ export default function CoachDetailPage() {
                   <button
                     type="button"
                     onClick={() => setConfirmingDelete(true)}
-                    className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
+                    className="rounded-lg border border-red-200 dark:border-red-800 px-4 py-2 text-sm font-semibold text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70 transition-colors"
                   >
                     Delete Coach
                   </button>
@@ -391,10 +391,10 @@ export default function CoachDetailPage() {
       </div>
 
       {isEditing ? (
-        <form onSubmit={handleSave} className="space-y-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
+        <form onSubmit={handleSave} className="space-y-6 bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6 mb-8">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="firstName" className="block text-sm font-medium text-sl-ink mb-1">
                 First Name *
               </label>
               <input
@@ -404,11 +404,11 @@ export default function CoachDetailPage() {
                 required
                 value={form.firstName}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="lastName" className="block text-sm font-medium text-sl-ink mb-1">
                 Last Name *
               </label>
               <input
@@ -418,13 +418,13 @@ export default function CoachDetailPage() {
                 required
                 value={form.lastName}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="email" className="block text-sm font-medium text-sl-ink mb-1">
               Email
             </label>
             <input
@@ -433,12 +433,12 @@ export default function CoachDetailPage() {
               name="email"
               value={form.email}
               onChange={handleChange}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             />
           </div>
 
           <div>
-            <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="phone" className="block text-sm font-medium text-sl-ink mb-1">
               Phone
             </label>
             <input
@@ -447,12 +447,12 @@ export default function CoachDetailPage() {
               name="phone"
               value={form.phone}
               onChange={handleChange}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             />
           </div>
 
           <div>
-            <label htmlFor="certifications" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="certifications" className="block text-sm font-medium text-sl-ink mb-1">
               Certifications
             </label>
             <input
@@ -462,13 +462,13 @@ export default function CoachDetailPage() {
               value={form.certifications}
               onChange={handleChange}
               placeholder="e.g. USSF A, NSCAA Advanced"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             />
-            <p className="text-xs text-gray-500 mt-1">Comma-separated list</p>
+            <p className="text-xs text-sl-ink-muted mt-1">Comma-separated list</p>
           </div>
 
           <div>
-            <label htmlFor="specialties" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="specialties" className="block text-sm font-medium text-sl-ink mb-1">
               Specialties
             </label>
             <input
@@ -478,13 +478,13 @@ export default function CoachDetailPage() {
               value={form.specialties}
               onChange={handleChange}
               placeholder="e.g. Goalkeeping, Youth Development"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             />
-            <p className="text-xs text-gray-500 mt-1">Comma-separated list</p>
+            <p className="text-xs text-sl-ink-muted mt-1">Comma-separated list</p>
           </div>
 
           <div>
-            <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="status" className="block text-sm font-medium text-sl-ink mb-1">
               Status
             </label>
             <select
@@ -492,7 +492,7 @@ export default function CoachDetailPage() {
               name="status"
               value={form.status}
               onChange={handleChange}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             >
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
@@ -503,14 +503,14 @@ export default function CoachDetailPage() {
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors disabled:opacity-50"
             >
               {isSaving ? 'Saving...' : 'Save'}
             </button>
             <button
               type="button"
               onClick={cancelEditing}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              className="rounded-lg border border-sl-border-strong px-4 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle transition-colors"
             >
               Cancel
             </button>
@@ -518,20 +518,20 @@ export default function CoachDetailPage() {
         </form>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Details</h2>
+          <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
+            <h2 className="text-lg font-semibold text-sl-ink mb-4">Details</h2>
             <dl className="space-y-3">
               <div>
-                <dt className="text-sm font-medium text-gray-500">Phone</dt>
-                <dd className="text-sm text-gray-900">{coach.phone || '-'}</dd>
+                <dt className="text-sm font-medium text-sl-ink-muted">Phone</dt>
+                <dd className="text-sm text-sl-ink">{coach.phone || '-'}</dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-gray-500">Certifications</dt>
-                <dd className="text-sm text-gray-900">
+                <dt className="text-sm font-medium text-sl-ink-muted">Certifications</dt>
+                <dd className="text-sm text-sl-ink">
                   {coach.certifications?.length > 0 ? (
                     <div className="flex flex-wrap gap-1 mt-1">
                       {coach.certifications.map((cert) => (
-                        <span key={cert} className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                        <span key={cert} className="inline-flex items-center rounded-full bg-sl-pine-soft px-2.5 py-0.5 text-xs font-medium text-sl-ink">
                           {cert}
                         </span>
                       ))}
@@ -542,12 +542,12 @@ export default function CoachDetailPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-gray-500">Specialties</dt>
-                <dd className="text-sm text-gray-900">
+                <dt className="text-sm font-medium text-sl-ink-muted">Specialties</dt>
+                <dd className="text-sm text-sl-ink">
                   {coach.specialties?.length > 0 ? (
                     <div className="flex flex-wrap gap-1 mt-1">
                       {coach.specialties.map((spec) => (
-                        <span key={spec} className="inline-flex items-center rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700">
+                        <span key={spec} className="inline-flex items-center rounded-full bg-purple-100 dark:bg-purple-950/60 px-2.5 py-0.5 text-xs font-medium text-purple-900 dark:text-purple-200">
                           {spec}
                         </span>
                       ))}
@@ -563,8 +563,8 @@ export default function CoachDetailPage() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Team Memberships</h2>
+        <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
+          <h2 className="text-lg font-semibold text-sl-ink mb-4">Team Memberships</h2>
           <PersonTeamMembershipsManager
             memberId={coach.coachId}
             memberType="coach"
@@ -572,15 +572,15 @@ export default function CoachDetailPage() {
           />
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
+        <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
+          <h2 className="text-lg font-semibold text-sl-ink mb-4">
             Account &amp; Organization Access
           </h2>
 
           {accessError && (
             <div
               role="alert"
-              className="mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800"
+              className="mb-4 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200"
             >
               {accessError}
             </div>
@@ -591,8 +591,8 @@ export default function CoachDetailPage() {
               role="status"
               className={`mb-4 rounded-lg border p-3 text-sm ${
                 accessNotice.tone === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-amber-50 border-amber-200 text-amber-800'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
               }`}
             >
               {accessNotice.message}
@@ -612,15 +612,15 @@ export default function CoachDetailPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   {isAccountActive ? (
-                    <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-medium">
+                    <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 px-2.5 py-0.5 text-xs font-medium">
                       Account Active
                     </span>
                   ) : pendingInvite ? (
-                    <span className="inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2.5 py-0.5 text-xs font-medium">
+                    <span className="inline-flex items-center rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 px-2.5 py-0.5 text-xs font-medium">
                       Invite Pending
                     </span>
                   ) : (
-                    <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-medium">
+                    <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-xs font-medium">
                       Not Invited
                     </span>
                   )}
@@ -629,8 +629,8 @@ export default function CoachDetailPage() {
                     <span
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         orgMember.orgRole
-                          ? 'bg-purple-50 border border-purple-200 text-purple-800'
-                          : 'bg-gray-100 text-gray-700'
+                          ? 'bg-purple-100 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200'
+                          : 'bg-sl-surface-subtle text-sl-ink'
                       }`}
                     >
                       {orgMember.orgRole ?? 'Team-Only'}
@@ -638,7 +638,7 @@ export default function CoachDetailPage() {
                   )}
 
                   {isSelf && (
-                    <span className="text-xs font-medium text-gray-500">
+                    <span className="text-xs font-medium text-sl-ink-muted">
                       (You)
                     </span>
                   )}
@@ -646,11 +646,11 @@ export default function CoachDetailPage() {
 
                 {orgMember && (
                   <RoleGuard allowedRoles={['SuperAdmin', 'OrgAdmin']}>
-                    <div className="space-y-3 pt-2 border-t border-gray-100">
+                    <div className="space-y-3 pt-2 border-t border-sl-border">
                       <div>
                         <label
                           htmlFor="coach-org-role"
-                          className="block text-xs font-medium text-gray-700 mb-1"
+                          className="block text-xs font-medium text-sl-ink mb-1"
                         >
                           Organization Role
                         </label>
@@ -664,7 +664,7 @@ export default function CoachDetailPage() {
                               e.target.value as ManageableOrgRole | '',
                             )
                           }
-                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 disabled:bg-gray-50 disabled:text-gray-500"
+                          className="w-full rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm text-sl-ink disabled:bg-sl-surface-subtle disabled:text-sl-ink-muted"
                         >
                           <option value="OrgAdmin">OrgAdmin</option>
                           <option value="OrgManager">OrgManager</option>
@@ -674,7 +674,7 @@ export default function CoachDetailPage() {
                       </div>
 
                       {isSelfOrgAdmin && (
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-sl-ink-muted">
                           You cannot demote or revoke your own OrgAdmin role.
                         </p>
                       )}
@@ -690,7 +690,7 @@ export default function CoachDetailPage() {
                                 | null,
                             )
                           }
-                          className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                          className="rounded-lg bg-sl-pine px-3.5 py-2 text-xs font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                         >
                           {isUpdatingOrgRole
                             ? 'Updating...'
@@ -701,7 +701,7 @@ export default function CoachDetailPage() {
                             type="button"
                             disabled={isUpdatingOrgRole || isSelfOrgAdmin}
                             onClick={() => handleUpdateOrgRole(null)}
-                            className="rounded-lg border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                            className="rounded-lg border border-red-200 dark:border-red-800 px-3.5 py-2 text-xs font-semibold text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70 disabled:opacity-50"
                           >
                             Revoke Org Access
                           </button>
@@ -712,10 +712,10 @@ export default function CoachDetailPage() {
                 )}
 
                 {!isAccountActive && pendingInvite && (
-                  <div className="space-y-3 pt-2 border-t border-gray-100">
-                    <div className="text-sm text-gray-700">
+                  <div className="space-y-3 pt-2 border-t border-sl-border">
+                    <div className="text-sm text-sl-ink">
                       Invite Code:{' '}
-                      <span className="font-mono font-semibold text-gray-900">
+                      <span className="font-mono font-semibold text-sl-ink">
                         {pendingInvite.code}
                       </span>
                     </div>
@@ -723,7 +723,7 @@ export default function CoachDetailPage() {
                       <button
                         type="button"
                         onClick={handleCopyInviteLink}
-                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        className="rounded-lg border border-sl-border-strong px-3 py-1.5 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle"
                       >
                         {copiedInvite ? 'Copied!' : 'Copy Invite Link'}
                       </button>
@@ -732,7 +732,7 @@ export default function CoachDetailPage() {
                           type="button"
                           disabled={isResendingInvite}
                           onClick={handleResendInviteEmail}
-                          className="rounded-lg border border-blue-200 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                          className="rounded-lg border border-sl-pine/30 px-3 py-1.5 text-xs font-medium text-sl-pine hover:bg-sl-pine-soft disabled:opacity-50"
                         >
                           {isResendingInvite ? 'Sending...' : 'Resend Email'}
                         </button>
@@ -742,12 +742,12 @@ export default function CoachDetailPage() {
                 )}
 
                 {!isAccountActive && !pendingInvite && (
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-sl-ink-muted">
                     This coach has not accepted an invitation yet. Send an
                     invitation from{' '}
                     <Link
                       href="/coaches#invite-staff"
-                      className="text-blue-600 hover:underline font-medium"
+                      className="text-sl-pine hover:underline font-medium"
                     >
                       All Coaches &amp; Invites
                     </Link>

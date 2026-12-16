@@ -25,8 +25,11 @@ export interface SquadLogicColorPalette {
   readonly onSandstone: string;
   readonly sandstoneSoft: string;
   readonly success: string;
+  readonly onSuccess: string;
   readonly warning: string;
+  readonly onWarning: string;
   readonly danger: string;
+  readonly onDanger: string;
 }
 
 export const SQUADLOGIC_TOKENS = {
@@ -42,13 +45,16 @@ export const SQUADLOGIC_TOKENS = {
     pineHover: '#144730',
     onPine: '#FFFFFF',
     pineSoft: '#E6F2EC',
-    sandstone: '#C24A27',
-    sandstoneHover: '#A23B1D',
+    sandstone: '#B5401F',
+    sandstoneHover: '#993518',
     onSandstone: '#FFFFFF',
     sandstoneSoft: '#FDF1EC',
     success: '#1F6E4A',
-    warning: '#B45309',
+    onSuccess: '#FFFFFF',
+    warning: '#A14A07',
+    onWarning: '#FFFFFF',
     danger: '#B91C1C',
+    onDanger: '#FFFFFF',
   },
   dark: {
     bg: '#131615',
@@ -67,8 +73,11 @@ export const SQUADLOGIC_TOKENS = {
     onSandstone: '#1B0B06',
     sandstoneSoft: '#3B1E14',
     success: '#34D399',
+    onSuccess: '#0A1F15',
     warning: '#FBBF24',
+    onWarning: '#1B1404',
     danger: '#F87171',
+    onDanger: '#1F0909',
   },
 } as const satisfies Record<ResolvedColorScheme, SquadLogicColorPalette>;
 

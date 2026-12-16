@@ -1,5 +1,22 @@
 @import "tailwindcss";
 
+@custom-variant dark {
+  &:where(
+    :root:has(> head > meta[name="color-scheme"][content="dark"]),
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) *
+  ) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])),
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) *
+    ) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-display: "Barlow", system-ui, -apple-system, sans-serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
@@ -23,8 +40,11 @@
   --color-sl-on-sandstone: var(--sl-on-sandstone);
   --color-sl-sandstone-soft: var(--sl-sandstone-soft);
   --color-sl-success: var(--sl-success);
+  --color-sl-on-success: var(--sl-on-success);
   --color-sl-warning: var(--sl-warning);
+  --color-sl-on-warning: var(--sl-on-warning);
   --color-sl-danger: var(--sl-danger);
+  --color-sl-on-danger: var(--sl-on-danger);
 }
 
 /* SquadLogic Uinta Pine & Sandstone Design System (NFR-007) */
@@ -52,9 +72,9 @@
   --sl-on-pine-dark: #0A1F15;
   --sl-pine-soft-light: #E6F2EC;
   --sl-pine-soft-dark: #153325;
-  --sl-sandstone-light: #C24A27;
+  --sl-sandstone-light: #B5401F;
   --sl-sandstone-dark: #EF7B56;
-  --sl-sandstone-hover-light: #A23B1D;
+  --sl-sandstone-hover-light: #993518;
   --sl-sandstone-hover-dark: #F49373;
   --sl-on-sandstone-light: #FFFFFF;
   --sl-on-sandstone-dark: #1B0B06;
@@ -62,10 +82,16 @@
   --sl-sandstone-soft-dark: #3B1E14;
   --sl-success-light: #1F6E4A;
   --sl-success-dark: #34D399;
-  --sl-warning-light: #B45309;
+  --sl-on-success-light: #FFFFFF;
+  --sl-on-success-dark: #0A1F15;
+  --sl-warning-light: #A14A07;
   --sl-warning-dark: #FBBF24;
+  --sl-on-warning-light: #FFFFFF;
+  --sl-on-warning-dark: #1B1404;
   --sl-danger-light: #B91C1C;
   --sl-danger-dark: #F87171;
+  --sl-on-danger-light: #FFFFFF;
+  --sl-on-danger-dark: #1F0909;
 
   /* Default (light) semantic values */
   --sl-bg: var(--sl-bg-light);
@@ -84,8 +110,11 @@
   --sl-on-sandstone: var(--sl-on-sandstone-light);
   --sl-sandstone-soft: var(--sl-sandstone-soft-light);
   --sl-success: var(--sl-success-light);
+  --sl-on-success: var(--sl-on-success-light);
   --sl-warning: var(--sl-warning-light);
+  --sl-on-warning: var(--sl-on-warning-light);
   --sl-danger: var(--sl-danger-light);
+  --sl-on-danger: var(--sl-on-danger-light);
 
   /* Fallback for browsers without light-dark() */
   @media (prefers-color-scheme: dark) {
@@ -105,8 +134,11 @@
     --sl-on-sandstone: var(--sl-on-sandstone-dark);
     --sl-sandstone-soft: var(--sl-sandstone-soft-dark);
     --sl-success: var(--sl-success-dark);
+    --sl-on-success: var(--sl-on-success-dark);
     --sl-warning: var(--sl-warning-dark);
+    --sl-on-warning: var(--sl-on-warning-dark);
     --sl-danger: var(--sl-danger-dark);
+    --sl-on-danger: var(--sl-on-danger-dark);
   }
 
   /* Modern light-dark() semantic tokens */
@@ -127,8 +159,11 @@
     --sl-on-sandstone: light-dark(var(--sl-on-sandstone-light), var(--sl-on-sandstone-dark));
     --sl-sandstone-soft: light-dark(var(--sl-sandstone-soft-light), var(--sl-sandstone-soft-dark));
     --sl-success: light-dark(var(--sl-success-light), var(--sl-success-dark));
+    --sl-on-success: light-dark(var(--sl-on-success-light), var(--sl-on-success-dark));
     --sl-warning: light-dark(var(--sl-warning-light), var(--sl-warning-dark));
+    --sl-on-warning: light-dark(var(--sl-on-warning-light), var(--sl-on-warning-dark));
     --sl-danger: light-dark(var(--sl-danger-light), var(--sl-danger-dark));
+    --sl-on-danger: light-dark(var(--sl-on-danger-light), var(--sl-on-danger-dark));
   }
 
   /* Automatically adapt native UI to system preference and map <meta name="color-scheme"> overrides */
@@ -143,6 +178,50 @@
   }
 
   accent-color: var(--sl-pine);
+
+  /* Accessible scrollbar theming (>= 3:1 thumb contrast on track & surface; never animate scrollbar-color) */
+  --sl-scrollbar-thumb: var(--sl-border-strong);
+  --sl-scrollbar-track: var(--sl-bg);
+  scrollbar-color: var(--sl-scrollbar-thumb) var(--sl-scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  :root::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  :root::-webkit-scrollbar-thumb {
+    background: var(--sl-scrollbar-thumb);
+  }
+
+  :root::-webkit-scrollbar-track {
+    background: var(--sl-scrollbar-track);
+  }
+}
+
+@layer base {
+  body {
+    background-color: var(--sl-bg);
+    color: var(--sl-ink);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    background-color: var(--sl-surface);
+    color: var(--sl-ink);
+  }
+
+  ::placeholder {
+    color: var(--sl-ink-muted);
+    opacity: 0.85;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--sl-pine);
+    outline-offset: 2px;
+  }
 }
 
 /* Native <dialog> modal scroll containment & backdrop (Modern Web Guidance) */

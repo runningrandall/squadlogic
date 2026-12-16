@@ -61,26 +61,26 @@ function ConfirmForm() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-center mb-2">Confirm your email</h1>
-      <p className="text-center text-gray-600 mb-6 text-sm">
+      <h1 className="text-2xl font-bold text-center text-sl-ink mb-2">Confirm your email</h1>
+      <p className="text-center text-sl-ink-muted mb-6 text-sm">
         Enter the 6-digit verification code we sent to your inbox.
       </p>
 
       {error && (
-        <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+        <div role="alert" className="mb-4 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 rounded-lg text-sm">
           {error}
         </div>
       )}
 
       {notice && (
-        <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">
+        <div className="mb-4 p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 rounded-lg text-sm">
           {notice}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="auth-field">
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="email" className="block text-sm font-medium text-sl-ink mb-1">
             Email
           </label>
           <input
@@ -92,11 +92,11 @@ function ConfirmForm() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full px-3 py-2 border border-sl-border-strong bg-sl-surface text-sl-ink rounded-lg focus:ring-2 focus:ring-sl-pine focus:border-sl-pine"
           />
         </div>
         <div className="auth-field">
-          <label htmlFor="code" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="code" className="block text-sm font-medium text-sl-ink mb-1">
             Verification Code
           </label>
           <input
@@ -109,14 +109,14 @@ function ConfirmForm() {
             required
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 tracking-widest"
+            className="w-full px-3 py-2 border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted rounded-lg focus:ring-2 focus:ring-sl-pine focus:border-sl-pine tracking-widest"
             placeholder="123456"
           />
         </div>
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-2.5 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
+          className="w-full py-2.5 px-4 bg-sl-pine text-sl-on-pine rounded-lg hover:bg-sl-pine-hover disabled:opacity-50 font-medium"
         >
           {isSubmitting ? 'Confirming...' : 'Confirm Account'}
         </button>
@@ -127,11 +127,11 @@ function ConfirmForm() {
           type="button"
           onClick={handleResend}
           disabled={resendCooldown > 0}
-          className="text-blue-600 hover:underline disabled:text-gray-400 disabled:no-underline"
+          className="text-sl-pine hover:underline disabled:text-sl-ink-muted disabled:no-underline"
         >
           {resendCooldown > 0 ? `Resend code (${resendCooldown}s)` : 'Resend code'}
         </button>
-        <Link href="/login" className="text-gray-600 hover:underline">
+        <Link href="/login" className="text-sl-ink-muted hover:text-sl-ink hover:underline">
           Back to sign in
         </Link>
       </div>
@@ -141,7 +141,7 @@ function ConfirmForm() {
 
 export default function ConfirmPage() {
   return (
-    <Suspense fallback={<div className="text-center">Loading...</div>}>
+    <Suspense fallback={<div className="text-center text-sl-ink-muted">Loading...</div>}>
       <ConfirmForm />
     </Suspense>
   );

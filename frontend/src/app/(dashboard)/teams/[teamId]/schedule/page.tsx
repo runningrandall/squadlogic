@@ -251,8 +251,8 @@ export default function TeamSchedulePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Practice Schedule &amp; Session Plans</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-3xl font-bold text-sl-ink">Practice Schedule &amp; Session Plans</h1>
+          <p className="text-sm text-sl-ink-muted mt-1">
             {teamDisplayName ? `Team: ${teamDisplayName}` : 'Manage team practices and session plans.'}
           </p>
         </div>
@@ -265,7 +265,7 @@ export default function TeamSchedulePage() {
                 setCopiedIcs(true);
                 setTimeout(() => setCopiedIcs(false), 2500);
               }}
-              className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle"
             >
               {copiedIcs ? 'Copied .ics Feed URL!' : 'Copy .ics Calendar Feed'}
             </button>
@@ -275,7 +275,7 @@ export default function TeamSchedulePage() {
               type="button"
               disabled={isRotatingToken}
               onClick={() => void handleRotateCalendarToken()}
-              className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
             >
               {isRotatingToken ? 'Rotating...' : 'Rotate Calendar Link'}
             </button>
@@ -284,7 +284,7 @@ export default function TeamSchedulePage() {
             <button
               type="button"
               onClick={() => setShowForm((s) => !s)}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white font-semibold hover:bg-blue-700"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sm text-sl-on-pine font-semibold hover:bg-sl-pine-hover"
             >
               {showForm ? 'Cancel' : 'Add Practice / Event'}
             </button>
@@ -293,16 +293,16 @@ export default function TeamSchedulePage() {
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-800">{error}</div>
+        <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200">{error}</div>
       )}
 
       {statusMessage && (
-        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800 flex items-center justify-between">
+        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-3 text-sm text-emerald-900 dark:text-emerald-200 flex items-center justify-between">
           <span>{statusMessage}</span>
           <button
             type="button"
             onClick={() => setStatusMessage(null)}
-            className="text-xs font-semibold text-emerald-700 hover:underline"
+            className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 hover:underline"
           >
             Dismiss
           </button>
@@ -313,23 +313,23 @@ export default function TeamSchedulePage() {
         <div
           className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-4 ${
             (forecast?.summary.criticalAlertCount ?? 0) > 0
-              ? 'bg-red-50 border-red-200'
+              ? 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800'
               : (forecast?.summary.warningAlertCount ?? 0) > 0
-                ? 'bg-amber-50 border-amber-200'
-                : 'bg-blue-50/70 border-blue-200'
+                ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800'
+                : 'bg-sl-pine-soft border-sl-pine/30'
           }`}
         >
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold text-gray-900">
+              <span className="text-sm font-bold text-sl-ink">
                 Practice Plans &amp; Turnout Forecast
               </span>
               {staffingAlertsTotal > 0 ? (
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                     (forecast?.summary.criticalAlertCount ?? 0) > 0
-                      ? 'bg-red-600 text-white'
-                      : 'bg-amber-500 text-white'
+                      ? 'bg-red-700 text-white'
+                      : 'bg-amber-700 text-white'
                   }`}
                 >
                   {staffingAlertsTotal} Staffing Alert{staffingAlertsTotal === 1 ? '' : 's'} (
@@ -337,14 +337,14 @@ export default function TeamSchedulePage() {
                   {forecast?.summary.eventsNeedingStaffing === 1 ? '' : 's'})
                 </span>
               ) : (
-                <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-semibold">
+                <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 px-2.5 py-0.5 text-xs font-semibold">
                   {activeRatio !== undefined
                     ? `${activeRatio}:1 & Two-Adult Staffing OK`
                     : 'Ratio & Two-Adult Staffing OK'}
                 </span>
               )}
             </div>
-            <p className="text-xs text-gray-700">
+            <p className="text-xs text-sl-ink">
               {staffingAlertsTotal > 0
                 ? `Upcoming practices have active Two-Adult Rule or ${activeRatio !== undefined ? `${activeRatio}:1 ` : ''}rider-to-leader ratio alerts. Review staffing coverage before trailhead.`
                 : 'Browse practice templates, track rider attendance streaks, and check upcoming turnout ratios.'}
@@ -353,13 +353,13 @@ export default function TeamSchedulePage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/teams/${teamId}/practice-plans`}
-              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-1.5 text-xs font-semibold text-sl-ink hover:bg-sl-surface-subtle"
             >
               Practice Plan Library
             </Link>
             <Link
               href={`/teams/${teamId}/practice-plans?tab=forecast`}
-              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+              className="rounded-lg bg-sl-pine px-3 py-1.5 text-xs font-semibold text-sl-on-pine hover:bg-sl-pine-hover"
             >
               View Turnout Forecast &amp; Alerts
             </Link>
@@ -368,14 +368,14 @@ export default function TeamSchedulePage() {
       )}
 
       {showForm && teamId && (
-        <form onSubmit={handleCreate} className="rounded-xl bg-white border border-blue-200 p-5 space-y-4">
+        <form onSubmit={handleCreate} className="rounded-xl bg-sl-surface border border-sl-pine/30 p-5 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Type</label>
+              <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Type</label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as PracticeEvent['type'])}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               >
                 <option value="practice">Practice</option>
                 <option value="skills">Skills Session</option>
@@ -386,84 +386,84 @@ export default function TeamSchedulePage() {
               </select>
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Title</label>
+              <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Title</label>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Tuesday Practice — Corner Canyon"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Date</label>
+              <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Date</label>
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Start</label>
+              <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Start</label>
               <input
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">End</label>
+              <label className="block text-xs font-semibold text-sl-ink-muted mb-1">End</label>
               <input
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Trailhead / Location</label>
+              <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Trailhead / Location</label>
               <input
                 value={locationName}
                 onChange={(e) => setLocationName(e.target.value)}
                 placeholder="Equestrian Park Trailhead"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Map URL (optional)</label>
+              <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Map URL (optional)</label>
               <input
                 value={trailheadUrl}
                 onChange={(e) => setTrailheadUrl(e.target.value)}
                 placeholder="https://maps.google.com/..."
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Skill Focus</label>
+              <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Skill Focus</label>
               <input
                 value={skillFocus}
                 onChange={(e) => setSkillFocus(e.target.value)}
                 placeholder="Switchbacks & braking control"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Main Set</label>
+              <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Main Set</label>
               <input
                 value={mainSet}
                 onChange={(e) => setMainSet(e.target.value)}
                 placeholder="Zone 2 endurance climb + 2 skill loops"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div className="flex items-center justify-between">
-            <label className="flex items-center gap-2 text-sm text-gray-700">
+            <label className="flex items-center gap-2 text-sm text-sl-ink">
               <input
                 type="checkbox"
                 checked={trailSyncBooked}
@@ -473,7 +473,7 @@ export default function TeamSchedulePage() {
             </label>
             <button
               type="submit"
-              className="rounded-lg bg-blue-600 px-5 py-2 text-sm text-white font-semibold hover:bg-blue-700"
+              className="rounded-lg bg-sl-pine px-5 py-2 text-sm text-sl-on-pine font-semibold hover:bg-sl-pine-hover"
             >
               Publish Event
             </button>
@@ -482,9 +482,9 @@ export default function TeamSchedulePage() {
       )}
 
       {isLoading ? (
-        <div className="py-10 text-center text-gray-500">Loading schedule...</div>
+        <div className="py-10 text-center text-sl-ink-muted">Loading schedule...</div>
       ) : events.length === 0 ? (
-        <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-10 text-center text-sm text-gray-500">
+        <div className="rounded-xl bg-sl-surface shadow-sm border border-sl-border p-10 text-center text-sm text-sl-ink-muted">
           No scheduled practices or events yet.
         </div>
       ) : (
@@ -494,23 +494,23 @@ export default function TeamSchedulePage() {
             return (
               <div
                 key={ev.eventId}
-                className={`rounded-xl bg-white border p-5 shadow-sm flex flex-wrap items-start justify-between gap-4 ${
-                  ev.weatherStatus === 'cancelled' ? 'border-red-300 bg-red-50/40' : 'border-gray-200'
+                className={`rounded-xl bg-sl-surface border p-5 shadow-sm flex flex-wrap items-start justify-between gap-4 ${
+                  ev.weatherStatus === 'cancelled' ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50' : 'border-sl-border'
                 }`}
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-blue-100 text-blue-800 px-2 py-0.5 text-xs font-semibold uppercase">
+                    <span className="rounded bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 px-2 py-0.5 text-xs font-semibold uppercase">
                       {ev.type.replace('_', ' ')}
                     </span>
-                    <h2 className="text-lg font-bold text-gray-900">{ev.title}</h2>
+                    <h2 className="text-lg font-bold text-sl-ink">{ev.title}</h2>
                     {ev.trailSyncBooked && (
-                      <span className="rounded bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-medium">
+                      <span className="rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 px-2 py-0.5 text-xs font-medium">
                         TrailSync ✓
                       </span>
                     )}
                     {ev.sessionPlan?.templateTitle && (
-                      <span className="rounded bg-indigo-100 text-indigo-800 px-2 py-0.5 text-xs font-medium">
+                      <span className="rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 px-2 py-0.5 text-xs font-medium">
                         Plan: {ev.sessionPlan.templateTitle}
                       </span>
                     )}
@@ -518,8 +518,8 @@ export default function TeamSchedulePage() {
                       <span
                         className={`rounded px-2 py-0.5 text-xs font-bold ${
                           evForecast.status === 'critical'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-amber-100 text-amber-800'
+                            ? 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200'
+                            : 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200'
                         }`}
                       >
                         +{evForecast.totalAdditionalLeadersNeeded} leader
@@ -527,17 +527,17 @@ export default function TeamSchedulePage() {
                       </span>
                     )}
                     {ev.weatherStatus !== 'scheduled' && (
-                      <span className="rounded bg-red-100 text-red-800 px-2 py-0.5 text-xs font-bold uppercase">
+                      <span className="rounded bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200 px-2 py-0.5 text-xs font-bold uppercase">
                         {ev.weatherStatus}
                       </span>
                     )}
                   </div>
-                  <div className="text-sm text-gray-600">
+                  <div className="text-sm text-sl-ink-muted">
                     {new Date(ev.startsAt).toLocaleString()} · <strong>{ev.locationName}</strong>
                     {evForecast ? ` · ~${evForecast.expectedTotalRiders} expected riders` : ''}
                   </div>
                   {ev.sessionPlan?.skillFocus && (
-                    <div className="text-xs text-gray-600">
+                    <div className="text-xs text-sl-ink-muted">
                       <strong>Focus:</strong> {ev.sessionPlan.skillFocus}
                       {ev.sessionPlan.mainSet ? ` · ${ev.sessionPlan.mainSet}` : ''}
                     </div>
@@ -556,7 +556,7 @@ export default function TeamSchedulePage() {
                               [ev.eventId]: e.target.value,
                             }))
                           }
-                          className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700 max-w-48"
+                          className="rounded-lg border border-sl-border-strong bg-sl-surface px-2 py-1.5 text-xs text-sl-ink max-w-48"
                         >
                           <option value="">Apply Plan Template...</option>
                           {templates.map((tpl) => (
@@ -569,7 +569,7 @@ export default function TeamSchedulePage() {
                           type="button"
                           disabled={!selectedTemplates[ev.eventId] || applyingEventId === ev.eventId}
                           onClick={() => handleApplyTemplate(ev)}
-                          className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                          className="rounded-lg bg-sl-pine px-2.5 py-1.5 text-xs font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                         >
                           {applyingEventId === ev.eventId ? 'Applying...' : 'Apply'}
                         </button>
@@ -578,7 +578,7 @@ export default function TeamSchedulePage() {
                   )}
                   <Link
                     href={`/teams/${teamId}/trailhead?eventId=${ev.eventId}`}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs text-white font-semibold hover:bg-emerald-700"
+                    className="rounded-lg bg-sl-pine px-3 py-1.5 text-xs text-sl-on-pine font-semibold hover:bg-sl-pine-hover"
                   >
                     Trailhead Check-In
                   </Link>
@@ -589,7 +589,7 @@ export default function TeamSchedulePage() {
                       onChange={(e) =>
                         handleWeatherChange(ev, e.target.value as PracticeEvent['weatherStatus'])
                       }
-                      className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700"
+                      className="rounded-lg border border-sl-border-strong bg-sl-surface px-2 py-1.5 text-xs text-sl-ink"
                     >
                       <option value="scheduled">Scheduled</option>
                       <option value="modified">Weather Modified</option>

@@ -507,8 +507,8 @@ export default function TeamCommunicationsPage() {
       {/* Header + Provider Status Badges (strictly bound to route teamId — no inline team selector) */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Team Integrations Hub</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-3xl font-bold text-sl-ink">Team Integrations Hub</h1>
+          <p className="text-sm text-sl-ink-muted mt-1">
             {teamDisplayName
               ? `Unified announcements & channel sync for ${teamDisplayName} across Teams, Slack, and AWS SES.`
               : 'Unified announcements & channel sync across Microsoft Teams, Slack, and AWS SES.'}
@@ -520,8 +520,8 @@ export default function TeamCommunicationsPage() {
             <span
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 config.msTeams.enabled && config.msTeams.configured
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-gray-100 text-gray-600'
+                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-sl-surface-subtle text-sl-ink-muted'
               }`}
             >
               Teams: {config.msTeams.enabled && config.msTeams.configured ? 'Active' : 'Off'}
@@ -529,8 +529,8 @@ export default function TeamCommunicationsPage() {
             <span
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 config.slack.enabled && config.slack.configured
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-gray-100 text-gray-600'
+                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-sl-surface-subtle text-sl-ink-muted'
               }`}
             >
               Slack: {config.slack.enabled && config.slack.configured ? 'Active' : 'Off'}
@@ -538,8 +538,8 @@ export default function TeamCommunicationsPage() {
             <span
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 config.sesEmail.enabled && config.sesEmail.configured
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-gray-100 text-gray-600'
+                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-sl-surface-subtle text-sl-ink-muted'
               }`}
             >
               SES Email: {config.sesEmail.enabled && config.sesEmail.configured ? 'Active' : 'Off'}
@@ -551,7 +551,7 @@ export default function TeamCommunicationsPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-700"
+          className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200"
         >
           {error}
         </div>
@@ -560,7 +560,7 @@ export default function TeamCommunicationsPage() {
       {statusMessage && (
         <div
           role="status"
-          className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800"
+          className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 text-sm text-emerald-900 dark:text-emerald-200"
         >
           {statusMessage}
         </div>
@@ -572,7 +572,7 @@ export default function TeamCommunicationsPage() {
           <div
             role="tablist"
             aria-label="Integrations Hub sections"
-            className="flex flex-wrap gap-2 border-b border-gray-200 pb-2"
+            className="flex flex-wrap gap-2 border-b border-sl-border pb-2"
           >
             {(
               [
@@ -590,8 +590,8 @@ export default function TeamCommunicationsPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
                   activeTab === tab.id
-                    ? 'bg-gray-900 text-white'
-                    : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
+                    ? 'bg-sl-pine text-sl-on-pine'
+                    : 'bg-sl-surface text-sl-ink border border-sl-border hover:bg-sl-surface-subtle'
                 }`}
               >
                 {tab.label}
@@ -607,13 +607,13 @@ export default function TeamCommunicationsPage() {
                 <RoleGuard allowedRoles={MANAGER_ROLES} teamId={teamId}>
                   <form
                     onSubmit={handleDispatchAnnouncement}
-                    className="rounded-xl bg-white shadow-sm border border-gray-200 p-6 space-y-4"
+                    className="rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6 space-y-4"
                   >
                     <div>
-                      <h2 className="text-lg font-semibold text-gray-900">
+                      <h2 className="text-lg font-semibold text-sl-ink">
                         Quick Announcement / Weather Alert Composer
                       </h2>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-sl-ink-muted">
                         Dispatches to enabled Microsoft Teams and Slack channel webhooks, with
                         optional one-way BCC urgent email via AWS SES.
                       </p>
@@ -622,7 +622,7 @@ export default function TeamCommunicationsPage() {
                     <div>
                       <label
                         htmlFor="composer-channel"
-                        className="block text-sm font-medium text-gray-700 mb-1"
+                        className="block text-sm font-medium text-sl-ink mb-1"
                       >
                         Channel
                       </label>
@@ -630,7 +630,7 @@ export default function TeamCommunicationsPage() {
                         id="composer-channel"
                         value={channel}
                         onChange={(e) => setChannel(e.target.value as IntegrationChannel)}
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                       >
                         <option value="announcements">#Announcements</option>
                         <option value="practices">#Practices</option>
@@ -642,7 +642,7 @@ export default function TeamCommunicationsPage() {
                     <div>
                       <label
                         htmlFor="composer-title"
-                        className="block text-sm font-medium text-gray-700 mb-1"
+                        className="block text-sm font-medium text-sl-ink mb-1"
                       >
                         Title
                       </label>
@@ -653,14 +653,14 @@ export default function TeamCommunicationsPage() {
                         value={postTitle}
                         onChange={(e) => setPostTitle(e.target.value)}
                         placeholder="Lightning Delay — Eagle Mountain Trailhead"
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                       />
                     </div>
 
                     <div>
                       <label
                         htmlFor="composer-message"
-                        className="block text-sm font-medium text-gray-700 mb-1"
+                        className="block text-sm font-medium text-sl-ink mb-1"
                       >
                         Message
                       </label>
@@ -671,21 +671,21 @@ export default function TeamCommunicationsPage() {
                         value={postBody}
                         onChange={(e) => setPostBody(e.target.value)}
                         placeholder="Practice delayed 30 minutes due to lightning. Please shelter in vehicles."
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                       />
                     </div>
 
-                    <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
-                      <label className="flex items-start gap-2.5 text-sm font-medium text-amber-950 cursor-pointer">
+                    <div className="rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-3">
+                      <label className="flex items-start gap-2.5 text-sm font-medium text-amber-900 dark:text-amber-200 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={urgentEmail}
                           onChange={(e) => setUrgentEmail(e.target.checked)}
-                          className="mt-0.5 rounded border-amber-400"
+                          className="mt-0.5 rounded border-amber-200 dark:border-amber-800"
                         />
                         <span>
                           Also send one-way urgent email via AWS SES
-                          <span className="block text-xs font-normal text-amber-800 mt-0.5">
+                          <span className="block text-xs font-normal text-amber-900 dark:text-amber-200 mt-0.5">
                             {config?.sesEmail.enabled && config.sesEmail.configured
                               ? `BCC privacy-safe delivery to ${AUDIENCE_LABELS[config.sesEmail.audienceMode]} (from ${config.sesEmail.senderEmail}).`
                               : 'Configure and enable AWS SES Urgent Email in the SES tab to activate email delivery.'}
@@ -697,35 +697,35 @@ export default function TeamCommunicationsPage() {
                     <button
                       type="submit"
                       disabled={isPosting}
-                      className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                      className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                     >
                       {isPosting ? 'Dispatching...' : `Send to #${channel}`}
                     </button>
 
                     {deliveryReport && (
-                      <div className="rounded-lg bg-gray-50 border border-gray-200 p-4 space-y-2">
-                        <div className="text-sm font-semibold text-gray-900">
+                      <div className="rounded-lg bg-sl-surface-subtle border border-sl-border p-4 space-y-2">
+                        <div className="text-sm font-semibold text-sl-ink">
                           Delivery Summary ({deliveryReport.deliveredCount} delivered)
                         </div>
                         <ul className="space-y-1.5 text-xs">
                           {deliveryReport.results.map((item) => (
                             <li
                               key={item.provider}
-                              className="flex items-start justify-between gap-2 rounded bg-white p-2 border border-gray-200"
+                              className="flex items-start justify-between gap-2 rounded bg-sl-surface p-2 border border-sl-border"
                             >
                               <div>
-                                <span className="font-semibold text-gray-800">
+                                <span className="font-semibold text-sl-ink">
                                   {PROVIDER_LABELS[item.provider]}
                                 </span>
-                                <p className="text-gray-600 mt-0.5">{item.message}</p>
+                                <p className="text-sl-ink-muted mt-0.5">{item.message}</p>
                               </div>
                               <span
                                 className={`shrink-0 rounded-full px-2 py-0.5 font-semibold ${
                                   item.status === 'delivered'
-                                    ? 'bg-emerald-100 text-emerald-800'
+                                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
                                     : item.status === 'failed'
-                                      ? 'bg-red-100 text-red-800'
-                                      : 'bg-gray-100 text-gray-600'
+                                      ? 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200'
+                                      : 'bg-sl-surface-subtle text-sl-ink-muted'
                                 }`}
                               >
                                 {item.status}
@@ -740,19 +740,19 @@ export default function TeamCommunicationsPage() {
 
                 {/* Roster & Ride-Group Channel Sync */}
                 <RoleGuard allowedRoles={MANAGER_ROLES} teamId={teamId}>
-                  <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-6 space-y-4">
+                  <div className="rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6 space-y-4">
                     <div>
-                      <h2 className="text-lg font-semibold text-gray-900">
+                      <h2 className="text-lg font-semibold text-sl-ink">
                         Roster &amp; Ride-Group Channel Sync
                       </h2>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-sl-ink-muted">
                         Syncs active riders/guardians to Teams or Slack ride-group channels. Both
                         providers enforce the Two-Adult Rule (≥2 ride leaders required per group).
                       </p>
                     </div>
 
                     <div className="space-y-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-sl-ink-muted">
                         Microsoft Teams Sync
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -760,7 +760,7 @@ export default function TeamCommunicationsPage() {
                           type="button"
                           disabled={isSyncing}
                           onClick={() => handleRosterSync(true)}
-                          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                          className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
                         >
                           Preview Teams Dry Run
                         </button>
@@ -768,15 +768,15 @@ export default function TeamCommunicationsPage() {
                           type="button"
                           disabled={isSyncing}
                           onClick={() => handleRosterSync(false)}
-                          className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          className="rounded-lg bg-sl-pine px-3 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                         >
                           Run Live Teams Sync
                         </button>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-gray-100 space-y-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <div className="pt-3 border-t border-sl-border space-y-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-sl-ink-muted">
                         Slack Ride-Group Channel Sync
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -784,7 +784,7 @@ export default function TeamCommunicationsPage() {
                           type="button"
                           disabled={isSyncing}
                           onClick={() => handleSlackChannelSync(true)}
-                          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                          className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
                         >
                           Preview Slack Sync
                         </button>
@@ -792,7 +792,7 @@ export default function TeamCommunicationsPage() {
                           type="button"
                           disabled={isSyncing}
                           onClick={() => handleSlackChannelSync(false)}
-                          className="rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700 disabled:opacity-50"
+                          className="rounded-lg bg-purple-700 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
                         >
                           Run Live Slack Sync
                         </button>
@@ -800,12 +800,12 @@ export default function TeamCommunicationsPage() {
                     </div>
 
                     <RoleGuard allowedRoles={OFFBOARD_ROLES} teamId={teamId}>
-                      <div className="pt-3 border-t border-gray-100 flex flex-wrap gap-2">
+                      <div className="pt-3 border-t border-sl-border flex flex-wrap gap-2">
                         <button
                           type="button"
                           disabled={isSyncing}
                           onClick={() => handleOffboard(true)}
-                          className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                          className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-3 py-2 text-sm font-medium text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950/70 disabled:opacity-50"
                         >
                           Preview Guest Offboard
                         </button>
@@ -813,7 +813,7 @@ export default function TeamCommunicationsPage() {
                           type="button"
                           disabled={isSyncing}
                           onClick={() => handleOffboard(false)}
-                          className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                          className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
                         >
                           Offboard Inactive Guests
                         </button>
@@ -821,28 +821,28 @@ export default function TeamCommunicationsPage() {
                     </RoleGuard>
 
                     {syncReport && (
-                      <div className="rounded-lg bg-gray-50 border border-gray-200 p-4 text-sm space-y-2">
-                        <div className="font-semibold text-gray-900">
+                      <div className="rounded-lg bg-sl-surface-subtle border border-sl-border p-4 text-sm space-y-2">
+                        <div className="font-semibold text-sl-ink">
                           Teams Sync Report {syncReport.dryRun ? '(Dry Run)' : '(Live)'}
                         </div>
                         <div className="grid grid-cols-3 gap-2 text-xs">
-                          <div className="rounded bg-white p-2 border border-gray-200">
-                            <div className="text-gray-500">Guests Invited</div>
+                          <div className="rounded bg-sl-surface p-2 border border-sl-border">
+                            <div className="text-sl-ink-muted">Guests Invited</div>
                             <div className="text-lg font-bold">{syncReport.guestsInvited}</div>
                           </div>
-                          <div className="rounded bg-white p-2 border border-gray-200">
-                            <div className="text-gray-500">Team Members</div>
+                          <div className="rounded bg-sl-surface p-2 border border-sl-border">
+                            <div className="text-sl-ink-muted">Team Members</div>
                             <div className="text-lg font-bold">{syncReport.teamMembersAdded}</div>
                           </div>
-                          <div className="rounded bg-white p-2 border border-gray-200">
-                            <div className="text-gray-500">Channel Adds</div>
+                          <div className="rounded bg-sl-surface p-2 border border-sl-border">
+                            <div className="text-sl-ink-muted">Channel Adds</div>
                             <div className="text-lg font-bold">
                               {syncReport.channelMembersAdded}
                             </div>
                           </div>
                         </div>
                         {syncReport.warnings.length > 0 && (
-                          <ul className="list-disc pl-5 text-xs text-amber-800 space-y-1">
+                          <ul className="list-disc pl-5 text-xs text-amber-900 dark:text-amber-200 space-y-1">
                             {syncReport.warnings.map((w, idx) => (
                               <li key={idx}>{w}</li>
                             ))}
@@ -852,12 +852,12 @@ export default function TeamCommunicationsPage() {
                     )}
 
                     {slackSyncReport && (
-                      <div className="rounded-lg bg-purple-50 border border-purple-200 p-4 text-sm space-y-2">
-                        <div className="font-semibold text-purple-950">
+                      <div className="rounded-lg bg-purple-100 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 p-4 text-sm space-y-2">
+                        <div className="font-semibold text-purple-900 dark:text-purple-200">
                           Slack Sync Report {slackSyncReport.dryRun ? '(Dry Run)' : '(Live)'}
                         </div>
                         {slackSyncReport.results && slackSyncReport.results.length > 0 && (
-                          <ul className="space-y-1 text-xs text-purple-900">
+                          <ul className="space-y-1 text-xs text-purple-900 dark:text-purple-200">
                             {slackSyncReport.results.map((r) => (
                               <li key={r.groupId}>
                                 <span className="font-semibold">{r.groupName}:</span>{' '}
@@ -869,7 +869,7 @@ export default function TeamCommunicationsPage() {
                           </ul>
                         )}
                         {slackSyncReport.warnings.length > 0 && (
-                          <ul className="list-disc pl-5 text-xs text-amber-800 space-y-1">
+                          <ul className="list-disc pl-5 text-xs text-amber-900 dark:text-amber-200 space-y-1">
                             {slackSyncReport.warnings.map((w, idx) => (
                               <li key={idx}>{w}</li>
                             ))}
@@ -879,13 +879,13 @@ export default function TeamCommunicationsPage() {
                     )}
 
                     {offboardReport && (
-                      <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 text-sm space-y-1">
-                        <div className="font-semibold text-amber-900">
+                      <div className="rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-4 text-sm space-y-1">
+                        <div className="font-semibold text-amber-900 dark:text-amber-200">
                           Offboarding {offboardReport.dryRun ? 'Preview' : 'Complete'}:{' '}
                           {offboardReport.removedCount}/{offboardReport.candidateCount} removed
                         </div>
                         {offboardReport.athletes.length > 0 && (
-                          <ul className="list-disc pl-5 text-xs text-amber-900">
+                          <ul className="list-disc pl-5 text-xs text-amber-900 dark:text-amber-200">
                             {offboardReport.athletes.map((a) => (
                               <li key={a.athleteId}>{a.name}</li>
                             ))}
@@ -898,16 +898,16 @@ export default function TeamCommunicationsPage() {
               </div>
 
               {/* Recent Activity Logs */}
-              <div className="rounded-xl bg-white shadow-sm border border-gray-200 p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">Recent Sync Activity</h2>
+              <div className="rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6">
+                <h2 className="text-lg font-semibold text-sl-ink mb-4">Recent Sync Activity</h2>
                 {isLoading ? (
-                  <p className="text-sm text-gray-500">Loading activity logs...</p>
+                  <p className="text-sm text-sl-ink-muted">Loading activity logs...</p>
                 ) : logs.length === 0 ? (
-                  <p className="text-sm text-gray-500">No integration events recorded yet.</p>
+                  <p className="text-sm text-sl-ink-muted">No integration events recorded yet.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
-                      <thead className="border-b border-gray-200 text-xs uppercase text-gray-500">
+                      <thead className="border-b border-sl-border text-xs uppercase text-sl-ink-muted">
                         <tr>
                           <th className="py-2 pr-4">Action</th>
                           <th className="py-2 pr-4">Status</th>
@@ -915,27 +915,27 @@ export default function TeamCommunicationsPage() {
                           <th className="py-2">Time</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-gray-100">
+                      <tbody className="divide-y divide-sl-border">
                         {logs.map((entry) => (
                           <tr key={entry.syncId}>
-                            <td className="py-2 pr-4 font-mono text-xs text-gray-700">
+                            <td className="py-2 pr-4 font-mono text-xs text-sl-ink">
                               {entry.action}
                             </td>
                             <td className="py-2 pr-4">
                               <span
                                 className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                                   entry.status === 'success'
-                                    ? 'bg-emerald-100 text-emerald-800'
+                                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
                                     : entry.status === 'warning'
-                                      ? 'bg-amber-100 text-amber-800'
-                                      : 'bg-red-100 text-red-800'
+                                      ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200'
+                                      : 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200'
                                 }`}
                               >
                                 {entry.status}
                               </span>
                             </td>
-                            <td className="py-2 pr-4 text-gray-800">{entry.summary}</td>
-                            <td className="py-2 text-xs text-gray-500">
+                            <td className="py-2 pr-4 text-sl-ink">{entry.summary}</td>
+                            <td className="py-2 text-xs text-sl-ink-muted">
                               {new Date(entry.createdAt).toLocaleString()}
                             </td>
                           </tr>
@@ -953,26 +953,26 @@ export default function TeamCommunicationsPage() {
             <RoleGuard allowedRoles={ADMIN_ROLES} teamId={teamId}>
               <form
                 onSubmit={handleSaveTeams}
-                className="rounded-xl bg-white shadow-sm border border-gray-200 p-6 space-y-5"
+                className="rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6 space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h2 className="text-lg font-semibold text-gray-900">
+                    <h2 className="text-lg font-semibold text-sl-ink">
                       Microsoft Teams Integration
                     </h2>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-sl-ink-muted">
                       Per-team override stored encrypted in AWS Secrets Manager
                       {config?.msTeams.inheritedFromOrg
                         ? ' (currently inheriting organization-level Teams config).'
                         : '.'}
                     </p>
                   </div>
-                  <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                  <label className="flex items-center gap-2 text-sm font-medium text-sl-ink">
                     <input
                       type="checkbox"
                       checked={teamsEnabled}
                       onChange={(e) => setTeamsEnabled(e.target.checked)}
-                      className="rounded border-gray-300"
+                      className="rounded border-sl-border-strong"
                     />
                     Enable Microsoft Teams
                   </label>
@@ -982,7 +982,7 @@ export default function TeamCommunicationsPage() {
                   <div>
                     <label
                       htmlFor="teams-tenant-id"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Entra Tenant ID
                     </label>
@@ -992,13 +992,13 @@ export default function TeamCommunicationsPage() {
                       value={tenantId}
                       onChange={(e) => setTenantId(e.target.value)}
                       placeholder="00000000-0000-0000-0000-000000000000"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="teams-client-id"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       App Registration Client ID
                     </label>
@@ -1008,13 +1008,13 @@ export default function TeamCommunicationsPage() {
                       value={clientId}
                       onChange={(e) => setClientId(e.target.value)}
                       placeholder="Application (client) ID"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="teams-client-secret"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Client Secret{' '}
                       {config?.msTeams.clientSecretConfigured
@@ -1031,13 +1031,13 @@ export default function TeamCommunicationsPage() {
                           ? '••••••••••••'
                           : 'Paste secret value'
                       }
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="teams-team-id"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Microsoft Teams Team ID
                     </label>
@@ -1047,13 +1047,13 @@ export default function TeamCommunicationsPage() {
                       value={teamsTeamId}
                       onChange={(e) => setTeamsTeamId(e.target.value)}
                       placeholder="Teams Group/Team GUID"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="teams-invite-mode"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Guest Invite Mode
                     </label>
@@ -1061,7 +1061,7 @@ export default function TeamCommunicationsPage() {
                       id="teams-invite-mode"
                       value={inviteMode}
                       onChange={(e) => setInviteMode(e.target.value as InviteMode)}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     >
                       <option value="guardians_and_riders">Guardians &amp; Riders</option>
                       <option value="guardians_only">Guardians Only</option>
@@ -1070,15 +1070,15 @@ export default function TeamCommunicationsPage() {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-gray-100">
-                  <h3 className="text-sm font-semibold text-gray-800 mb-3">
+                <div className="pt-3 border-t border-sl-border">
+                  <h3 className="text-sm font-semibold text-sl-ink mb-3">
                     Incoming Webhook URLs (leave blank to preserve stored URLs)
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label
                         htmlFor="teams-wh-announcements"
-                        className="block text-xs font-medium text-gray-600 mb-1"
+                        className="block text-xs font-medium text-sl-ink-muted mb-1"
                       >
                         #Announcements Webhook{' '}
                         {config?.msTeams.webhooks.announcements.configured ? '(configured)' : ''}
@@ -1091,13 +1091,13 @@ export default function TeamCommunicationsPage() {
                         placeholder={
                           config?.msTeams.webhooks.announcements.maskedUrl ?? 'https://prod-...'
                         }
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="teams-wh-practices"
-                        className="block text-xs font-medium text-gray-600 mb-1"
+                        className="block text-xs font-medium text-sl-ink-muted mb-1"
                       >
                         #Practices Webhook{' '}
                         {config?.msTeams.webhooks.practices.configured ? '(configured)' : ''}
@@ -1110,13 +1110,13 @@ export default function TeamCommunicationsPage() {
                         placeholder={
                           config?.msTeams.webhooks.practices.maskedUrl ?? 'https://prod-...'
                         }
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="teams-wh-races"
-                        className="block text-xs font-medium text-gray-600 mb-1"
+                        className="block text-xs font-medium text-sl-ink-muted mb-1"
                       >
                         #Races Webhook{' '}
                         {config?.msTeams.webhooks.races.configured ? '(configured)' : ''}
@@ -1127,13 +1127,13 @@ export default function TeamCommunicationsPage() {
                         value={teamsWhRaces}
                         onChange={(e) => setTeamsWhRaces(e.target.value)}
                         placeholder={config?.msTeams.webhooks.races.maskedUrl ?? 'https://prod-...'}
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="teams-wh-coaches"
-                        className="block text-xs font-medium text-gray-600 mb-1"
+                        className="block text-xs font-medium text-sl-ink-muted mb-1"
                       >
                         #Coaches Webhook{' '}
                         {config?.msTeams.webhooks.coaches.configured ? '(configured)' : ''}
@@ -1146,17 +1146,17 @@ export default function TeamCommunicationsPage() {
                         placeholder={
                           config?.msTeams.webhooks.coaches.maskedUrl ?? 'https://prod-...'
                         }
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="pt-3 border-t border-sl-border flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="submit"
                     disabled={isSavingTeams}
-                    className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                    className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                   >
                     {isSavingTeams ? 'Saving...' : 'Save Teams Settings'}
                   </button>
@@ -1166,7 +1166,7 @@ export default function TeamCommunicationsPage() {
                       aria-label="Microsoft Teams test channel"
                       value={teamsTestChannel}
                       onChange={(e) => setTeamsTestChannel(e.target.value as IntegrationChannel)}
-                      className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     >
                       <option value="announcements">#Announcements</option>
                       <option value="practices">#Practices</option>
@@ -1177,7 +1177,7 @@ export default function TeamCommunicationsPage() {
                       type="button"
                       disabled={testingProvider === 'ms_teams'}
                       onClick={() => handleSendTest('ms_teams')}
-                      className="rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
+                      className="rounded-lg border border-sl-pine/30 bg-sl-pine-soft px-3 py-2 text-sm font-semibold text-sl-ink hover:bg-sl-pine-soft disabled:opacity-50"
                     >
                       {testingProvider === 'ms_teams' ? 'Sending...' : 'Send Test Message'}
                     </button>
@@ -1192,22 +1192,22 @@ export default function TeamCommunicationsPage() {
             <RoleGuard allowedRoles={ADMIN_ROLES} teamId={teamId}>
               <form
                 onSubmit={handleSaveSlack}
-                className="rounded-xl bg-white shadow-sm border border-gray-200 p-6 space-y-5"
+                className="rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6 space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h2 className="text-lg font-semibold text-gray-900">Slack Integration</h2>
-                    <p className="text-xs text-gray-500">
+                    <h2 className="text-lg font-semibold text-sl-ink">Slack Integration</h2>
+                    <p className="text-xs text-sl-ink-muted">
                       Configure Slack Incoming Webhooks for formatted Block Kit alerts and an
                       optional Bot Token for Two-Adult-Rule ride-group channel invites.
                     </p>
                   </div>
-                  <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                  <label className="flex items-center gap-2 text-sm font-medium text-sl-ink">
                     <input
                       type="checkbox"
                       checked={slackEnabled}
                       onChange={(e) => setSlackEnabled(e.target.checked)}
-                      className="rounded border-gray-300"
+                      className="rounded border-sl-border-strong"
                     />
                     Enable Slack
                   </label>
@@ -1217,7 +1217,7 @@ export default function TeamCommunicationsPage() {
                   <div>
                     <label
                       htmlFor="slack-wh-announcements"
-                      className="block text-xs font-medium text-gray-600 mb-1"
+                      className="block text-xs font-medium text-sl-ink-muted mb-1"
                     >
                       #announcements Webhook{' '}
                       {config?.slack.webhooks.announcements.configured ? '(configured)' : ''}
@@ -1231,13 +1231,13 @@ export default function TeamCommunicationsPage() {
                         config?.slack.webhooks.announcements.maskedUrl ??
                         'https://hooks.slack.com/services/...'
                       }
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="slack-wh-practices"
-                      className="block text-xs font-medium text-gray-600 mb-1"
+                      className="block text-xs font-medium text-sl-ink-muted mb-1"
                     >
                       #practices Webhook{' '}
                       {config?.slack.webhooks.practices.configured ? '(configured)' : ''}
@@ -1251,13 +1251,13 @@ export default function TeamCommunicationsPage() {
                         config?.slack.webhooks.practices.maskedUrl ??
                         'https://hooks.slack.com/services/...'
                       }
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="slack-wh-races"
-                      className="block text-xs font-medium text-gray-600 mb-1"
+                      className="block text-xs font-medium text-sl-ink-muted mb-1"
                     >
                       #races Webhook {config?.slack.webhooks.races.configured ? '(configured)' : ''}
                     </label>
@@ -1270,13 +1270,13 @@ export default function TeamCommunicationsPage() {
                         config?.slack.webhooks.races.maskedUrl ??
                         'https://hooks.slack.com/services/...'
                       }
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="slack-wh-coaches"
-                      className="block text-xs font-medium text-gray-600 mb-1"
+                      className="block text-xs font-medium text-sl-ink-muted mb-1"
                     >
                       #coaches Webhook{' '}
                       {config?.slack.webhooks.coaches.configured ? '(configured)' : ''}
@@ -1290,16 +1290,16 @@ export default function TeamCommunicationsPage() {
                         config?.slack.webhooks.coaches.maskedUrl ??
                         'https://hooks.slack.com/services/...'
                       }
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="pt-3 border-t border-sl-border grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label
                       htmlFor="slack-bot-token"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Bot Token (Optional){' '}
                       {config?.slack.botTokenConfigured
@@ -1314,13 +1314,13 @@ export default function TeamCommunicationsPage() {
                       placeholder={
                         config?.slack.botTokenConfigured ? '••••••••••••' : 'xoxb-...'
                       }
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="slack-default-channel"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Default Channel ID (for Ride-Group Invites)
                     </label>
@@ -1330,16 +1330,16 @@ export default function TeamCommunicationsPage() {
                       value={slackDefaultChannelId}
                       onChange={(e) => setSlackDefaultChannelId(e.target.value)}
                       placeholder="C0123456789"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="pt-3 border-t border-sl-border flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="submit"
                     disabled={isSavingSlack}
-                    className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                    className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                   >
                     {isSavingSlack ? 'Saving...' : 'Save Slack Settings'}
                   </button>
@@ -1349,7 +1349,7 @@ export default function TeamCommunicationsPage() {
                       aria-label="Slack test channel"
                       value={slackTestChannel}
                       onChange={(e) => setSlackTestChannel(e.target.value as IntegrationChannel)}
-                      className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     >
                       <option value="announcements">#announcements</option>
                       <option value="practices">#practices</option>
@@ -1360,7 +1360,7 @@ export default function TeamCommunicationsPage() {
                       type="button"
                       disabled={testingProvider === 'slack'}
                       onClick={() => handleSendTest('slack')}
-                      className="rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-sm font-semibold text-purple-800 hover:bg-purple-100 disabled:opacity-50"
+                      className="rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-100 dark:bg-purple-950/60 px-3 py-2 text-sm font-semibold text-purple-900 dark:text-purple-200 hover:bg-purple-200 dark:hover:bg-purple-950/80 disabled:opacity-50"
                     >
                       {testingProvider === 'slack' ? 'Sending...' : 'Send Test Message'}
                     </button>
@@ -1375,24 +1375,24 @@ export default function TeamCommunicationsPage() {
             <RoleGuard allowedRoles={ADMIN_ROLES} teamId={teamId}>
               <form
                 onSubmit={handleSaveSes}
-                className="rounded-xl bg-white shadow-sm border border-gray-200 p-6 space-y-5"
+                className="rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6 space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h2 className="text-lg font-semibold text-gray-900">
+                    <h2 className="text-lg font-semibold text-sl-ink">
                       AWS SES Urgent Email (One-Way BCC)
                     </h2>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-sl-ink-muted">
                       Sends privacy-safe BCC weather and trailhead alerts in batches of up to 50
                       recipients without exposing family email addresses.
                     </p>
                   </div>
-                  <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                  <label className="flex items-center gap-2 text-sm font-medium text-sl-ink">
                     <input
                       type="checkbox"
                       checked={sesEnabled}
                       onChange={(e) => setSesEnabled(e.target.checked)}
-                      className="rounded border-gray-300"
+                      className="rounded border-sl-border-strong"
                     />
                     Enable AWS SES Urgent Email
                   </label>
@@ -1402,7 +1402,7 @@ export default function TeamCommunicationsPage() {
                   <div>
                     <label
                       htmlFor="ses-sender-email"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Verified Sender Email
                     </label>
@@ -1412,13 +1412,13 @@ export default function TeamCommunicationsPage() {
                       value={sesSenderEmail}
                       onChange={(e) => setSesSenderEmail(e.target.value)}
                       placeholder="alerts@squadlogic.io"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="ses-sender-name"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Sender Display Name
                     </label>
@@ -1428,13 +1428,13 @@ export default function TeamCommunicationsPage() {
                       value={sesSenderName}
                       onChange={(e) => setSesSenderName(e.target.value)}
                       placeholder="Lehi MTB Alerts"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="ses-reply-to"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Reply-To Email (Optional)
                     </label>
@@ -1444,13 +1444,13 @@ export default function TeamCommunicationsPage() {
                       value={sesReplyToEmail}
                       onChange={(e) => setSesReplyToEmail(e.target.value)}
                       placeholder="headcoach@team.org"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="ses-audience-mode"
-                      className="block text-sm font-medium text-gray-700 mb-1"
+                      className="block text-sm font-medium text-sl-ink mb-1"
                     >
                       Audience Mode
                     </label>
@@ -1458,7 +1458,7 @@ export default function TeamCommunicationsPage() {
                       id="ses-audience-mode"
                       value={sesAudienceMode}
                       onChange={(e) => setSesAudienceMode(e.target.value as SesAudienceMode)}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     >
                       <option value="guardians_and_riders">Guardians &amp; Riders</option>
                       <option value="guardians_only">Guardians Only</option>
@@ -1467,11 +1467,11 @@ export default function TeamCommunicationsPage() {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="pt-3 border-t border-sl-border flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="submit"
                     disabled={isSavingSes}
-                    className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                    className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                   >
                     {isSavingSes ? 'Saving...' : 'Save SES Settings'}
                   </button>
@@ -1483,13 +1483,13 @@ export default function TeamCommunicationsPage() {
                       value={sesTestRecipient}
                       onChange={(e) => setSesTestRecipient(e.target.value)}
                       placeholder="coach@example.com"
-                      className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      className="rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                     />
                     <button
                       type="button"
                       disabled={testingProvider === 'ses_email' || !sesTestRecipient.trim()}
                       onClick={() => handleSendTest('ses_email')}
-                      className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                      className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-3 py-2 text-sm font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950/70 disabled:opacity-50"
                     >
                       {testingProvider === 'ses_email' ? 'Sending...' : 'Send Test Email'}
                     </button>

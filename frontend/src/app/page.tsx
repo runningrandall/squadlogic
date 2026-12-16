@@ -26,18 +26,18 @@ export default function Home() {
       : '/dashboard';
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-6">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-sl-bg px-6">
       <div className="text-center max-w-2xl">
-        <h1 className="text-5xl sm:text-6xl font-bold text-gray-900 mb-4">
+        <h1 className="text-5xl sm:text-6xl font-bold text-sl-ink mb-4">
           SquadLogic
         </h1>
-        <p className="text-lg sm:text-xl text-gray-600 mb-8">
+        <p className="text-lg sm:text-xl text-sl-ink-muted mb-8">
           The all-in-one platform for managing your cycling and sports teams.
           Organize rosters, ride groups, training progression, and race day logistics.
         </p>
 
         {error && (
-          <div className="mb-6 max-w-sm mx-auto p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-sm">
+          <div className="mb-6 max-w-sm mx-auto p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 rounded-lg text-sm">
             {error}
           </div>
         )}
@@ -46,7 +46,7 @@ export default function Home() {
           <div className="flex justify-center">
             <Link
               href={dashboardHref}
-              className="rounded-lg bg-blue-600 px-8 py-3 text-white font-semibold hover:bg-blue-700 transition-colors"
+              className="rounded-lg bg-sl-pine px-8 py-3 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors"
             >
               {dashboardHref === '/onboarding' ? 'Finish Team Setup' : 'Open Dashboard'}
             </Link>
@@ -57,13 +57,13 @@ export default function Home() {
             <div className="flex gap-3">
               <Link
                 href="/login"
-                className="flex-1 rounded-lg bg-blue-600 px-4 py-2.5 text-white font-semibold hover:bg-blue-700 transition-colors text-center"
+                className="flex-1 rounded-lg bg-sl-pine px-4 py-2.5 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors text-center"
               >
                 Sign In
               </Link>
               <Link
                 href="/signup"
-                className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-gray-700 font-semibold hover:bg-gray-100 transition-colors text-center"
+                className="flex-1 rounded-lg border border-sl-border-strong bg-sl-surface px-4 py-2.5 text-sl-ink font-semibold hover:bg-sl-surface-subtle transition-colors text-center"
               >
                 Create Account
               </Link>

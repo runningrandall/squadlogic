@@ -85,29 +85,29 @@ export default function NewAthletePage() {
     <RoleGuard
       allowedRoles={['SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager']}
       fallback={
-        <div className="text-center py-12 text-gray-500">
+        <div className="text-center py-12 text-sl-ink-muted">
           You do not have permission to add athletes.
         </div>
       }
     >
       <div className="max-w-2xl">
         <div className="mb-8">
-          <Link href="/athletes" className="text-sm text-blue-600 hover:underline">
+          <Link href="/athletes" className="text-sm text-sl-pine hover:underline">
             &larr; Back to Athletes
           </Link>
-          <h1 className="text-3xl font-bold text-gray-900 mt-2">Add Athlete</h1>
+          <h1 className="text-3xl font-bold text-sl-ink mt-2">Add Athlete</h1>
         </div>
 
         {error && (
-          <div className="rounded-lg bg-red-50 border border-red-200 p-4 mb-6">
-            <p className="text-red-800">{error}</p>
+          <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 mb-6">
+            <p className="text-red-800 dark:text-red-200">{error}</p>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <form onSubmit={handleSubmit} className="space-y-6 bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="firstName" className="block text-sm font-medium text-sl-ink mb-1">
                 First Name *
               </label>
               <input
@@ -117,11 +117,11 @@ export default function NewAthletePage() {
                 required
                 value={form.firstName}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="lastName" className="block text-sm font-medium text-sl-ink mb-1">
                 Last Name *
               </label>
               <input
@@ -131,13 +131,13 @@ export default function NewAthletePage() {
                 required
                 value={form.lastName}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="email" className="block text-sm font-medium text-sl-ink mb-1">
               Email
             </label>
             <input
@@ -146,13 +146,13 @@ export default function NewAthletePage() {
               name="email"
               value={form.email}
               onChange={handleChange}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="phone" className="block text-sm font-medium text-sl-ink mb-1">
                 Phone
               </label>
               <input
@@ -161,11 +161,11 @@ export default function NewAthletePage() {
                 name="phone"
                 value={form.phone}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label htmlFor="dateOfBirth" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="dateOfBirth" className="block text-sm font-medium text-sl-ink mb-1">
                 Date of Birth
               </label>
               <input
@@ -174,14 +174,14 @@ export default function NewAthletePage() {
                 name="dateOfBirth"
                 value={form.dateOfBirth}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="positions" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="positions" className="block text-sm font-medium text-sl-ink mb-1">
                 Positions
               </label>
               <input
@@ -191,11 +191,11 @@ export default function NewAthletePage() {
                 value={form.positions}
                 onChange={handleChange}
                 placeholder="e.g. Forward, Midfielder"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label htmlFor="jerseyNumber" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="jerseyNumber" className="block text-sm font-medium text-sl-ink mb-1">
                 Jersey Number
               </label>
               <input
@@ -204,31 +204,31 @@ export default function NewAthletePage() {
                 name="jerseyNumber"
                 value={form.jerseyNumber}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           {teams.length > 0 && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-sl-ink mb-2">
                 Assign to Teams
               </label>
-              <div className="space-y-2 max-h-48 overflow-y-auto border border-gray-200 rounded-lg p-3">
+              <div className="space-y-2 max-h-48 overflow-y-auto border border-sl-border rounded-lg p-3">
                 {teams.map((team) => (
-                  <label key={team.teamId} className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-1 rounded">
+                  <label key={team.teamId} className="flex items-center gap-3 cursor-pointer hover:bg-sl-surface-subtle p-1 rounded">
                     <input
                       type="checkbox"
                       checked={selectedTeams.includes(team.teamId)}
                       onChange={() => toggleTeam(team.teamId)}
-                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      className="rounded border-sl-border-strong text-sl-pine focus:ring-sl-pine"
                     />
-                    <span className="text-sm text-gray-700">{team.name}</span>
-                    <span className="text-xs text-gray-400">{team.sport}</span>
+                    <span className="text-sm text-sl-ink">{team.name}</span>
+                    <span className="text-xs text-sl-ink-muted">{team.sport}</span>
                   </label>
                 ))}
               </div>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-sl-ink-muted mt-1">
                 {selectedTeams.length} team{selectedTeams.length !== 1 ? 's' : ''} selected
               </p>
             </div>
@@ -238,13 +238,13 @@ export default function NewAthletePage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors disabled:opacity-50"
             >
               {isSubmitting ? 'Adding...' : 'Add Athlete'}
             </button>
             <Link
               href="/athletes"
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              className="rounded-lg border border-sl-border-strong px-4 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle transition-colors"
             >
               Cancel
             </Link>

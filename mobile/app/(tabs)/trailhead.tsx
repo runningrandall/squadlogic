@@ -262,8 +262,8 @@ export default function TrailheadScreen() {
                     status: 'checked_in' as TrailheadAttendanceStatus,
                     label: 'Check In',
                     icon: 'checkmark-circle-outline' as const,
-                    activeColor: theme.colors.pine,
-                    activeText: theme.colors.onPine,
+                    activeColor: theme.colors.success,
+                    activeText: theme.colors.onSuccess,
                   },
                   {
                     status: 'checked_out' as TrailheadAttendanceStatus,
@@ -276,8 +276,8 @@ export default function TrailheadScreen() {
                     status: 'absent' as TrailheadAttendanceStatus,
                     label: 'Not Here',
                     icon: 'close-circle-outline' as const,
-                    activeColor: theme.colors.borderStrong,
-                    activeText: '#FFFFFF',
+                    activeColor: theme.colors.danger,
+                    activeText: theme.colors.onDanger,
                   },
                 ] as const
               ).map((action) => {

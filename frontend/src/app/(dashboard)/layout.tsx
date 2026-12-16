@@ -212,7 +212,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
         </Link>
         <Link
           href={trailheadHref}
-          className="min-h-[44px] inline-flex items-center rounded-lg bg-[#C24A27] text-white px-3.5 text-xs font-semibold hover:bg-[#A23B1D] shrink-0 transition-colors"
+          className="min-h-[44px] inline-flex items-center rounded-lg bg-[#B5401F] text-white px-3.5 text-xs font-semibold hover:bg-[#993518] shrink-0 transition-colors"
         >
           Trailhead
         </Link>

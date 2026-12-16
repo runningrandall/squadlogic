@@ -170,15 +170,15 @@ function getNormalizedOrgRole(
 function statusBadgeClass(status: string): string {
   switch (status) {
     case 'pending':
-      return 'bg-blue-50 text-blue-700';
+      return 'bg-sky-100 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200';
     case 'accepted':
-      return 'bg-emerald-50 text-emerald-700';
+      return 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200';
     case 'revoked':
-      return 'bg-gray-100 text-gray-600';
+      return 'bg-sl-surface-subtle text-sl-ink-muted';
     case 'expired':
-      return 'bg-amber-50 text-amber-700';
+      return 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200';
     default:
-      return 'bg-gray-100 text-gray-700';
+      return 'bg-sl-surface-subtle text-sl-ink';
   }
 }
 
@@ -596,13 +596,13 @@ export function TeamInvitationsPanel({
     <section
       ref={sectionRef}
       id="invite-staff"
-      className="mt-8 rounded-xl bg-white shadow-sm border border-gray-200 p-6"
+      className="mt-8 rounded-xl bg-sl-surface shadow-sm border border-sl-border p-6"
     >
       <div className="mb-4">
-        <h2 className="text-lg font-bold text-gray-900">
+        <h2 className="text-lg font-bold text-sl-ink">
           Invite Coaches &amp; Staff
         </h2>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-sl-ink-muted">
           Assign one or more teams with per-team staff roles. Invited staff sign
           in with Google or email and receive access automatically.
         </p>
@@ -611,7 +611,7 @@ export function TeamInvitationsPanel({
       {error && (
         <div
           role="alert"
-          className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm"
+          className="mb-4 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 rounded-lg text-sm"
         >
           {error}
         </div>
@@ -622,8 +622,8 @@ export function TeamInvitationsPanel({
           role="status"
           className={`mb-4 p-3 rounded-lg text-sm border ${
             notice.tone === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-amber-50 border-amber-200 text-amber-800'
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+              : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
           }`}
         >
           {notice.message}
@@ -635,7 +635,7 @@ export function TeamInvitationsPanel({
           <div className="md:col-span-5">
             <label
               htmlFor="invite-email"
-              className="block text-xs font-medium text-gray-700 mb-1"
+              className="block text-xs font-medium text-sl-ink mb-1"
             >
               Staff Email (optional — leave blank for shareable code)
             </label>
@@ -647,7 +647,7 @@ export function TeamInvitationsPanel({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="coach@example.com"
-              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-sm border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted rounded-lg focus:ring-2 focus:ring-sl-pine focus:border-sl-pine"
             />
           </div>
 
@@ -655,7 +655,7 @@ export function TeamInvitationsPanel({
             <div className="md:col-span-4">
               <label
                 htmlFor="invite-org-role"
-                className="block text-xs font-medium text-gray-700 mb-1"
+                className="block text-xs font-medium text-sl-ink mb-1"
               >
                 Organization Role (optional)
               </label>
@@ -666,7 +666,7 @@ export function TeamInvitationsPanel({
                 onChange={(e) =>
                   setSelectedOrgRole(e.target.value as InvitableOrgRole | '')
                 }
-                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white"
+                className="w-full px-3 py-2 text-sm border border-sl-border-strong rounded-lg bg-sl-surface text-sl-ink"
               >
                 <option value="">None (team assignments only)</option>
                 {allowedOrgRoles.map((r) => (
@@ -682,7 +682,7 @@ export function TeamInvitationsPanel({
             <div className="md:col-span-3">
               <label
                 htmlFor="invite-max-uses"
-                className="block text-xs font-medium text-gray-700 mb-1"
+                className="block text-xs font-medium text-sl-ink mb-1"
               >
                 Max Uses
               </label>
@@ -693,19 +693,19 @@ export function TeamInvitationsPanel({
                 max={100}
                 value={maxUses}
                 onChange={(e) => setMaxUses(Number(e.target.value) || 1)}
-                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
+                className="w-full px-3 py-2 text-sm border border-sl-border-strong bg-sl-surface text-sl-ink rounded-lg"
               />
             </div>
           )}
         </div>
 
         {/* Multi-team per-team role assignment builder */}
-        <fieldset className="rounded-lg border border-gray-200 p-4">
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-gray-600">
+        <fieldset className="rounded-lg border border-sl-border p-4">
+          <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-sl-ink-muted">
             Team Assignments
           </legend>
           {authorizedTeams.length === 0 ? (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-sl-ink-muted">
               {allowedOrgRoles.length > 0
                 ? 'No teams available yet. You can still create an organization-level invitation above.'
                 : 'You do not have Team Manager or higher authority on any teams.'}
@@ -725,13 +725,13 @@ export function TeamInvitationsPanel({
                     key={team.teamId}
                     className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 transition-colors ${
                       isChecked
-                        ? 'border-blue-300 bg-blue-50/40'
-                        : 'border-gray-200 bg-white'
+                        ? 'border-sl-pine bg-sl-pine-soft'
+                        : 'border-sl-border bg-sl-surface'
                     }`}
                   >
                     <label
                       htmlFor={checkboxId}
-                      className="flex items-center gap-2.5 text-sm font-medium text-gray-900 cursor-pointer"
+                      className="flex items-center gap-2.5 text-sm font-medium text-sl-ink cursor-pointer"
                     >
                       <input
                         id={checkboxId}
@@ -744,7 +744,7 @@ export function TeamInvitationsPanel({
                             e.target.checked,
                           )
                         }
-                        className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        className="h-4 w-4 rounded border-sl-border-strong text-sl-pine focus:ring-sl-pine"
                       />
                       <span>{team.name}</span>
                     </label>
@@ -753,7 +753,7 @@ export function TeamInvitationsPanel({
                       <div className="flex items-center gap-2">
                         <label
                           htmlFor={selectId}
-                          className="text-xs font-medium text-gray-600"
+                          className="text-xs font-medium text-sl-ink-muted"
                         >
                           Role
                         </label>
@@ -767,7 +767,7 @@ export function TeamInvitationsPanel({
                               e.target.value as StaffTeamRole,
                             )
                           }
-                          className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-800 focus:ring-2 focus:ring-blue-500"
+                          className="rounded-lg border border-sl-border-strong bg-sl-surface px-2.5 py-1.5 text-xs font-medium text-sl-ink focus:ring-2 focus:ring-sl-pine"
                         >
                           {allowedRoles.map((option) => (
                             <option key={option.value} value={option.value}>
@@ -785,7 +785,7 @@ export function TeamInvitationsPanel({
         </fieldset>
 
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-sl-ink-muted">
             {orderedSelectedAssignments.length > 0
               ? `${orderedSelectedAssignments.length} team${orderedSelectedAssignments.length === 1 ? '' : 's'} selected`
               : selectedOrgRole
@@ -795,7 +795,7 @@ export function TeamInvitationsPanel({
           <button
             type="submit"
             disabled={!canSubmit}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
           >
             {isSubmitting ? 'Creating...' : 'Create Invitation'}
           </button>
@@ -803,14 +803,14 @@ export function TeamInvitationsPanel({
       </form>
 
       {isLoading ? (
-        <div className="text-sm text-gray-400">Loading invitations...</div>
+        <div className="text-sm text-sl-ink-muted">Loading invitations...</div>
       ) : invitations.length === 0 ? (
-        <div className="text-sm text-gray-500">No invite links yet.</div>
+        <div className="text-sm text-sl-ink-muted">No invite links yet.</div>
       ) : (
-        <div className="overflow-x-auto border border-gray-200 rounded-lg">
+        <div className="overflow-x-auto border border-sl-border rounded-lg">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase text-gray-500">
+              <tr className="border-b border-sl-border bg-sl-surface-subtle text-left text-xs font-semibold uppercase text-sl-ink-muted">
                 <th className="px-4 py-2.5">Code / Recipient</th>
                 <th className="px-4 py-2.5">Assignments</th>
                 <th className="px-4 py-2.5">Status</th>
@@ -818,20 +818,20 @@ export function TeamInvitationsPanel({
                 <th className="px-4 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-sl-border">
               {invitations.map((inv) => {
                 const assignments = getNormalizedAssignments(inv);
                 const normalizedOrgRole = getNormalizedOrgRole(inv);
                 const isPending = inv.status === 'pending';
 
                 return (
-                  <tr key={inv.invitationId} className="hover:bg-gray-50">
+                  <tr key={inv.invitationId} className="hover:bg-sl-surface-subtle">
                     <td className="px-4 py-3 align-top">
-                      <div className="font-mono font-semibold text-gray-900">
+                      <div className="font-mono font-semibold text-sl-ink">
                         {inv.code}
                       </div>
                       {inv.email && (
-                        <div className="text-xs text-gray-500">
+                        <div className="text-xs text-sl-ink-muted">
                           For {inv.email}
                         </div>
                       )}
@@ -839,20 +839,20 @@ export function TeamInvitationsPanel({
                     <td className="px-4 py-3 align-top">
                       <div className="flex flex-wrap gap-1.5">
                         {normalizedOrgRole && (
-                          <span className="inline-flex items-center rounded-full bg-purple-50 border border-purple-200 text-purple-800 px-2.5 py-0.5 text-xs font-medium">
+                          <span className="inline-flex items-center rounded-full bg-purple-100 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200 px-2.5 py-0.5 text-xs font-medium">
                             Org · {normalizedOrgRole}
                           </span>
                         )}
                         {assignments.map((assignment) => (
                           <span
                             key={`${inv.invitationId}-${assignment.teamId}`}
-                            className="inline-flex items-center rounded-full bg-blue-50 border border-blue-200 text-blue-800 px-2.5 py-0.5 text-xs font-medium"
+                            className="inline-flex items-center rounded-full bg-sl-pine-soft border border-sl-pine/30 text-sl-pine px-2.5 py-0.5 text-xs font-medium"
                           >
                             {assignment.teamName} · {assignment.role}
                           </span>
                         ))}
                         {!normalizedOrgRole && assignments.length === 0 && (
-                          <span className="inline-flex items-center rounded-full bg-gray-100 text-gray-700 px-2.5 py-0.5 text-xs font-medium">
+                          <span className="inline-flex items-center rounded-full bg-sl-surface-subtle text-sl-ink px-2.5 py-0.5 text-xs font-medium">
                             {inv.role}
                           </span>
                         )}
@@ -865,7 +865,7 @@ export function TeamInvitationsPanel({
                         {inv.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 align-top text-xs text-gray-600">
+                    <td className="px-4 py-3 align-top text-xs text-sl-ink-muted">
                       {inv.useCount}/{inv.maxUses}
                     </td>
                     <td className="px-4 py-3 align-top text-right">
@@ -874,7 +874,7 @@ export function TeamInvitationsPanel({
                           <button
                             type="button"
                             onClick={() => handleCopyLink(inv)}
-                            className="rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                            className="rounded-md border border-sl-border-strong bg-sl-surface px-2.5 py-1 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle"
                           >
                             {copiedId === inv.invitationId
                               ? 'Copied!'
@@ -885,7 +885,7 @@ export function TeamInvitationsPanel({
                               type="button"
                               disabled={resendingId === inv.invitationId}
                               onClick={() => handleResendEmail(inv)}
-                              className="rounded-md border border-blue-200 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                              className="rounded-md border border-sl-pine/40 px-2.5 py-1 text-xs font-medium text-sl-pine hover:bg-sl-pine-soft disabled:opacity-50"
                             >
                               {resendingId === inv.invitationId
                                 ? 'Sending...'
@@ -895,7 +895,7 @@ export function TeamInvitationsPanel({
                           <button
                             type="button"
                             onClick={() => handleRevoke(inv.invitationId)}
-                            className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                            className="rounded-md border border-red-200 dark:border-red-800 px-2.5 py-1 text-xs font-medium text-red-800 dark:text-red-200 hover:bg-red-50 dark:hover:bg-red-950/50"
                           >
                             Revoke
                           </button>
@@ -905,7 +905,7 @@ export function TeamInvitationsPanel({
                           type="button"
                           disabled={reinvitingId === inv.invitationId}
                           onClick={() => handleReinvite(inv)}
-                          className="rounded-md border border-blue-200 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                          className="rounded-md border border-sl-pine/40 px-2.5 py-1 text-xs font-medium text-sl-pine hover:bg-sl-pine-soft disabled:opacity-50"
                         >
                           {reinvitingId === inv.invitationId
                             ? 'Re-inviting...'

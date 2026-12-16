@@ -167,12 +167,12 @@ export default function RideGroupsBoardPage() {
   }
 
   if (isLoading) {
-    return <div className="py-12 text-center text-gray-500">Loading ride groups...</div>;
+    return <div className="py-12 text-center text-sl-ink-muted">Loading ride groups...</div>;
   }
 
   if (error) {
     return (
-      <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-red-800">{error}</div>
+      <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-red-800 dark:text-red-200">{error}</div>
     );
   }
 
@@ -186,8 +186,8 @@ export default function RideGroupsBoardPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Ride Group Board</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-3xl font-bold text-sl-ink">Ride Group Board</h1>
+          <p className="text-sm text-sl-ink-muted mt-1">
             Drag riders between groups, enforce {ratioLabel} leader coverage + Two-Adult Rule, and review TrailSync headcounts.
             {board.latestTimeTrialName ? ` Latest TT: ${board.latestTimeTrialName}.` : ''}
           </p>
@@ -195,7 +195,7 @@ export default function RideGroupsBoardPage() {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href={`/teams/${teamId}/petitions`}
-            className="rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+            className="rounded-lg border border-sl-pine/30 bg-sl-pine-soft px-3.5 py-2 text-sm font-semibold text-sl-ink hover:bg-sl-pine-soft transition-colors"
           >
             Petitions
           </Link>
@@ -206,12 +206,12 @@ export default function RideGroupsBoardPage() {
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
                 placeholder="New group name (e.g. Group 1)"
-                className="rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                className="rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
               <button
                 type="submit"
                 disabled={creatingGroup || !newGroupName.trim()}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white font-semibold hover:bg-blue-700 disabled:opacity-50"
+                className="rounded-lg bg-sl-pine px-4 py-2 text-sm text-sl-on-pine font-semibold hover:bg-sl-pine-hover disabled:opacity-50"
               >
                 Add Group
               </button>
@@ -222,25 +222,25 @@ export default function RideGroupsBoardPage() {
 
       {/* TrailSync Summary Banner */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <div className="rounded-xl bg-white border border-gray-200 p-4">
-          <div className="text-xs font-medium text-gray-500 uppercase">Assigned Riders</div>
-          <div className="text-2xl font-bold text-gray-900 mt-1">{board.trailSyncSummary.totalRiders}</div>
+        <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+          <div className="text-xs font-medium text-sl-ink-muted uppercase">Assigned Riders</div>
+          <div className="text-2xl font-bold text-sl-ink mt-1">{board.trailSyncSummary.totalRiders}</div>
         </div>
-        <div className="rounded-xl bg-white border border-gray-200 p-4">
-          <div className="text-xs font-medium text-gray-500 uppercase">Assigned Leaders</div>
-          <div className="text-2xl font-bold text-blue-700 mt-1">{board.trailSyncSummary.totalLeaders}</div>
+        <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+          <div className="text-xs font-medium text-sl-ink-muted uppercase">Assigned Leaders</div>
+          <div className="text-2xl font-bold text-sl-pine mt-1">{board.trailSyncSummary.totalLeaders}</div>
         </div>
-        <div className="rounded-xl bg-white border border-gray-200 p-4">
-          <div className="text-xs font-medium text-gray-500 uppercase">TrailSync Headcount</div>
-          <div className="text-2xl font-bold text-purple-700 mt-1">{board.trailSyncSummary.totalHeadcount}</div>
+        <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+          <div className="text-xs font-medium text-sl-ink-muted uppercase">TrailSync Headcount</div>
+          <div className="text-2xl font-bold text-purple-900 dark:text-purple-200 mt-1">{board.trailSyncSummary.totalHeadcount}</div>
         </div>
-        <div className="rounded-xl bg-white border border-gray-200 p-4">
-          <div className="text-xs font-medium text-gray-500 uppercase">{ratioLabel} Ratio Compliant</div>
+        <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+          <div className="text-xs font-medium text-sl-ink-muted uppercase">{ratioLabel} Ratio Compliant</div>
           <div
             className={`text-2xl font-bold mt-1 ${
               board.trailSyncSummary.groupsCompliant === board.trailSyncSummary.totalGroups
-                ? 'text-emerald-700'
-                : 'text-amber-600'
+                ? 'text-emerald-900 dark:text-emerald-200'
+                : 'text-amber-900 dark:text-amber-200'
             }`}
           >
             {board.trailSyncSummary.groupsCompliant} / {board.trailSyncSummary.totalGroups}
@@ -260,14 +260,14 @@ export default function RideGroupsBoardPage() {
                 setDragging(null);
               }
             }}
-            className={`rounded-xl bg-white border shadow-sm p-4 flex flex-col gap-3 ${
-              col.coverage.meetsRatio ? 'border-gray-200' : 'border-amber-300'
+            className={`rounded-xl bg-sl-surface border shadow-sm p-4 flex flex-col gap-3 ${
+              col.coverage.meetsRatio ? 'border-sl-border' : 'border-amber-200 dark:border-amber-800'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-lg font-bold text-gray-900">{col.group.name}</h2>
-                <div className="text-xs text-gray-500">
+                <h2 className="text-lg font-bold text-sl-ink">{col.group.name}</h2>
+                <div className="text-xs text-sl-ink-muted">
                   {col.coverage.riderCount} riders · {col.coverage.leaderCount} leaders · Max{' '}
                   {col.coverage.targetRatio}:1 · TrailSync:{' '}
                   <strong>{col.coverage.headcountForTrailSync}</strong>
@@ -276,8 +276,8 @@ export default function RideGroupsBoardPage() {
               <span
                 className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                   col.coverage.meetsRatio && col.coverage.meetsTwoAdultRule
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-800'
+                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                    : 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200'
                 }`}
               >
                 {col.coverage.meetsRatio
@@ -287,9 +287,9 @@ export default function RideGroupsBoardPage() {
             </div>
 
             {/* Leaders Section */}
-            <div className="rounded-lg bg-gray-50 border border-gray-100 p-2.5">
+            <div className="rounded-lg bg-sl-surface-subtle border border-sl-border p-2.5">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-semibold uppercase text-gray-500">
+                <span className="text-xs font-semibold uppercase text-sl-ink-muted">
                   Leaders (min {col.coverage.minLeaders})
                 </span>
                 <RoleGuard allowedRoles={MANAGER_ROLES}>
@@ -298,7 +298,7 @@ export default function RideGroupsBoardPage() {
                       setEditingLeadersFor(col.group.groupId);
                       setSelectedLeaderIds(col.group.leaderCoachIds ?? []);
                     }}
-                    className="text-xs text-blue-600 hover:underline font-medium"
+                    className="text-xs text-sl-pine hover:underline font-medium"
                   >
                     Assign
                   </button>
@@ -309,7 +309,7 @@ export default function RideGroupsBoardPage() {
                   {board.availableCoaches.map((coach) => {
                     const checked = selectedLeaderIds.includes(coach.coachId);
                     return (
-                      <label key={coach.coachId} className="flex items-center gap-2 text-xs text-gray-700">
+                      <label key={coach.coachId} className="flex items-center gap-2 text-xs text-sl-ink">
                         <input
                           type="checkbox"
                           checked={checked}
@@ -330,26 +330,26 @@ export default function RideGroupsBoardPage() {
                   <div className="flex gap-2 pt-1">
                     <button
                       onClick={() => handleSaveLeaders(col.group.groupId)}
-                      className="rounded bg-blue-600 px-2.5 py-1 text-xs text-white font-semibold"
+                      className="rounded bg-sl-pine px-2.5 py-1 text-xs text-sl-on-pine font-semibold"
                     >
                       Save
                     </button>
                     <button
                       onClick={() => setEditingLeadersFor(null)}
-                      className="rounded bg-gray-200 px-2.5 py-1 text-xs text-gray-700"
+                      className="rounded bg-sl-surface-subtle px-2.5 py-1 text-xs text-sl-ink"
                     >
                       Cancel
                     </button>
                   </div>
                 </div>
               ) : col.leaders.length === 0 ? (
-                <div className="text-xs text-amber-700">No leaders assigned yet</div>
+                <div className="text-xs text-amber-900 dark:text-amber-200">No leaders assigned yet</div>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {col.leaders.map((l) => (
                     <span
                       key={l.coachId}
-                      className="inline-flex items-center rounded bg-blue-50 border border-blue-200 px-2 py-0.5 text-xs text-blue-900"
+                      className="inline-flex items-center rounded bg-sl-pine-soft border border-sl-pine/30 px-2 py-0.5 text-xs text-sl-ink"
                     >
                       {l.firstName} {l.lastName}
                     </span>
@@ -361,7 +361,7 @@ export default function RideGroupsBoardPage() {
             {/* Rider Cards */}
             <div className="space-y-2 flex-1">
               {col.riders.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-gray-200 py-6 text-center text-xs text-gray-400">
+                <div className="rounded-lg border border-dashed border-sl-border py-6 text-center text-xs text-sl-ink-muted">
                   Drag riders here
                 </div>
               ) : (
@@ -372,18 +372,18 @@ export default function RideGroupsBoardPage() {
                     onDragStart={() =>
                       setDragging({ athleteId: rider.athleteId, fromGroupId: col.group.groupId })
                     }
-                    className="rounded-lg border border-gray-200 bg-white p-2.5 hover:border-blue-300 cursor-grab flex items-center justify-between gap-2"
+                    className="rounded-lg border border-sl-border bg-sl-surface p-2.5 hover:border-sl-pine cursor-grab flex items-center justify-between gap-2"
                   >
                     <div>
-                      <div className="text-sm font-medium text-gray-900">
+                      <div className="text-sm font-medium text-sl-ink">
                         {rider.firstName} {rider.lastName}
                       </div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-sl-ink-muted">
                         {rider.grade ? `Gr ${rider.grade}` : 'Gr —'} · TT:{' '}
                         {formatSeconds(rider.latestTimeTrialSeconds)} · Skill:{' '}
                         {rider.latestSkillAverage !== null ? `${rider.latestSkillAverage}/4` : '—'}
                         {rider.stravaMiles30d !== null && rider.stravaMiles30d !== undefined && (
-                          <span className="ml-1.5 inline-flex items-center rounded bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-700">
+                          <span className="ml-1.5 inline-flex items-center rounded bg-sl-sandstone-soft px-1.5 py-0.5 text-[11px] font-medium text-sl-sandstone">
                             {rider.stravaMiles30d} mi (30d)
                           </span>
                         )}
@@ -400,7 +400,7 @@ export default function RideGroupsBoardPage() {
                             e.target.value || null,
                           )
                         }
-                        className="rounded border border-gray-200 text-xs px-1.5 py-1 text-gray-600"
+                        className="rounded border border-sl-border text-xs px-1.5 py-1 text-sl-ink-muted"
                       >
                         <option value="">Unassign</option>
                         {board.groups.map((g) => (
@@ -426,17 +426,17 @@ export default function RideGroupsBoardPage() {
               setDragging(null);
             }
           }}
-          className="rounded-xl bg-gray-100 border border-dashed border-gray-300 p-4 flex flex-col gap-3"
+          className="rounded-xl bg-sl-surface-subtle border border-dashed border-sl-border-strong p-4 flex flex-col gap-3"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-gray-700">Unassigned Riders</h2>
-            <span className="text-xs font-semibold text-gray-500">
+            <h2 className="text-lg font-bold text-sl-ink">Unassigned Riders</h2>
+            <span className="text-xs font-semibold text-sl-ink-muted">
               {board.unassignedAthletes.length}
             </span>
           </div>
           <div className="space-y-2">
             {board.unassignedAthletes.length === 0 ? (
-              <div className="py-6 text-center text-xs text-gray-500">All active riders assigned!</div>
+              <div className="py-6 text-center text-xs text-sl-ink-muted">All active riders assigned!</div>
             ) : (
               board.unassignedAthletes.map((rider) => (
                 <div
@@ -445,13 +445,13 @@ export default function RideGroupsBoardPage() {
                   onDragStart={() =>
                     setDragging({ athleteId: rider.athleteId, fromGroupId: null })
                   }
-                  className="rounded-lg border border-gray-200 bg-white p-2.5 hover:border-blue-300 cursor-grab flex items-center justify-between gap-2"
+                  className="rounded-lg border border-sl-border bg-sl-surface p-2.5 hover:border-sl-pine cursor-grab flex items-center justify-between gap-2"
                 >
                   <div>
-                    <div className="text-sm font-medium text-gray-900">
+                    <div className="text-sm font-medium text-sl-ink">
                       {rider.firstName} {rider.lastName}
                     </div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-sl-ink-muted">
                       {rider.grade ? `Gr ${rider.grade}` : 'Gr —'} · TT:{' '}
                       {formatSeconds(rider.latestTimeTrialSeconds)} · Skill:{' '}
                       {rider.latestSkillAverage !== null ? `${rider.latestSkillAverage}/4` : '—'}
@@ -464,7 +464,7 @@ export default function RideGroupsBoardPage() {
                       onChange={(e) =>
                         e.target.value && handleMoveAthlete(rider.athleteId, null, e.target.value)
                       }
-                      className="rounded border border-gray-200 text-xs px-1.5 py-1 text-gray-600"
+                      className="rounded border border-sl-border text-xs px-1.5 py-1 text-sl-ink-muted"
                     >
                       <option value="">Assign...</option>
                       {board.groups.map((g) => (
