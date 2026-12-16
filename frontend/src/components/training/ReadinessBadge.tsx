@@ -10,13 +10,13 @@ export type TrainingReadinessStatus =
   | 'insufficient_data';
 
 const STATUS_META: Record<TrainingReadinessStatus, { label: string; classes: string }> = {
-  optimal: { label: 'Optimal Build', classes: 'bg-emerald-100 text-emerald-800' },
-  fresh: { label: 'Fresh / Race Ready', classes: 'bg-blue-100 text-blue-800' },
-  caution: { label: 'Caution — Load Spike', classes: 'bg-amber-100 text-amber-800' },
-  overtraining_risk: { label: 'Overtraining Risk', classes: 'bg-red-100 text-red-800' },
-  rest_needed: { label: 'Rest Day Needed', classes: 'bg-amber-100 text-amber-900' },
-  inactive: { label: '14d+ Inactive', classes: 'bg-gray-200 text-gray-700' },
-  insufficient_data: { label: 'Building Baseline', classes: 'bg-gray-100 text-gray-600' },
+  optimal: { label: 'Optimal Build', classes: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200' },
+  fresh: { label: 'Fresh / Race Ready', classes: 'bg-sky-100 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200' },
+  caution: { label: 'Caution — Load Spike', classes: 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200' },
+  overtraining_risk: { label: 'Overtraining Risk', classes: 'bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200' },
+  rest_needed: { label: 'Rest Day Needed', classes: 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200' },
+  inactive: { label: '14d+ Inactive', classes: 'bg-sl-surface-subtle text-sl-ink' },
+  insufficient_data: { label: 'Building Baseline', classes: 'bg-sl-surface-subtle text-sl-ink-muted' },
 };
 
 export function ReadinessBadge({ status }: { status: TrainingReadinessStatus }) {

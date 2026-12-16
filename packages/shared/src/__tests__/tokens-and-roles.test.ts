@@ -40,13 +40,16 @@ describe('@squadlogic/shared tokens', () => {
       pineHover: '#144730',
       onPine: '#FFFFFF',
       pineSoft: '#E6F2EC',
-      sandstone: '#C24A27',
-      sandstoneHover: '#A23B1D',
+      sandstone: '#B5401F',
+      sandstoneHover: '#993518',
       onSandstone: '#FFFFFF',
       sandstoneSoft: '#FDF1EC',
       success: '#1F6E4A',
-      warning: '#B45309',
+      onSuccess: '#FFFFFF',
+      warning: '#A14A07',
+      onWarning: '#FFFFFF',
       danger: '#B91C1C',
+      onDanger: '#FFFFFF',
     });
 
     // Dark mode (Charcoal Trail)
@@ -67,8 +70,11 @@ describe('@squadlogic/shared tokens', () => {
       onSandstone: '#1B0B06',
       sandstoneSoft: '#3B1E14',
       success: '#34D399',
+      onSuccess: '#0A1F15',
       warning: '#FBBF24',
+      onWarning: '#1B1404',
       danger: '#F87171',
+      onDanger: '#1F0909',
     });
 
     expect(SQUADLOGIC_PALETTE).toBe(SQUADLOGIC_TOKENS);
@@ -87,6 +93,83 @@ describe('@squadlogic/shared tokens', () => {
     expect(SQUADLOGIC_SPACING.minTouchTarget).toBe(44);
     expect(SQUADLOGIC_BRAND_META.bundleId).toBe('io.squadlogic.app');
     expect(SQUADLOGIC_BRAND_META.scheme).toBe('squadlogic');
+  });
+
+  it('meets WCAG 2.1 AA contrast ratios (>= 4.5:1 text, >= 3.0:1 UI borders) for every light and dark semantic pair', () => {
+    trace("FR-030-AC-1");
+
+    const relativeLuminance = (hex: string): number => {
+      const normalized = hex.replace('#', '');
+      const [r, g, b] = [0, 2, 4].map((offset) => {
+        const srgb = Number.parseInt(normalized.slice(offset, offset + 2), 16) / 255;
+        return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+
+    const contrastRatio = (fg: string, bg: string): number => {
+      const l1 = relativeLuminance(fg);
+      const l2 = relativeLuminance(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+
+    const textPairs = [
+      ['ink', 'bg'],
+      ['ink', 'surface'],
+      ['ink', 'surfaceSubtle'],
+      ['inkMuted', 'bg'],
+      ['inkMuted', 'surface'],
+      ['inkMuted', 'surfaceSubtle'],
+      ['pine', 'bg'],
+      ['pine', 'surface'],
+      ['pine', 'surfaceSubtle'],
+      ['pine', 'pineSoft'],
+      ['onPine', 'pine'],
+      ['onPine', 'pineHover'],
+      ['sandstone', 'bg'],
+      ['sandstone', 'surface'],
+      ['sandstone', 'surfaceSubtle'],
+      ['sandstone', 'sandstoneSoft'],
+      ['onSandstone', 'sandstone'],
+      ['onSandstone', 'sandstoneHover'],
+      ['success', 'bg'],
+      ['success', 'surface'],
+      ['success', 'surfaceSubtle'],
+      ['onSuccess', 'success'],
+      ['warning', 'bg'],
+      ['warning', 'surface'],
+      ['warning', 'surfaceSubtle'],
+      ['onWarning', 'warning'],
+      ['danger', 'bg'],
+      ['danger', 'surface'],
+      ['danger', 'surfaceSubtle'],
+      ['onDanger', 'danger'],
+    ] as const;
+
+    const uiBorderPairs = [
+      ['borderStrong', 'bg'],
+      ['borderStrong', 'surface'],
+      ['borderStrong', 'surfaceSubtle'],
+    ] as const;
+
+    for (const scheme of ['light', 'dark'] as const) {
+      const palette = SQUADLOGIC_TOKENS[scheme];
+      for (const [fgKey, bgKey] of textPairs) {
+        const ratio = contrastRatio(palette[fgKey], palette[bgKey]);
+        expect(
+          ratio,
+          `${scheme}: ${fgKey} (${palette[fgKey]}) on ${bgKey} (${palette[bgKey]}) = ${ratio.toFixed(2)}:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+
+      for (const [borderKey, bgKey] of uiBorderPairs) {
+        const ratio = contrastRatio(palette[borderKey], palette[bgKey]);
+        expect(
+          ratio,
+          `${scheme}: ${borderKey} (${palette[borderKey]}) on ${bgKey} (${palette[bgKey]}) = ${ratio.toFixed(2)}:1`,
+        ).toBeGreaterThanOrEqual(3.0);
+      }
+    }
   });
 });
 

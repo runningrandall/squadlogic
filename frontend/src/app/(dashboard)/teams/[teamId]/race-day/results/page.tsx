@@ -367,15 +367,15 @@ export default function TeamSeasonRaceResultsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 text-sm mb-1">
-            <Link href={`/teams/${teamId}/race-day`} className="text-blue-600 hover:underline">
+            <Link href={`/teams/${teamId}/race-day`} className="text-sl-pine hover:underline">
               &larr; Race Day Schedule
             </Link>
-            <Link href={`/teams/${teamId}/race-day/lap-tapper`} className="text-emerald-700 font-medium hover:underline">
+            <Link href={`/teams/${teamId}/race-day/lap-tapper`} className="text-emerald-900 dark:text-emerald-200 font-medium hover:underline">
               Open Feed-Zone Lap Tapper &rarr;
             </Link>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Season Race Results &amp; Call-Up Tracker</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+          <h1 className="text-2xl font-bold text-sl-ink">Season Race Results &amp; Call-Up Tracker</h1>
+          <p className="text-sm text-sl-ink-muted mt-0.5">
             Track team points, call-up progression across Region 1–4 &amp; State, and lap splits from
             manual entry, CSV imports, or the offline Feed-Zone Lap Tapper.
           </p>
@@ -386,7 +386,7 @@ export default function TeamSeasonRaceResultsPage() {
             aria-label="Filter season year"
             value={seasonYear}
             onChange={(e) => setSeasonYear(e.target.value)}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700"
+            className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm font-medium text-sl-ink"
           >
             <option value="ALL">All Seasons</option>
             {seasonOptions.map((y) => (
@@ -400,7 +400,7 @@ export default function TeamSeasonRaceResultsPage() {
             <button
               type="button"
               onClick={() => manualDialogRef.current?.showModal()}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover"
             >
               + Log Result
             </button>
@@ -410,7 +410,7 @@ export default function TeamSeasonRaceResultsPage() {
                 setCsvReport(null);
                 csvDialogRef.current?.showModal();
               }}
-              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-4 py-2 text-sm font-semibold text-sl-ink hover:bg-sl-surface-subtle"
             >
               Import CSV
             </button>
@@ -419,50 +419,50 @@ export default function TeamSeasonRaceResultsPage() {
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+        <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200">
           {error}
         </div>
       )}
 
       {bannerMsg && (
-        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
+        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 text-sm text-emerald-900 dark:text-emerald-200">
           {bannerMsg}
         </div>
       )}
 
       {isLoading || !overview ? (
-        <div className="rounded-xl bg-white border border-gray-200 p-10 text-center text-sm text-gray-500">
+        <div className="rounded-xl bg-sl-surface border border-sl-border p-10 text-center text-sm text-sl-ink-muted">
           Loading season race results...
         </div>
       ) : (
         <>
           {/* Season KPI Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-medium text-gray-500">Team Season Points</div>
-              <div className="text-2xl font-bold text-blue-700 mt-1">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-medium text-sl-ink-muted">Team Season Points</div>
+              <div className="text-2xl font-bold text-sl-pine mt-1">
                 {overview.teamSeasonPoints.toLocaleString()}
               </div>
               {teamDisplayName && (
-                <div className="text-xs text-gray-500 mt-0.5">{teamDisplayName}</div>
+                <div className="text-xs text-sl-ink-muted mt-0.5">{teamDisplayName}</div>
               )}
             </div>
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-medium text-gray-500">Races Logged</div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">{overview.races.length}</div>
-              <div className="text-xs text-gray-500 mt-0.5">Regionals &amp; State</div>
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-medium text-sl-ink-muted">Races Logged</div>
+              <div className="text-2xl font-bold text-sl-ink mt-1">{overview.races.length}</div>
+              <div className="text-xs text-sl-ink-muted mt-0.5">Regionals &amp; State</div>
             </div>
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-medium text-gray-500">Top-5 Podiums</div>
-              <div className="text-2xl font-bold text-amber-600 mt-1">{totalPodiums}</div>
-              <div className="text-xs text-gray-500 mt-0.5">Individual category finishes</div>
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-medium text-sl-ink-muted">Top-5 Podiums</div>
+              <div className="text-2xl font-bold text-amber-900 dark:text-amber-200 mt-1">{totalPodiums}</div>
+              <div className="text-xs text-sl-ink-muted mt-0.5">Individual category finishes</div>
             </div>
-            <div className="rounded-xl bg-white border border-gray-200 p-4">
-              <div className="text-xs font-medium text-gray-500">Finish Rate</div>
-              <div className="text-2xl font-bold text-emerald-700 mt-1">
+            <div className="rounded-xl bg-sl-surface border border-sl-border p-4">
+              <div className="text-xs font-medium text-sl-ink-muted">Finish Rate</div>
+              <div className="text-2xl font-bold text-emerald-900 dark:text-emerald-200 mt-1">
                 {totalStarters > 0 ? `${Math.round((totalFinishers / totalStarters) * 100)}%` : '—'}
               </div>
-              <div className="text-xs text-gray-500 mt-0.5">
+              <div className="text-xs text-sl-ink-muted mt-0.5">
                 {totalFinishers} finished / {totalStarters} starters
               </div>
             </div>
@@ -472,7 +472,7 @@ export default function TeamSeasonRaceResultsPage() {
           <div
             role="tablist"
             aria-label="Race series stages"
-            className="flex items-center gap-1 overflow-x-auto border-b border-gray-200"
+            className="flex items-center gap-1 overflow-x-auto border-b border-sl-border"
           >
             {STAGE_TABS.map((tab) => {
               const selected = activeStageTab === tab.key;
@@ -485,8 +485,8 @@ export default function TeamSeasonRaceResultsPage() {
                   onClick={() => setActiveStageTab(tab.key)}
                   className={`flex-none px-4 py-2.5 text-sm font-medium border-b-2 transition ${
                     selected
-                      ? 'border-blue-600 text-blue-700'
-                      : 'border-transparent text-gray-600 hover:text-gray-900'
+                      ? 'border-sl-pine text-sl-pine'
+                      : 'border-transparent text-sl-ink-muted hover:text-sl-ink'
                   }`}
                 >
                   {tab.label}
@@ -501,24 +501,24 @@ export default function TeamSeasonRaceResultsPage() {
               {filteredRaces.map((race) => (
                 <div
                   key={race.raceId}
-                  className="rounded-xl bg-white border border-gray-200 p-4 space-y-2 shadow-xs"
+                  className="rounded-xl bg-sl-surface border border-sl-border p-4 space-y-2 shadow-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="inline-block rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                      <span className="inline-block rounded bg-sl-pine-soft px-2 py-0.5 text-[11px] font-semibold text-sl-ink">
                         {STAGE_LABEL_MAP[race.seriesStage]}
                       </span>
-                      <h3 className="text-sm font-bold text-gray-900 mt-1">{race.raceName}</h3>
-                      <p className="text-xs text-gray-500">{race.raceDate}</p>
+                      <h3 className="text-sm font-bold text-sl-ink mt-1">{race.raceName}</h3>
+                      <p className="text-xs text-sl-ink-muted">{race.raceDate}</p>
                     </div>
                     <div className="text-right">
-                      <div className="text-lg font-extrabold text-blue-700">
+                      <div className="text-lg font-extrabold text-sl-pine">
                         {race.totalTeamPoints}
                       </div>
-                      <div className="text-[11px] text-gray-500">team pts</div>
+                      <div className="text-[11px] text-sl-ink-muted">team pts</div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100 text-xs text-gray-600">
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-sl-border text-xs text-sl-ink-muted">
                     <span>
                       Starters: <strong>{race.starters}</strong>
                     </span>
@@ -529,10 +529,10 @@ export default function TeamSeasonRaceResultsPage() {
                       Podiums: <strong>{race.podiums}</strong>
                     </span>
                     {race.dnfCount > 0 && (
-                      <span className="text-red-600 font-medium">DNF: {race.dnfCount}</span>
+                      <span className="text-red-800 dark:text-red-200 font-medium">DNF: {race.dnfCount}</span>
                     )}
                     {race.dnsCount > 0 && (
-                      <span className="text-gray-500">DNS: {race.dnsCount}</span>
+                      <span className="text-sl-ink-muted">DNS: {race.dnsCount}</span>
                     )}
                   </div>
                 </div>
@@ -541,13 +541,13 @@ export default function TeamSeasonRaceResultsPage() {
           )}
 
           {/* Team Points Leaderboard & Call-Up Progression Table */}
-          <div className="rounded-xl bg-white border border-gray-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-xl bg-sl-surface border border-sl-border overflow-hidden">
+            <div className="px-5 py-4 border-b border-sl-border flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold text-gray-900">
+                <h2 className="text-base font-bold text-sl-ink">
                   Team Points Leaderboard &amp; Call-Up Progression
                 </h2>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-sl-ink-muted">
                   Shows staging call-up number and finish place across Region 1 → State. Positive
                   trend means the rider moved up toward the front row.
                 </p>
@@ -555,7 +555,7 @@ export default function TeamSeasonRaceResultsPage() {
             </div>
 
             {overview.callUpProgression.length === 0 ? (
-              <div className="p-8 text-center text-sm text-gray-500">
+              <div className="p-8 text-center text-sm text-sl-ink-muted">
                 No race results recorded yet. Log a result, import a league CSV, or sync from the
                 Feed-Zone Lap Tapper.
               </div>
@@ -567,10 +567,10 @@ export default function TeamSeasonRaceResultsPage() {
                 className="overflow-x-auto"
               >
                 <table className="w-full text-sm text-left border-collapse">
-                  <thead className="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-200">
+                  <thead className="bg-sl-surface-subtle text-xs uppercase text-sl-ink-muted border-b border-sl-border">
                     <tr>
                       <th className="px-4 py-3 font-semibold">#</th>
-                      <th className="px-4 py-3 font-semibold sticky left-0 bg-gray-50">Athlete</th>
+                      <th className="px-4 py-3 font-semibold sticky left-0 bg-sl-surface-subtle">Athlete</th>
                       <th className="px-4 py-3 font-semibold">Category</th>
                       {PROGRESSION_STAGES.map((st) => (
                         <th key={st} className="px-3 py-3 font-semibold text-center">
@@ -582,38 +582,38 @@ export default function TeamSeasonRaceResultsPage() {
                       <th className="px-4 py-3 font-semibold text-right">Team Pts</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-sl-border">
                     {overview.callUpProgression.map((row, idx) => (
-                      <tr key={row.athleteId} className="hover:bg-gray-50/70">
-                        <td className="px-4 py-3 text-gray-500 font-medium">{idx + 1}</td>
-                        <th className="px-4 py-3 font-semibold text-gray-900 sticky left-0 bg-white">
+                      <tr key={row.athleteId} className="hover:bg-sl-surface-subtle">
+                        <td className="px-4 py-3 text-sl-ink-muted font-medium">{idx + 1}</td>
+                        <th className="px-4 py-3 font-semibold text-sl-ink sticky left-0 bg-sl-surface">
                           <Link
                             href={`/athletes/${row.athleteId}/training?teamId=${encodeURIComponent(teamId)}`}
-                            className="text-blue-700 hover:underline"
+                            className="text-sl-pine hover:underline"
                           >
                             {row.athleteName}
                           </Link>
                         </th>
-                        <td className="px-4 py-3 text-xs text-gray-600">{row.category}</td>
+                        <td className="px-4 py-3 text-xs text-sl-ink-muted">{row.category}</td>
                         {PROGRESSION_STAGES.map((st) => {
                           const snap = row.stages[st];
                           if (!snap) {
                             return (
-                              <td key={st} className="px-3 py-3 text-center text-xs text-gray-300">
+                              <td key={st} className="px-3 py-3 text-center text-xs text-sl-ink-muted">
                                 —
                               </td>
                             );
                           }
                           return (
                             <td key={st} className="px-3 py-3 text-center text-xs">
-                              <div className="font-semibold text-gray-900">
+                              <div className="font-semibold text-sl-ink">
                                 {snap.status === 'finished'
                                   ? snap.finishPlace !== undefined
                                     ? `P${snap.finishPlace}`
                                     : 'Fin'
                                   : snap.status.toUpperCase()}
                               </div>
-                              <div className="text-[11px] text-gray-500">
+                              <div className="text-[11px] text-sl-ink-muted">
                                 {snap.callUpPosition !== undefined
                                   ? `CU #${snap.callUpPosition}`
                                   : '—'}
@@ -623,23 +623,23 @@ export default function TeamSeasonRaceResultsPage() {
                         })}
                         <td className="px-3 py-3 text-center text-xs font-bold">
                           {row.callUpChange === null ? (
-                            <span className="text-gray-400">—</span>
+                            <span className="text-sl-ink-muted">—</span>
                           ) : row.callUpChange > 0 ? (
-                            <span className="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                            <span className="inline-flex rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-emerald-900 dark:text-emerald-200">
                               ▲ +{row.callUpChange}
                             </span>
                           ) : row.callUpChange < 0 ? (
-                            <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
+                            <span className="inline-flex rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-amber-900 dark:text-amber-200">
                               ▼ {row.callUpChange}
                             </span>
                           ) : (
-                            <span className="text-gray-600">0</span>
+                            <span className="text-sl-ink-muted">0</span>
                           )}
                         </td>
-                        <td className="px-3 py-3 text-center text-xs font-semibold text-gray-800">
+                        <td className="px-3 py-3 text-center text-xs font-semibold text-sl-ink">
                           {row.bestFinishPlace !== null ? `P${row.bestFinishPlace}` : '—'}
                         </td>
-                        <td className="px-4 py-3 text-right font-bold text-blue-700">
+                        <td className="px-4 py-3 text-right font-bold text-sl-pine">
                           {row.totalTeamPoints}
                         </td>
                       </tr>
@@ -651,15 +651,15 @@ export default function TeamSeasonRaceResultsPage() {
           </div>
 
           {/* Individual Race Results Table */}
-          <div className="rounded-xl bg-white border border-gray-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-200">
-              <h2 className="text-base font-bold text-gray-900">
+          <div className="rounded-xl bg-sl-surface border border-sl-border overflow-hidden">
+            <div className="px-5 py-4 border-b border-sl-border">
+              <h2 className="text-base font-bold text-sl-ink">
                 Race Result Entries ({filteredResults.length})
               </h2>
             </div>
 
             {filteredResults.length === 0 ? (
-              <div className="p-8 text-center text-sm text-gray-500">
+              <div className="p-8 text-center text-sm text-sl-ink-muted">
                 No entries for this stage filter yet.
               </div>
             ) : (
@@ -670,7 +670,7 @@ export default function TeamSeasonRaceResultsPage() {
                 className="overflow-x-auto"
               >
                 <table className="w-full text-sm text-left border-collapse">
-                  <thead className="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-200">
+                  <thead className="bg-sl-surface-subtle text-xs uppercase text-sl-ink-muted border-b border-sl-border">
                     <tr>
                       <th className="px-4 py-2.5">Race</th>
                       <th className="px-4 py-2.5">Athlete</th>
@@ -684,63 +684,63 @@ export default function TeamSeasonRaceResultsPage() {
                       <th className="px-3 py-2.5 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-sl-border">
                     {filteredResults.map((res) => (
-                      <tr key={`${res.raceId}-${res.athleteId}`} className="hover:bg-gray-50/70">
+                      <tr key={`${res.raceId}-${res.athleteId}`} className="hover:bg-sl-surface-subtle">
                         <td className="px-4 py-2.5">
-                          <div className="font-medium text-gray-900">{res.raceName}</div>
-                          <div className="text-xs text-gray-500">
+                          <div className="font-medium text-sl-ink">{res.raceName}</div>
+                          <div className="text-xs text-sl-ink-muted">
                             {res.raceDate} · {STAGE_LABEL_MAP[res.seriesStage]}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 font-semibold text-gray-900">
+                        <td className="px-4 py-2.5 font-semibold text-sl-ink">
                           <Link
                             href={`/athletes/${res.athleteId}/training?teamId=${encodeURIComponent(teamId)}`}
-                            className="text-blue-700 hover:underline"
+                            className="text-sl-pine hover:underline"
                           >
                             {res.athleteName}
                           </Link>
                         </td>
-                        <td className="px-4 py-2.5 text-xs text-gray-600">{res.category}</td>
+                        <td className="px-4 py-2.5 text-xs text-sl-ink-muted">{res.category}</td>
                         <td className="px-4 py-2.5">
                           <span
                             className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${
                               res.status === 'finished'
-                                ? 'bg-emerald-100 text-emerald-800'
+                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
                                 : res.status === 'dnf'
-                                  ? 'bg-red-100 text-red-800'
-                                  : 'bg-gray-200 text-gray-700'
+                                  ? 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200'
+                                  : 'bg-sl-surface-subtle text-sl-ink'
                             }`}
                           >
                             {res.status}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-center text-xs text-gray-700">
+                        <td className="px-3 py-2.5 text-center text-xs text-sl-ink">
                           {res.callUpPosition !== undefined ? `#${res.callUpPosition}` : '—'}
                         </td>
-                        <td className="px-3 py-2.5 text-center text-xs font-bold text-gray-900">
+                        <td className="px-3 py-2.5 text-center text-xs font-bold text-sl-ink">
                           {res.finishPlace !== undefined
                             ? `${res.finishPlace}${res.categorySize ? ` / ${res.categorySize}` : ''}`
                             : '—'}
                         </td>
-                        <td className="px-3 py-2.5 text-right text-xs font-bold text-blue-700">
+                        <td className="px-3 py-2.5 text-right text-xs font-bold text-sl-pine">
                           {res.teamPoints}
                         </td>
                         <td className="px-3 py-2.5 text-xs">
-                          <div className="font-mono font-semibold text-gray-900">
+                          <div className="font-mono font-semibold text-sl-ink">
                             {res.totalTimeSeconds !== undefined
                               ? formatRaceClock(res.totalTimeSeconds)
                               : '—'}
                           </div>
                           {res.lapSplitsSeconds.length > 0 && (
-                            <div className="text-[11px] font-mono text-gray-500">
+                            <div className="text-[11px] font-mono text-sl-ink-muted">
                               {res.lapSplitsSeconds
                                 .map((s, idx) => `L${idx + 1} ${formatRaceClock(s)}`)
                                 .join(' · ')}
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-gray-500">
+                        <td className="px-3 py-2.5 text-xs text-sl-ink-muted">
                           {res.source === 'lap_tapper'
                             ? 'Lap Tapper'
                             : res.source === 'csv_import'
@@ -752,7 +752,7 @@ export default function TeamSeasonRaceResultsPage() {
                             <button
                               type="button"
                               onClick={() => void handleDeleteResult(res.raceId, res.athleteId)}
-                              className="text-xs font-medium text-red-600 hover:underline"
+                              className="text-xs font-medium text-red-800 dark:text-red-200 hover:underline"
                             >
                               Delete
                             </button>
@@ -772,17 +772,17 @@ export default function TeamSeasonRaceResultsPage() {
       <dialog
         ref={manualDialogRef}
         aria-labelledby="manual-result-title"
-        className="m-auto w-full max-w-xl rounded-2xl border border-gray-200 bg-white p-0 shadow-2xl backdrop:bg-black/50"
+        className="m-auto w-full max-w-xl rounded-2xl border border-sl-border bg-sl-surface p-0 shadow-2xl backdrop:bg-black/50"
       >
         <form onSubmit={handleSaveManualResult} className="p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-            <h1 id="manual-result-title" className="text-lg font-bold text-gray-900">
+          <div className="flex items-center justify-between border-b border-sl-border pb-3">
+            <h1 id="manual-result-title" className="text-lg font-bold text-sl-ink">
               Log Rider Race Result
             </h1>
             <button
               type="button"
               onClick={() => manualDialogRef.current?.close()}
-              className="rounded-lg px-2.5 py-1 text-sm text-gray-500 hover:bg-gray-100"
+              className="rounded-lg px-2.5 py-1 text-sm text-sl-ink-muted hover:bg-sl-surface-subtle"
             >
               Close
             </button>
@@ -790,21 +790,21 @@ export default function TeamSeasonRaceResultsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-gray-700 mb-1">Race Name *</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Race Name *</label>
               <input
                 type="text"
                 required
                 value={manualRaceName}
                 onChange={(e) => setManualRaceName(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Stage *</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Stage *</label>
               <select
                 value={manualStage}
                 onChange={(e) => setManualStage(e.target.value as SeriesStage)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               >
                 {(Object.keys(STAGE_LABEL_MAP) as SeriesStage[]).map((st) => (
                   <option key={st} value={st}>
@@ -817,22 +817,22 @@ export default function TeamSeasonRaceResultsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Race Date *</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Race Date *</label>
               <input
                 type="date"
                 required
                 value={manualRaceDate}
                 onChange={(e) => setManualRaceDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Athlete *</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Athlete *</label>
               <select
                 required
                 value={manualAthleteId}
                 onChange={(e) => setManualAthleteId(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               >
                 <option value="">Select athlete...</option>
                 {athletes.map((a) => (
@@ -846,22 +846,22 @@ export default function TeamSeasonRaceResultsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Category *</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Category *</label>
               <input
                 type="text"
                 required
                 value={manualCategory}
                 onChange={(e) => setManualCategory(e.target.value)}
                 placeholder="JV A Girls"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Status *</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Status *</label>
               <select
                 value={manualStatus}
                 onChange={(e) => setManualStatus(e.target.value as RaceResultStatus)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               >
                 <option value="finished">Finished</option>
                 <option value="dnf">DNF</option>
@@ -872,51 +872,51 @@ export default function TeamSeasonRaceResultsPage() {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Finish Place</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Finish Place</label>
               <input
                 type="number"
                 min={1}
                 value={manualFinishPlace}
                 onChange={(e) => setManualFinishPlace(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Category Size</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Category Size</label>
               <input
                 type="number"
                 min={1}
                 value={manualCategorySize}
                 onChange={(e) => setManualCategorySize(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Call-Up #</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Call-Up #</label>
               <input
                 type="number"
                 min={1}
                 value={manualCallUp}
                 onChange={(e) => setManualCallUp(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Team Points</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Team Points</label>
               <input
                 type="number"
                 min={0}
                 step="0.5"
                 value={manualTeamPoints}
                 onChange={(e) => setManualTeamPoints(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
+              <label className="block text-xs font-medium text-sl-ink mb-1">
                 Total Time (MM:SS or H:MM:SS)
               </label>
               <input
@@ -924,11 +924,11 @@ export default function TeamSeasonRaceResultsPage() {
                 value={manualTotalTime}
                 onChange={(e) => setManualTotalTime(e.target.value)}
                 placeholder="41:25 (auto from laps if blank)"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
+              <label className="block text-xs font-medium text-sl-ink mb-1">
                 Lap Splits (; separated)
               </label>
               <input
@@ -936,34 +936,34 @@ export default function TeamSeasonRaceResultsPage() {
                 value={manualLapSplits}
                 onChange={(e) => setManualLapSplits(e.target.value)}
                 placeholder="20:15;21:10"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Notes</label>
+            <label className="block text-xs font-medium text-sl-ink mb-1">Notes</label>
             <input
               type="text"
               value={manualNotes}
               onChange={(e) => setManualNotes(e.target.value)}
               placeholder="Mechanical, course conditions, pacing notes..."
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-sl-border">
             <button
               type="button"
               onClick={() => manualDialogRef.current?.close()}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-sl-border-strong px-4 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSavingManual || !manualAthleteId}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
             >
               {isSavingManual ? 'Saving...' : 'Save Result'}
             </button>
@@ -975,17 +975,17 @@ export default function TeamSeasonRaceResultsPage() {
       <dialog
         ref={csvDialogRef}
         aria-labelledby="csv-import-title"
-        className="m-auto w-full max-w-2xl rounded-2xl border border-gray-200 bg-white p-0 shadow-2xl backdrop:bg-black/50"
+        className="m-auto w-full max-w-2xl rounded-2xl border border-sl-border bg-sl-surface p-0 shadow-2xl backdrop:bg-black/50"
       >
         <form onSubmit={handleImportCsv} className="p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-            <h1 id="csv-import-title" className="text-lg font-bold text-gray-900">
+          <div className="flex items-center justify-between border-b border-sl-border pb-3">
+            <h1 id="csv-import-title" className="text-lg font-bold text-sl-ink">
               Import Race Results CSV
             </h1>
             <button
               type="button"
               onClick={() => csvDialogRef.current?.close()}
-              className="rounded-lg px-2.5 py-1 text-sm text-gray-500 hover:bg-gray-100"
+              className="rounded-lg px-2.5 py-1 text-sm text-sl-ink-muted hover:bg-sl-surface-subtle"
             >
               Close
             </button>
@@ -993,31 +993,31 @@ export default function TeamSeasonRaceResultsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Race Name *</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Race Name *</label>
               <input
                 type="text"
                 required
                 value={csvRaceName}
                 onChange={(e) => setCsvRaceName(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Race Date *</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Race Date *</label>
               <input
                 type="date"
                 required
                 value={csvRaceDate}
                 onChange={(e) => setCsvRaceDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Stage *</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Stage *</label>
               <select
                 value={csvStage}
                 onChange={(e) => setCsvStage(e.target.value as SeriesStage)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               >
                 {(Object.keys(STAGE_LABEL_MAP) as SeriesStage[]).map((st) => (
                   <option key={st} value={st}>
@@ -1028,7 +1028,7 @@ export default function TeamSeasonRaceResultsPage() {
             </div>
           </div>
 
-          <div className="rounded-lg bg-gray-50 border border-gray-200 p-3 text-xs text-gray-600">
+          <div className="rounded-lg bg-sl-surface-subtle border border-sl-border p-3 text-xs text-sl-ink-muted">
             <strong>Supported CSV columns:</strong>{' '}
             <code>
               athleteName, category, status, finishPlace, categorySize, callUpPosition, teamPoints,
@@ -1037,14 +1037,14 @@ export default function TeamSeasonRaceResultsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
+            <label className="block text-xs font-medium text-sl-ink mb-1">
               Upload .csv file or paste CSV rows below
             </label>
             <input
               type="file"
               accept=".csv,text/csv"
               onChange={handleCsvFileUpload}
-              className="block w-full text-xs text-gray-600 mb-2"
+              className="block w-full text-xs text-sl-ink-muted mb-2"
             />
             <textarea
               rows={7}
@@ -1054,18 +1054,18 @@ export default function TeamSeasonRaceResultsPage() {
               placeholder={
                 'athleteName,category,status,finishPlace,categorySize,callUpPosition,teamPoints,totalTime,lapSplits\nMaya Jensen,JV A Girls,finished,3,42,14,525,40:50,"20:10;20:40"'
               }
-              className="w-full rounded-lg border border-gray-300 p-3 font-mono text-xs"
+              className="w-full rounded-lg border border-sl-border-strong p-3 font-mono text-xs bg-sl-surface text-sl-ink"
             />
           </div>
 
           {csvReport && (
-            <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-xs space-y-1">
-              <div className="font-bold text-blue-900">
+            <div className="rounded-lg bg-sl-pine-soft border border-sl-pine/30 p-3 text-xs space-y-1">
+              <div className="font-bold text-sl-pine">
                 Imported {csvReport.imported} row(s) · {csvReport.unmatchedRows.length} unmatched ·{' '}
                 {csvReport.errors.length} error(s)
               </div>
               {csvReport.unmatchedRows.length > 0 && (
-                <div className="text-amber-900">
+                <div className="text-amber-900 dark:text-amber-200">
                   Unmatched:{' '}
                   {csvReport.unmatchedRows
                     .map((u) => `Row ${u.row} (${u.athleteName ?? u.athleteId ?? 'unknown'})`)
@@ -1073,25 +1073,25 @@ export default function TeamSeasonRaceResultsPage() {
                 </div>
               )}
               {csvReport.errors.length > 0 && (
-                <div className="text-red-800">
+                <div className="text-red-800 dark:text-red-200">
                   Errors: {csvReport.errors.map((err) => `Row ${err.row}: ${err.message}`).join(' · ')}
                 </div>
               )}
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-sl-border">
             <button
               type="button"
               onClick={() => csvDialogRef.current?.close()}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-sl-border-strong px-4 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle"
             >
               Close
             </button>
             <button
               type="submit"
               disabled={isImportingCsv || !csvText.trim()}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
             >
               {isImportingCsv ? 'Importing...' : 'Import CSV Results'}
             </button>

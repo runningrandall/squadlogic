@@ -309,7 +309,7 @@ export default function RosterPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="text-gray-500">Loading roster...</div>
+        <div className="text-sl-ink-muted">Loading roster...</div>
       </div>
     );
   }
@@ -322,7 +322,7 @@ export default function RosterPage() {
       <div className="mb-6">
         <Link
           href={`/teams/${teamId}`}
-          className="text-sm text-blue-600 hover:underline"
+          className="text-sm text-sl-pine hover:underline"
         >
           &larr; Back to Team
         </Link>
@@ -331,14 +331,14 @@ export default function RosterPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-3xl font-bold text-gray-900">
+            <h1 className="text-3xl font-bold text-sl-ink">
               {currentTeam ? `${currentTeam.name} Roster` : 'Team Roster'}
             </h1>
-            <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-0.5 text-xs font-semibold">
+            <span className="inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 px-3 py-0.5 text-xs font-semibold">
               Team Roster
             </span>
           </div>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-sl-ink-muted mt-1">
             Active athletes and coaches assigned to this team.
           </p>
         </div>
@@ -346,14 +346,14 @@ export default function RosterPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/teams/${teamId}/coaches#invite-staff`}
-              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-4 py-2 text-sm font-semibold text-sl-ink hover:bg-sl-surface-subtle transition-colors"
             >
               Invite Staff
             </Link>
             <button
               type="button"
               onClick={() => setShowAddForm(!showAddForm)}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white font-semibold hover:bg-blue-700 transition-colors"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sm text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors"
             >
               {showAddForm ? 'Cancel' : 'Add Existing Member'}
             </button>
@@ -364,21 +364,21 @@ export default function RosterPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg bg-red-50 border border-red-200 p-4 mb-6"
+          className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 mb-6"
         >
-          <p className="text-red-800">{error}</p>
+          <p className="text-red-800 dark:text-red-200">{error}</p>
         </div>
       )}
 
       {showAddForm && (
         <form
           onSubmit={handleAddMember}
-          className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6 space-y-4"
+          className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6 mb-6 space-y-4"
         >
-          <h2 className="text-lg font-semibold text-gray-900">
+          <h2 className="text-lg font-semibold text-sl-ink">
             Add Existing Member to Team
           </h2>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-sl-ink-muted">
             Link an existing organization athlete or coach to this team without
             creating a duplicate profile.
           </p>
@@ -386,7 +386,7 @@ export default function RosterPage() {
           <div>
             <label
               htmlFor="memberType"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-sl-ink mb-1"
             >
               Member Type *
             </label>
@@ -396,7 +396,7 @@ export default function RosterPage() {
               onChange={(e) =>
                 handleMemberTypeChange(e.target.value as 'athlete' | 'coach')
               }
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             >
               <option value="athlete">Athlete</option>
               <option value="coach">Coach</option>
@@ -406,17 +406,17 @@ export default function RosterPage() {
           <div>
             <label
               htmlFor="memberId"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-sl-ink mb-1"
             >
               {addForm.memberType === 'athlete' ? 'Athlete' : 'Coach'} *
             </label>
             {isFetchingMembers ? (
-              <div className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-400">
+              <div className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm text-sl-ink-muted">
                 Loading{' '}
                 {addForm.memberType === 'athlete' ? 'athletes' : 'coaches'}...
               </div>
             ) : availableMembers.length === 0 ? (
-              <div className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-500">
+              <div className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm text-sl-ink-muted">
                 No available{' '}
                 {addForm.memberType === 'athlete' ? 'athletes' : 'coaches'}{' '}
                 found.{' '}
@@ -426,7 +426,7 @@ export default function RosterPage() {
                       ? '/athletes/new'
                       : '/coaches/new'
                   }
-                  className="text-blue-600 hover:underline"
+                  className="text-sl-pine hover:underline"
                 >
                   Create one first
                 </Link>
@@ -440,7 +440,7 @@ export default function RosterPage() {
                 onChange={(e) =>
                   setAddForm((prev) => ({ ...prev, memberId: e.target.value }))
                 }
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               >
                 <option value="">
                   Select{' '}
@@ -458,7 +458,7 @@ export default function RosterPage() {
           <div>
             <label
               htmlFor="role"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-sl-ink mb-1"
             >
               Team Role *
             </label>
@@ -469,7 +469,7 @@ export default function RosterPage() {
               onChange={(e) =>
                 setAddForm((prev) => ({ ...prev, role: e.target.value }))
               }
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             >
               {roleOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -483,7 +483,7 @@ export default function RosterPage() {
             <div>
               <label
                 htmlFor="jerseyNumber"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="block text-sm font-medium text-sl-ink mb-1"
               >
                 Jersey Number
               </label>
@@ -498,7 +498,7 @@ export default function RosterPage() {
                   }))
                 }
                 placeholder="e.g. 10"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
           )}
@@ -508,33 +508,33 @@ export default function RosterPage() {
             disabled={
               isSubmitting || availableMembers.length === 0 || !addForm.memberId
             }
-            className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
+            className="rounded-lg bg-sl-pine px-4 py-2 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors disabled:opacity-50"
           >
             {isSubmitting ? 'Adding...' : 'Add to Roster'}
           </button>
         </form>
       )}
 
-      <div className="rounded-xl bg-white shadow-sm border border-gray-200 overflow-x-auto">
+      <div className="rounded-xl bg-sl-surface shadow-sm border border-sl-border overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="border-b border-gray-200">
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+            <tr className="border-b border-sl-border">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Name
               </th>
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Type
               </th>
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Team Role
               </th>
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Jersey #
               </th>
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Status
               </th>
-              <th className="px-6 py-3 text-right text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-right text-sm font-medium text-sl-ink-muted">
                 Actions
               </th>
             </tr>
@@ -544,7 +544,7 @@ export default function RosterPage() {
               <tr>
                 <td
                   colSpan={6}
-                  className="px-6 py-12 text-center text-sm text-gray-500"
+                  className="px-6 py-12 text-center text-sm text-sl-ink-muted"
                 >
                   No active members on this team yet.
                 </td>
@@ -563,12 +563,12 @@ export default function RosterPage() {
                 return (
                   <tr
                     key={member.teamMemberId}
-                    className="border-b border-gray-100 hover:bg-gray-50"
+                    className="border-b border-sl-border hover:bg-sl-surface-subtle"
                   >
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                    <td className="px-6 py-4 text-sm font-medium text-sl-ink">
                       <Link
                         href={detailHref}
-                        className="text-blue-600 hover:underline"
+                        className="text-sl-pine hover:underline"
                       >
                         {fullName}
                       </Link>
@@ -577,21 +577,21 @@ export default function RosterPage() {
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           member.memberType === 'athlete'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-purple-100 text-purple-800'
+                            ? 'bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200'
+                            : 'bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200'
                         }`}
                       >
                         {member.memberType}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-700">
+                    <td className="px-6 py-4 text-sm text-sl-ink">
                       {member.role || '-'}
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-700">
+                    <td className="px-6 py-4 text-sm text-sl-ink">
                       {member.jerseyNumber || '-'}
                     </td>
                     <td className="px-6 py-4">
-                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-green-100 text-green-800">
+                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200">
                         {member.status}
                       </span>
                     </td>
@@ -603,7 +603,7 @@ export default function RosterPage() {
                         <button
                           type="button"
                           onClick={() => handleRemoveMember(member.teamMemberId)}
-                          className="text-sm text-red-600 hover:underline"
+                          className="text-sm text-red-800 dark:text-red-200 hover:underline"
                         >
                           Remove
                         </button>

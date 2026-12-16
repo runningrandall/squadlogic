@@ -21,7 +21,7 @@ export function PmcChart({
 
   if (series.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-gray-200 py-10 text-center text-sm text-gray-400">
+      <div className="rounded-lg border border-dashed border-sl-border py-10 text-center text-sm text-sl-ink-muted">
         No training load data in the selected season window yet.
       </div>
     );
@@ -70,20 +70,20 @@ export function PmcChart({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="flex items-center gap-1.5 font-medium text-blue-700">
+          <span className="flex items-center gap-1.5 font-medium text-sky-700 dark:text-sky-300">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-blue-600" />
             Fitness (CTL): {activePoint.fitnessCtl}
           </span>
-          <span className="flex items-center gap-1.5 font-medium text-orange-700">
+          <span className="flex items-center gap-1.5 font-medium text-sl-sandstone">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-orange-500" />
             Fatigue (ATL): {activePoint.fatigueAtl}
           </span>
-          <span className="flex items-center gap-1.5 font-medium text-emerald-700">
+          <span className="flex items-center gap-1.5 font-medium text-sl-success">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />
             Form (TSB): {activePoint.formTsb}
           </span>
         </div>
-        <div className="text-gray-500 font-mono">
+        <div className="text-sl-ink-muted font-mono">
           {activePoint.date} · Daily Load: {activePoint.dailyLoad}
         </div>
       </div>
@@ -118,10 +118,10 @@ export function PmcChart({
                 x2={pad.left + plotW}
                 y1={y}
                 y2={y}
-                stroke={v === 0 ? '#9ca3af' : '#e5e7eb'}
+                stroke={v === 0 ? 'var(--sl-border-strong)' : 'var(--sl-border)'}
                 strokeDasharray={v === 0 ? undefined : '3 3'}
               />
-              <text x={pad.left - 6} y={y + 4} textAnchor="end" fontSize="10" fill="#6b7280">
+              <text x={pad.left - 6} y={y + 4} textAnchor="end" fontSize="10" fill="var(--sl-ink-muted)">
                 {v}
               </text>
             </g>
@@ -183,7 +183,7 @@ export function PmcChart({
             y={height - 6}
             textAnchor="middle"
             fontSize="10"
-            fill="#6b7280"
+            fill="var(--sl-ink-muted)"
           >
             {t.label}
           </text>

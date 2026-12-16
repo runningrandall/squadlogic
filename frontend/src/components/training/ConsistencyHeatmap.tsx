@@ -8,10 +8,10 @@ export interface ConsistencyDay {
 }
 
 function cellClass(load: number): string {
-  if (load <= 0) return 'bg-gray-100';
-  if (load < 35) return 'bg-emerald-200';
-  if (load < 70) return 'bg-emerald-400';
-  if (load < 110) return 'bg-emerald-600';
+  if (load <= 0) return 'bg-sl-surface-subtle';
+  if (load < 35) return 'bg-emerald-200 dark:bg-emerald-900';
+  if (load < 70) return 'bg-emerald-400 dark:bg-emerald-700';
+  if (load < 110) return 'bg-emerald-600 dark:bg-emerald-500';
   return 'bg-orange-500';
 }
 
@@ -32,10 +32,10 @@ export function ConsistencyHeatmap({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-sl-ink-muted">
         <div>
-          Active Streak: <strong>{consecutiveActiveDays} day(s)</strong> · Last Ride:{' '}
-          <strong>
+          Active Streak: <strong className="text-sl-ink">{consecutiveActiveDays} day(s)</strong> · Last Ride:{' '}
+          <strong className="text-sl-ink">
             {daysSinceLastRide === null
               ? 'None'
               : daysSinceLastRide === 0
@@ -43,12 +43,12 @@ export function ConsistencyHeatmap({
                 : `${daysSinceLastRide}d ago`}
           </strong>
         </div>
-        <div className="flex items-center gap-1 text-[11px] text-gray-500">
+        <div className="flex items-center gap-1 text-[11px] text-sl-ink-muted">
           <span>Rest</span>
-          <span className="h-3 w-3 rounded-sm bg-gray-100 inline-block" />
-          <span className="h-3 w-3 rounded-sm bg-emerald-200 inline-block" />
-          <span className="h-3 w-3 rounded-sm bg-emerald-400 inline-block" />
-          <span className="h-3 w-3 rounded-sm bg-emerald-600 inline-block" />
+          <span className="h-3 w-3 rounded-sm bg-sl-surface-subtle inline-block" />
+          <span className="h-3 w-3 rounded-sm bg-emerald-200 dark:bg-emerald-900 inline-block" />
+          <span className="h-3 w-3 rounded-sm bg-emerald-400 dark:bg-emerald-700 inline-block" />
+          <span className="h-3 w-3 rounded-sm bg-emerald-600 dark:bg-emerald-500 inline-block" />
           <span className="h-3 w-3 rounded-sm bg-orange-500 inline-block" />
           <span>Hard</span>
         </div>

@@ -138,7 +138,7 @@ export function TeamRouteRedirector({
     return (
       <div
         role="status"
-        className="flex min-h-[40vh] items-center justify-center p-6 text-sm text-gray-600"
+        className="flex min-h-[40vh] items-center justify-center p-6 text-sm text-sl-ink-muted"
       >
         Loading team workspace...
       </div>
@@ -147,18 +147,18 @@ export function TeamRouteRedirector({
 
   if (isOffline && !cachedOfflineTeamId) {
     return (
-      <div className="mx-auto max-w-lg rounded-xl border border-amber-200 bg-amber-50 p-6 shadow-sm">
-        <h1 className="text-lg font-semibold text-amber-900">
+      <div className="mx-auto max-w-lg rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-6 shadow-sm">
+        <h1 className="text-lg font-semibold text-amber-900 dark:text-amber-200">
           Offline — No Cached Team Selected
         </h1>
-        <p className="mt-2 text-sm text-amber-800">
+        <p className="mt-2 text-sm text-amber-900 dark:text-amber-200">
           You are currently offline and no previously selected team is saved on
           this device. Reconnect to choose a team workspace.
         </p>
         <div className="mt-4">
           <Link
             href="/teams"
-            className="inline-flex items-center rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+            className="inline-flex items-center rounded-lg bg-sl-pine px-4 py-2 text-sm font-medium text-sl-on-pine hover:bg-sl-pine-hover"
           >
             Go to Teams
           </Link>
@@ -169,18 +169,18 @@ export function TeamRouteRedirector({
 
   if (teams.length === 0) {
     return (
-      <div className="mx-auto max-w-lg rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h1 className="text-lg font-semibold text-gray-900">
+      <div className="mx-auto max-w-lg rounded-xl border border-sl-border bg-sl-surface p-6 shadow-sm">
+        <h1 className="text-lg font-semibold text-sl-ink">
           No Teams Available
         </h1>
-        <p className="mt-2 text-sm text-gray-600">
+        <p className="mt-2 text-sm text-sl-ink-muted">
           You do not currently have access to any teams in this organization.
           Create a team or ask an administrator to assign you to one.
         </p>
         <div className="mt-4">
           <Link
             href="/teams"
-            className="inline-flex items-center rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+            className="inline-flex items-center rounded-lg bg-sl-pine px-4 py-2 text-sm font-medium text-sl-on-pine hover:bg-sl-pine-hover"
           >
             Go to Teams
           </Link>
@@ -190,26 +190,26 @@ export function TeamRouteRedirector({
   }
 
   return (
-    <div className="mx-auto max-w-xl rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-      <h1 className="text-xl font-semibold text-gray-900">{title}</h1>
-      <p className="mt-1 text-sm text-gray-600">{description}</p>
+    <div className="mx-auto max-w-xl rounded-xl border border-sl-border bg-sl-surface p-6 shadow-sm">
+      <h1 className="text-xl font-semibold text-sl-ink">{title}</h1>
+      <p className="mt-1 text-sm text-sl-ink-muted">{description}</p>
       <ul className="mt-5 space-y-2.5" aria-label="Authorized teams">
         {teams.map((team) => (
           <li key={team.teamId}>
             <button
               type="button"
               onClick={() => handleChooseTeam(team)}
-              className="flex w-full items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-left transition hover:border-gray-400 hover:bg-gray-100"
+              className="flex w-full items-center justify-between rounded-lg border border-sl-border bg-sl-surface-subtle px-4 py-3 text-left transition hover:border-sl-border-strong hover:bg-sl-surface"
             >
               <div>
-                <div className="text-sm font-semibold text-gray-900">
+                <div className="text-sm font-semibold text-sl-ink">
                   {team.name}
                 </div>
                 {team.sport && (
-                  <div className="text-xs text-gray-500">{team.sport}</div>
+                  <div className="text-xs text-sl-ink-muted">{team.sport}</div>
                 )}
               </div>
-              <span className="text-xs font-medium text-gray-700">
+              <span className="text-xs font-medium text-sl-pine">
                 Open &rarr;
               </span>
             </button>

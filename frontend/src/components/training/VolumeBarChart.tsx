@@ -32,7 +32,7 @@ export function VolumeBarChart({
 }) {
   if (buckets.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-gray-200 py-10 text-center text-sm text-gray-400">
+      <div className="rounded-lg border border-dashed border-sl-border py-10 text-center text-sm text-sl-ink-muted">
         No activity volume recorded in this timeframe.
       </div>
     );
@@ -57,13 +57,13 @@ export function VolumeBarChart({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between text-xs text-gray-500">
+      <div className="flex items-center justify-between text-xs text-sl-ink-muted">
         <span>
-          Showing <strong>{meta.label}</strong> ({buckets.length} periods)
+          Showing <strong className="text-sl-ink">{meta.label}</strong> ({buckets.length} periods)
         </span>
         <span>
           Avg:{' '}
-          <strong>
+          <strong className="text-sl-ink">
             {metric === 'elevationFeet'
               ? Math.round(avgVal).toLocaleString()
               : avgVal.toFixed(1)}{' '}
@@ -81,8 +81,8 @@ export function VolumeBarChart({
           const y = pad.top + plotH - (v / maxVal) * plotH;
           return (
             <g key={idx}>
-              <line x1={pad.left} x2={pad.left + plotW} y1={y} y2={y} stroke="#e5e7eb" />
-              <text x={pad.left - 6} y={y + 4} textAnchor="end" fontSize="10" fill="#6b7280">
+              <line x1={pad.left} x2={pad.left + plotW} y1={y} y2={y} stroke="var(--sl-border)" />
+              <text x={pad.left - 6} y={y + 4} textAnchor="end" fontSize="10" fill="var(--sl-ink-muted)">
                 {v >= 1000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v)}
               </text>
             </g>
@@ -95,7 +95,7 @@ export function VolumeBarChart({
           x2={pad.left + plotW}
           y1={avgY}
           y2={avgY}
-          stroke="#6b7280"
+          stroke="var(--sl-ink-muted)"
           strokeDasharray="4 3"
         />
 
@@ -107,7 +107,7 @@ export function VolumeBarChart({
               x2={pad.left + plotW}
               y1={targetY}
               y2={targetY}
-              stroke="#059669"
+              stroke="var(--sl-success)"
               strokeWidth="1.8"
               strokeDasharray="6 4"
             />
@@ -116,7 +116,7 @@ export function VolumeBarChart({
               y={Math.max(pad.top + 10, targetY - 4)}
               textAnchor="end"
               fontSize="10"
-              fill="#047857"
+              fill="var(--sl-success)"
             >
               Goal: {targetValue} {meta.unit}
             </text>
@@ -150,7 +150,7 @@ export function VolumeBarChart({
                   y={height - 8}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#6b7280"
+                  fill="var(--sl-ink-muted)"
                 >
                   {bucket.label}
                 </text>

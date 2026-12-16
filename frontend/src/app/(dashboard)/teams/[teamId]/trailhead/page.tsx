@@ -479,7 +479,7 @@ function TeamTrailheadInner() {
       {quarantinedItems.length > 0 && (
         <div
           role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-900 space-y-2"
+          className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-4 py-3 text-xs text-red-800 dark:text-red-200 space-y-2"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -487,7 +487,7 @@ function TeamTrailheadInner() {
                 {quarantinedItems.length} offline update(s) could not be synced due to an
                 authorization or missing-record error and were quarantined.
               </p>
-              <ul className="mt-1 list-disc pl-4 space-y-0.5 text-red-800">
+              <ul className="mt-1 list-disc pl-4 space-y-0.5 text-red-800 dark:text-red-200">
                 {quarantinedItems.slice(0, 3).map((item) => (
                   <li key={item.mutationId}>
                     [{item.statusCode}] {item.kind}: {item.reason}
@@ -498,7 +498,7 @@ function TeamTrailheadInner() {
             <button
               type="button"
               onClick={() => void handleDismissQuarantined()}
-              className="shrink-0 rounded border border-red-300 bg-white px-2.5 py-1 font-semibold text-red-800 hover:bg-red-100"
+              className="shrink-0 rounded border border-red-200 dark:border-red-800 bg-sl-surface px-2.5 py-1 font-semibold text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70"
             >
               Dismiss
             </button>
@@ -511,8 +511,8 @@ function TeamTrailheadInner() {
           role={statusTone === 'warning' ? 'alert' : 'status'}
           className={`rounded-lg border px-3 py-2 text-xs ${
             statusTone === 'warning'
-              ? 'bg-amber-50 border-amber-200 text-amber-900'
-              : 'bg-blue-50 border-blue-200 text-blue-900'
+              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+              : 'bg-sl-pine-soft border-sl-pine/30 text-sl-ink'
           }`}
         >
           {statusMessage}
@@ -593,7 +593,7 @@ function TeamTrailheadInner() {
                     <div className="font-semibold text-[var(--sl-ink)] text-sm">
                       {rider.firstName} {rider.lastName}
                       {hasMedical && (
-                        <span className="ml-2 rounded bg-rose-100 text-rose-800 px-1.5 py-0.5 text-[11px] font-bold">
+                        <span className="ml-2 rounded bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200 px-1.5 py-0.5 text-[11px] font-bold">
                           MED
                         </span>
                       )}
@@ -652,7 +652,7 @@ function TeamTrailheadInner() {
                     <button
                       type="button"
                       onClick={() => setMedicalRider(rider)}
-                      className="min-h-[44px] rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800"
+                      className="min-h-[44px] rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-3 py-2 text-xs font-semibold text-red-800 dark:text-red-200"
                     >
                       Medical
                     </button>
@@ -797,7 +797,7 @@ function TeamTrailheadInner() {
 
 export default function TeamTrailheadPage() {
   return (
-    <Suspense fallback={<div className="py-12 text-center text-gray-500">Loading trailhead...</div>}>
+    <Suspense fallback={<div className="py-12 text-center text-sl-ink-muted">Loading trailhead...</div>}>
       <TeamTrailheadInner />
     </Suspense>
   );

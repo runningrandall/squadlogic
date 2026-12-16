@@ -130,62 +130,62 @@ export default function TimeTrialsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Time Trials</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <h1 className="text-3xl font-bold text-sl-ink">Time Trials</h1>
+        <p className="text-sm text-sl-ink-muted mt-1">
           Track team time trial benchmarks to inform ride group placement and progression.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-800">{error}</div>
+        <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200">{error}</div>
       )}
 
       <RoleGuard allowedRoles={['SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager']}>
         <form
           onSubmit={handleCreateTrial}
-          className="rounded-xl bg-white border border-gray-200 p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
+          className="rounded-xl bg-sl-surface border border-sl-border p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
         >
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Time Trial Name</label>
+            <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Time Trial Name</label>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. TT #1 — Eagle Mtn"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Course</label>
+            <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Course</label>
             <input
               value={courseName}
               onChange={(e) => setCourseName(e.target.value)}
               placeholder="Trail / Loop name"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Date</label>
+            <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Date</label>
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Laps</label>
+            <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Laps</label>
             <input
               type="number"
               min={1}
               max={10}
               value={laps}
               onChange={(e) => setLaps(Number(e.target.value))}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
             />
           </div>
           <button
             type="submit"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white font-semibold hover:bg-blue-700"
+            className="rounded-lg bg-sl-pine px-4 py-2 text-sm text-sl-on-pine font-semibold hover:bg-sl-pine-hover"
           >
             Create TT
           </button>
@@ -193,11 +193,11 @@ export default function TimeTrialsPage() {
       </RoleGuard>
 
       <div className="flex flex-wrap items-center gap-3">
-        <label className="text-sm font-medium text-gray-700">Selected Time Trial:</label>
+        <label className="text-sm font-medium text-sl-ink">Selected Time Trial:</label>
         <select
           value={selectedTrialId}
           onChange={(e) => setSelectedTrialId(e.target.value)}
-          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+          className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-sm text-sl-ink"
         >
           <option value="">Select a time trial...</option>
           {trials.map((t) => (
@@ -222,14 +222,14 @@ export default function TimeTrialsPage() {
           >
             <form
               onSubmit={handleRecordResult}
-              className="rounded-xl bg-white border border-gray-200 p-5 flex flex-wrap gap-3 items-end"
+              className="rounded-xl bg-sl-surface border border-sl-border p-5 flex flex-wrap gap-3 items-end"
             >
               <div className="min-w-52 flex-1">
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Rider</label>
+                <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Rider</label>
                 <select
                   value={resultAthleteId}
                   onChange={(e) => setResultAthleteId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                 >
                   <option value="">Select rider...</option>
                   {athletes.map((a) => (
@@ -240,18 +240,18 @@ export default function TimeTrialsPage() {
                 </select>
               </div>
               <div className="w-24">
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Minutes</label>
+                <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Minutes</label>
                 <input
                   type="number"
                   min={0}
                   value={minutes}
                   onChange={(e) => setMinutes(e.target.value)}
                   placeholder="14"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                 />
               </div>
               <div className="w-24">
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Seconds</label>
+                <label className="block text-xs font-semibold text-sl-ink-muted mb-1">Seconds</label>
                 <input
                   type="number"
                   min={0}
@@ -259,46 +259,46 @@ export default function TimeTrialsPage() {
                   value={seconds}
                   onChange={(e) => setSeconds(e.target.value)}
                   placeholder="35"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                 />
               </div>
               <button
                 type="submit"
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white font-semibold hover:bg-emerald-700"
+                className="rounded-lg bg-sl-pine px-4 py-2 text-sm text-sl-on-pine font-semibold hover:bg-sl-pine-hover"
               >
                 Record Time
               </button>
             </form>
           </RoleGuard>
 
-          <div className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-x-auto">
+          <div className="rounded-xl bg-sl-surface border border-sl-border shadow-sm overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-200">
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">Rank</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">Rider</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">Time</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">Gap to Leader</th>
+                <tr className="border-b border-sl-border">
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">Rank</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">Rider</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">Time</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-sl-ink-muted">Gap to Leader</th>
                 </tr>
               </thead>
               <tbody>
                 {results.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-6 py-10 text-center text-sm text-gray-500">
+                    <td colSpan={4} className="px-6 py-10 text-center text-sm text-sl-ink-muted">
                       No times recorded yet for this time trial.
                     </td>
                   </tr>
                 ) : (
                   results.map((r) => (
-                    <tr key={r.athleteId} className="border-b border-gray-100">
-                      <td className="px-6 py-3 text-sm font-bold text-gray-900">#{r.rank}</td>
-                      <td className="px-6 py-3 text-sm text-gray-800">
+                    <tr key={r.athleteId} className="border-b border-sl-border">
+                      <td className="px-6 py-3 text-sm font-bold text-sl-ink">#{r.rank}</td>
+                      <td className="px-6 py-3 text-sm text-sl-ink">
                         {athleteMap.get(r.athleteId) ?? r.athleteId}
                       </td>
-                      <td className="px-6 py-3 text-sm font-mono font-semibold text-blue-700">
+                      <td className="px-6 py-3 text-sm font-mono font-semibold text-sl-pine">
                         {formatTime(r.durationSeconds)}
                       </td>
-                      <td className="px-6 py-3 text-xs font-mono text-gray-500">
+                      <td className="px-6 py-3 text-xs font-mono text-sl-ink-muted">
                         {r.deltaFromLeaderSeconds === 0
                           ? 'Leader'
                           : `+${formatTime(r.deltaFromLeaderSeconds)}`}

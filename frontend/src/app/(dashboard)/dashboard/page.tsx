@@ -116,7 +116,7 @@ function DashboardContent() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold text-gray-900 mb-6">
+      <h1 className="text-3xl font-bold text-sl-ink mb-6">
         Welcome to SquadLogic
       </h1>
 
@@ -135,10 +135,10 @@ function DashboardContent() {
           <Link
             key={card.label}
             href={card.href}
-            className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow"
+            className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6 hover:shadow-md transition-shadow"
           >
-            <p className="text-sm font-medium text-gray-500">{card.label}</p>
-            <p className="mt-2 text-3xl font-bold text-gray-900">
+            <p className="text-sm font-medium text-sl-ink-muted">{card.label}</p>
+            <p className="mt-2 text-3xl font-bold text-sl-ink">
               {isLoading ? '...' : card.value}
             </p>
           </Link>
@@ -148,19 +148,19 @@ function DashboardContent() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Link
           href="/teams/new"
-          className="bg-blue-50 border border-blue-200 rounded-xl p-6 hover:bg-blue-100 transition-colors"
+          className="bg-sl-pine-soft border border-sl-pine/30 rounded-xl p-6 hover:bg-sl-pine-soft transition-colors"
         >
-          <h3 className="text-lg font-semibold text-blue-900">Create a Team</h3>
-          <p className="text-sm text-blue-700 mt-1">
+          <h3 className="text-lg font-semibold text-sl-pine">Create a Team</h3>
+          <p className="text-sm text-sl-pine mt-1">
             Set up a new team for your organization
           </p>
         </Link>
         <Link
           href="/athletes/new"
-          className="bg-green-50 border border-green-200 rounded-xl p-6 hover:bg-green-100 transition-colors"
+          className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-xl p-6 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 transition-colors"
         >
-          <h3 className="text-lg font-semibold text-green-900">Add an Athlete</h3>
-          <p className="text-sm text-green-700 mt-1">
+          <h3 className="text-lg font-semibold text-emerald-900 dark:text-emerald-200">Add an Athlete</h3>
+          <p className="text-sm text-emerald-900 dark:text-emerald-200 mt-1">
             Register a new athlete in your organization
           </p>
         </Link>
@@ -173,7 +173,7 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="text-gray-500">Loading dashboard...</div>
+        <div className="text-sl-ink-muted">Loading dashboard...</div>
       }
     >
       <DashboardContent />

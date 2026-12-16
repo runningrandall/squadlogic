@@ -333,7 +333,7 @@ export function DangerButton({
         <Ionicons
           name={iconName}
           size={gloved ? 20 : 18}
-          color="#FFFFFF"
+          color={theme.colors.onDanger}
           style={styles.buttonIcon}
         />
       ) : null}
@@ -341,7 +341,7 @@ export function DangerButton({
         style={[
           styles.buttonText,
           gloved ? styles.buttonTextGloved : undefined,
-          { color: '#FFFFFF' },
+          { color: theme.colors.onDanger },
           textStyle,
         ]}
       >

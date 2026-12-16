@@ -80,10 +80,10 @@ const FOCUS_LABELS: Record<GoalFocus, string> = {
 };
 
 const PACING_META = {
-  on_track: { label: 'On Track', classes: 'bg-emerald-100 text-emerald-800' },
-  ahead: { label: 'Ahead of Pace', classes: 'bg-blue-100 text-blue-800' },
-  behind: { label: 'Behind Pace', classes: 'bg-amber-100 text-amber-800' },
-  over_pacing: { label: 'Over-Pacing (Watch Fatigue)', classes: 'bg-red-100 text-red-800' },
+  on_track: { label: 'On Track', classes: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200' },
+  ahead: { label: 'Ahead of Pace', classes: 'bg-sky-100 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200' },
+  behind: { label: 'Behind Pace', classes: 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200' },
+  over_pacing: { label: 'Over-Pacing (Watch Fatigue)', classes: 'bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200' },
 };
 
 export function AthleteGoalCard({
@@ -193,14 +193,14 @@ export function AthleteGoalCard({
   }
 
   return (
-    <div className="rounded-xl bg-white border border-gray-200 p-6 space-y-4">
+    <div className="rounded-xl bg-sl-surface border border-sl-border p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold text-gray-900">
+          <h2 className="text-lg font-semibold text-sl-ink">
             {seasonYear} Athlete Goals &amp; Personal Baseline
           </h2>
           {goalSummary?.goal.status === 'pending_review' && (
-            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+            <span className="rounded-full bg-amber-100 dark:bg-amber-950/60 px-2.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
               Athlete Submitted — Needs Coach Review
             </span>
           )}
@@ -219,14 +219,14 @@ export function AthleteGoalCard({
             <button
               type="button"
               onClick={handleCopyIntakeLink}
-              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-1.5 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle"
             >
               {copied ? 'Copied Goal Link!' : 'Copy Athlete Goal Link'}
             </button>
             <button
               type="button"
               onClick={openEditor}
-              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+              className="rounded-lg bg-sl-pine px-3 py-1.5 text-xs font-semibold text-sl-on-pine hover:bg-sl-pine-hover"
             >
               {goalSummary
                 ? goalSummary.goal.status === 'pending_review'
@@ -239,20 +239,20 @@ export function AthleteGoalCard({
       </div>
 
       {err && (
-        <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+        <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-3 text-xs text-red-800 dark:text-red-200">
           {err}
         </div>
       )}
 
       {editing ? (
-        <form onSubmit={handleSave} className="space-y-4 border-t border-gray-100 pt-4">
+        <form onSubmit={handleSave} className="space-y-4 border-t border-sl-border pt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Primary Focus</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Primary Focus</label>
               <select
                 value={primaryFocus}
                 onChange={(e) => setPrimaryFocus(e.target.value as GoalFocus)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2 text-sm"
               >
                 {Object.entries(FOCUS_LABELS).map(([k, label]) => (
                   <option key={k} value={k}>
@@ -262,11 +262,11 @@ export function AthleteGoalCard({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Category Tier</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Category Tier</label>
               <select
                 value={categoryTier}
                 onChange={(e) => setCategoryTier(e.target.value as GoalCategoryTier)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2 text-sm"
               >
                 <option value="devo">Devo / Beginner</option>
                 <option value="freshman_jvb">Freshman / JV B</option>
@@ -275,7 +275,7 @@ export function AthleteGoalCard({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
+              <label className="block text-xs font-medium text-sl-ink mb-1">
                 Target A-Race / Milestone
               </label>
               <input
@@ -283,20 +283,20 @@ export function AthleteGoalCard({
                 value={targetEventName}
                 onChange={(e) => setTargetEventName(e.target.value)}
                 placeholder="e.g. State Champs"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Target Date</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Target Date</label>
               <input
                 type="date"
                 value={targetEventDate}
                 onChange={(e) => setTargetEventDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
+              <label className="block text-xs font-medium text-sl-ink mb-1">
                 Athlete Committed Days / Week
               </label>
               <input
@@ -305,11 +305,11 @@ export function AthleteGoalCard({
                 max={7}
                 value={committedDaysPerWeek}
                 onChange={(e) => setCommittedDaysPerWeek(Number(e.target.value))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
+              <label className="block text-xs font-medium text-sl-ink mb-1">
                 Athlete Committed Hours / Week
               </label>
               <input
@@ -319,13 +319,13 @@ export function AthleteGoalCard({
                 step={0.5}
                 value={committedHoursPerWeek}
                 onChange={(e) => setCommittedHoursPerWeek(Number(e.target.value))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2 text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
+            <label className="block text-xs font-medium text-sl-ink mb-1">
               In Athlete&apos;s Own Words *
             </label>
             <textarea
@@ -334,33 +334,33 @@ export function AthleteGoalCard({
               value={riderStatement}
               onChange={(e) => setRiderStatement(e.target.value)}
               placeholder="What did the athlete say they want to accomplish this season?"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted px-3 py-2 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
+              <label className="block text-xs font-medium text-sl-ink mb-1">
                 Skill / Trail Feature Goal
               </label>
               <input
                 type="text"
                 value={skillGoal}
                 onChange={(e) => setSkillGoal(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Coach Notes</label>
+              <label className="block text-xs font-medium text-sl-ink mb-1">Coach Notes</label>
               <input
                 type="text"
                 value={coachNotes}
                 onChange={(e) => setCoachNotes(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
+              <label className="block text-xs font-medium text-sl-ink mb-1">
                 Override Weekly Target Hours (optional)
               </label>
               <input
@@ -371,11 +371,11 @@ export function AthleteGoalCard({
                 value={overrideHours}
                 onChange={(e) => setOverrideHours(e.target.value)}
                 placeholder="Auto-calculated if blank"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
+              <label className="block text-xs font-medium text-sl-ink mb-1">
                 Override Peak Target CTL (optional)
               </label>
               <input
@@ -385,7 +385,7 @@ export function AthleteGoalCard({
                 value={overrideCtl}
                 onChange={(e) => setOverrideCtl(e.target.value)}
                 placeholder="Auto-calculated if blank"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted px-3 py-2 text-sm"
               />
             </div>
           </div>
@@ -394,29 +394,29 @@ export function AthleteGoalCard({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-xs font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
             >
               {saving ? 'Saving...' : 'Save & Lock Baseline'}
             </button>
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-4 py-2 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle"
             >
               Cancel
             </button>
           </div>
         </form>
       ) : !goalSummary ? (
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-sl-ink-muted">
           No {seasonYear} goal recorded yet. Ask the rider what they want out of the season and
           click <strong>Enter Athlete Goal</strong>, or send them a zero-login{' '}
           <strong>Athlete Goal Link</strong>.
         </p>
       ) : (
         <div className="space-y-4">
-          <div className="rounded-lg bg-blue-50 border border-blue-100 p-4 space-y-1">
-            <div className="text-xs font-semibold text-blue-800 uppercase">
+          <div className="rounded-lg bg-sl-pine-soft border border-sl-pine/30 p-4 space-y-1">
+            <div className="text-xs font-semibold text-sl-pine uppercase">
               {FOCUS_LABELS[goalSummary.goal.primaryFocus]} ·{' '}
               {goalSummary.goal.targetEventName
                 ? `${goalSummary.goal.targetEventName}${
@@ -426,11 +426,11 @@ export function AthleteGoalCard({
                   }`
                 : 'Season Progression'}
             </div>
-            <p className="text-sm text-gray-900 italic">
+            <p className="text-sm text-sl-ink italic">
               &ldquo;{goalSummary.goal.riderStatement}&rdquo;
             </p>
             {goalSummary.goal.skillGoal && (
-              <p className="text-xs text-gray-700">
+              <p className="text-xs text-sl-ink-muted">
                 <strong>Skill Target:</strong> {goalSummary.goal.skillGoal}
               </p>
             )}
@@ -441,7 +441,7 @@ export function AthleteGoalCard({
               {goalSummary.requirements.feasibilityWarnings.map((w) => (
                 <div
                   key={w.code}
-                  className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900"
+                  className="rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-3 text-xs text-amber-900 dark:text-amber-200"
                 >
                   <strong>{w.title}:</strong> {w.message}
                 </div>
@@ -450,39 +450,39 @@ export function AthleteGoalCard({
           )}
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div className="rounded-lg bg-gray-50 p-3">
-              <div className="text-gray-500">Weekly Target Hours</div>
-              <div className="text-base font-bold text-gray-900 mt-0.5">
+            <div className="rounded-lg bg-sl-surface-subtle p-3">
+              <div className="text-sl-ink-muted">Weekly Target Hours</div>
+              <div className="text-base font-bold text-sl-ink mt-0.5">
                 {goalSummary.requirements.targetWeeklyHours} hrs
               </div>
-              <div className="text-gray-500">
+              <div className="text-sl-ink-muted">
                 4w compliance: {goalSummary.progress.weeklyHoursCompliancePct}%
               </div>
             </div>
-            <div className="rounded-lg bg-gray-50 p-3">
-              <div className="text-gray-500">Weekly Target Miles</div>
-              <div className="text-base font-bold text-gray-900 mt-0.5">
+            <div className="rounded-lg bg-sl-surface-subtle p-3">
+              <div className="text-sl-ink-muted">Weekly Target Miles</div>
+              <div className="text-base font-bold text-sl-ink mt-0.5">
                 {goalSummary.requirements.targetWeeklyMiles} mi
               </div>
-              <div className="text-gray-500">
+              <div className="text-sl-ink-muted">
                 4w compliance: {goalSummary.progress.weeklyMilesCompliancePct}%
               </div>
             </div>
-            <div className="rounded-lg bg-gray-50 p-3">
-              <div className="text-gray-500">Target Peak Fitness (CTL)</div>
-              <div className="text-base font-bold text-blue-700 mt-0.5">
+            <div className="rounded-lg bg-sl-surface-subtle p-3">
+              <div className="text-sl-ink-muted">Target Peak Fitness (CTL)</div>
+              <div className="text-base font-bold text-sl-pine mt-0.5">
                 {goalSummary.requirements.targetPeakCtl}
               </div>
-              <div className="text-gray-500">
+              <div className="text-sl-ink-muted">
                 Progress: {goalSummary.progress.ctlProgressPct}%
               </div>
             </div>
-            <div className="rounded-lg bg-gray-50 p-3">
-              <div className="text-gray-500">Starting Baseline</div>
-              <div className="text-base font-bold text-gray-900 mt-0.5">
+            <div className="rounded-lg bg-sl-surface-subtle p-3">
+              <div className="text-sl-ink-muted">Starting Baseline</div>
+              <div className="text-base font-bold text-sl-ink mt-0.5">
                 CTL {goalSummary.goal.baseline?.startingCtl ?? 0}
               </div>
-              <div className="text-gray-500">
+              <div className="text-sl-ink-muted">
                 {goalSummary.goal.baseline
                   ? `${goalSummary.goal.baseline.baselineWeeklyHours} hrs · ${goalSummary.goal.baseline.baselineWeeklyMiles} mi/wk`
                   : 'Not snapshotted'}

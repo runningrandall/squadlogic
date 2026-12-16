@@ -135,16 +135,16 @@ const PETITION_TYPE_LABELS: Record<PetitionType, string> = {
 };
 
 const PETITION_STATUS_STYLES: Record<PetitionStatus, string> = {
-  draft: 'bg-gray-100 text-gray-800 border-gray-200',
-  submitted: 'bg-blue-100 text-blue-800 border-blue-200',
-  approved: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  denied: 'bg-rose-100 text-rose-800 border-rose-200',
+  draft: 'bg-sl-surface-subtle text-sl-ink border-sl-border',
+  submitted: 'bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 border-sl-pine/30',
+  approved: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800',
+  denied: 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800',
 };
 
 const PETITION_TYPE_STYLES: Record<PetitionType, string> = {
-  ride_group_move: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  category_upgrade: 'bg-amber-50 text-amber-800 border-amber-200',
-  category_downgrade: 'bg-purple-50 text-purple-800 border-purple-200',
+  ride_group_move: 'bg-indigo-100 dark:bg-indigo-950/60 text-sl-pine border-indigo-200 dark:border-indigo-800',
+  category_upgrade: 'bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800',
+  category_downgrade: 'bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 border-purple-200 dark:border-purple-800',
 };
 
 const DEFAULT_NICA_CATEGORIES = [
@@ -578,7 +578,7 @@ export default function TeamPetitionsPage() {
   }
 
   if (isLoading) {
-    return <div className="py-12 text-center text-gray-500">Loading petitions...</div>;
+    return <div className="py-12 text-center text-sl-ink-muted">Loading petitions...</div>;
   }
 
   return (
@@ -586,18 +586,18 @@ export default function TeamPetitionsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
+          <div className="flex items-center gap-2 text-sm text-sl-ink-muted mb-1">
             <Link
               href={`/teams/${teamId}/ride-groups`}
-              className="text-blue-600 hover:underline font-medium"
+              className="text-sl-pine hover:underline font-medium"
             >
               ← Ride Group Board
             </Link>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-3xl font-bold text-sl-ink">
             Group &amp; Category Petitions
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-sl-ink-muted mt-1">
             Manage ride-group moves and NICA category petitions with auto-attached Time Trial,
             Skill Rubric, and Strava training evidence packets.
           </p>
@@ -607,7 +607,7 @@ export default function TeamPetitionsPage() {
           <button
             type="button"
             onClick={() => setShowCreatePanel((prev) => !prev)}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover"
           >
             {showCreatePanel ? 'Close Form' : '+ New Petition'}
           </button>
@@ -617,14 +617,14 @@ export default function TeamPetitionsPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-800"
+          className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200"
         >
           {error}
         </div>
       )}
 
       {bannerMessage && (
-        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
+        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 text-sm text-emerald-900 dark:text-emerald-200">
           {bannerMessage}
         </div>
       )}
@@ -633,14 +633,14 @@ export default function TeamPetitionsPage() {
       {showCreatePanel && (
         <section
           aria-labelledby="new-petition-heading"
-          className="rounded-xl bg-white border border-blue-200 shadow-sm p-5 space-y-4"
+          className="rounded-xl bg-sl-surface border border-sl-pine/30 shadow-sm p-5 space-y-4"
         >
           <div className="flex items-center justify-between">
             <div>
-              <h2 id="new-petition-heading" className="text-lg font-bold text-gray-900">
+              <h2 id="new-petition-heading" className="text-lg font-bold text-sl-ink">
                 New Petition
               </h2>
-              <p className="text-xs text-gray-500 mt-0.5">
+              <p className="text-xs text-sl-ink-muted mt-0.5">
                 Latest Time Trial splits, Skill Rubric averages, and 7d/30d Strava volume + PMC
                 metrics are automatically snapshotted when created.
               </p>
@@ -651,7 +651,7 @@ export default function TeamPetitionsPage() {
                 setShowCreatePanel(false);
                 resetCreateForm();
               }}
-              className="text-sm text-gray-500 hover:text-gray-800"
+              className="text-sm text-sl-ink-muted hover:text-sl-ink"
             >
               Cancel
             </button>
@@ -662,7 +662,7 @@ export default function TeamPetitionsPage() {
               <div>
                 <label
                   htmlFor="petition-athlete"
-                  className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+                  className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
                 >
                   Athlete
                 </label>
@@ -671,7 +671,7 @@ export default function TeamPetitionsPage() {
                   value={selectedAthleteId}
                   onChange={(e) => setSelectedAthleteId(e.target.value)}
                   required
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                  className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                 >
                   <option value="">Select athlete...</option>
                   {athletes.map((a) => (
@@ -686,7 +686,7 @@ export default function TeamPetitionsPage() {
               <div>
                 <label
                   htmlFor="petition-type"
-                  className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+                  className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
                 >
                   Petition Type
                 </label>
@@ -694,7 +694,7 @@ export default function TeamPetitionsPage() {
                   id="petition-type"
                   value={petitionType}
                   onChange={(e) => setPetitionType(e.target.value as PetitionType)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                  className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                 >
                   <option value="ride_group_move">Ride Group Move</option>
                   <option value="category_upgrade">NICA Category Upgrade</option>
@@ -706,10 +706,10 @@ export default function TeamPetitionsPage() {
             {petitionType === 'ride_group_move' ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <span className="block text-xs font-semibold uppercase text-gray-600 mb-1">
+                  <span className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1">
                     Current Ride Group
                   </span>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                  <div className="rounded-lg border border-sl-border bg-sl-surface-subtle px-3 py-2 text-sm text-sl-ink">
                     {selectedAthlete
                       ? (selectedAthlete.currentGroupName ?? 'Unassigned')
                       : 'Select an athlete first'}
@@ -718,7 +718,7 @@ export default function TeamPetitionsPage() {
                 <div>
                   <label
                     htmlFor="requested-group"
-                    className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+                    className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
                   >
                     Requested Ride Group
                   </label>
@@ -727,7 +727,7 @@ export default function TeamPetitionsPage() {
                     value={requestedGroupId}
                     onChange={(e) => setRequestedGroupId(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   >
                     <option value="">Select target ride group...</option>
                     {groups
@@ -745,7 +745,7 @@ export default function TeamPetitionsPage() {
                 <div>
                   <label
                     htmlFor="current-category"
-                    className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+                    className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
                   >
                     Current NICA Category
                   </label>
@@ -756,13 +756,13 @@ export default function TeamPetitionsPage() {
                     value={currentCategory}
                     onChange={(e) => setCurrentCategory(e.target.value)}
                     placeholder="e.g. JV2 Boys"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="requested-category"
-                    className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+                    className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
                   >
                     Requested NICA Category
                   </label>
@@ -774,7 +774,7 @@ export default function TeamPetitionsPage() {
                     onChange={(e) => setRequestedCategory(e.target.value)}
                     placeholder="e.g. JV1 Boys"
                     required
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                    className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                   />
                 </div>
                 <datalist id="nica-categories">
@@ -788,7 +788,7 @@ export default function TeamPetitionsPage() {
             <div>
               <label
                 htmlFor="petition-rationale"
-                className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+                className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
               >
                 Coach Rationale
               </label>
@@ -799,13 +799,13 @@ export default function TeamPetitionsPage() {
                 onChange={(e) => setRationale(e.target.value)}
                 required
                 placeholder="Explain pace, technical readiness, safety considerations, or NICA race results..."
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               {isManager ? (
-                <label className="inline-flex items-center gap-2 text-sm text-gray-700">
+                <label className="inline-flex items-center gap-2 text-sm text-sl-ink">
                   <input
                     type="checkbox"
                     checked={submitImmediately}
@@ -814,7 +814,7 @@ export default function TeamPetitionsPage() {
                   <span>Submit immediately for decision</span>
                 </label>
               ) : (
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-sl-ink-muted">
                   Saved as a draft for Team Admin / Head Coach review.
                 </span>
               )}
@@ -822,7 +822,7 @@ export default function TeamPetitionsPage() {
               <button
                 type="submit"
                 disabled={isCreating}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                className="rounded-lg bg-sl-pine px-4 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
               >
                 {isCreating
                   ? 'Attaching Evidence...'
@@ -836,7 +836,7 @@ export default function TeamPetitionsPage() {
       )}
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-sl-surface border border-sl-border rounded-xl p-3">
         <div role="tablist" aria-label="Filter petitions by status" className="flex flex-wrap gap-1.5">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;
@@ -849,8 +849,8 @@ export default function TeamPetitionsPage() {
                 onClick={() => setStatusFilter(tab.value)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    ? 'bg-sl-pine text-sl-on-pine'
+                    : 'bg-sl-surface-subtle text-sl-ink hover:bg-sl-surface-subtle'
                 }`}
               >
                 {tab.label} ({countsByStatus[tab.value]})
@@ -860,14 +860,14 @@ export default function TeamPetitionsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <label htmlFor="petition-type-filter" className="text-xs font-medium text-gray-500">
+          <label htmlFor="petition-type-filter" className="text-xs font-medium text-sl-ink-muted">
             Type:
           </label>
           <select
             id="petition-type-filter"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as 'all' | PetitionType)}
-            className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs bg-white text-gray-700"
+            className="rounded-lg border border-sl-border-strong px-2.5 py-1.5 text-xs bg-sl-surface text-sl-ink"
           >
             <option value="all">All Types</option>
             <option value="ride_group_move">Ride Group Move</option>
@@ -879,9 +879,9 @@ export default function TeamPetitionsPage() {
 
       {/* Petitions List */}
       {filteredPetitions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-300 bg-white py-12 text-center">
-          <p className="text-sm font-medium text-gray-600">No petitions match these filters.</p>
-          <p className="text-xs text-gray-400 mt-1">
+        <div className="rounded-xl border border-dashed border-sl-border-strong bg-sl-surface py-12 text-center">
+          <p className="text-sm font-medium text-sl-ink-muted">No petitions match these filters.</p>
+          <p className="text-xs text-sl-ink-muted mt-1">
             Create a petition to automatically bundle TT splits, skill scores, and Strava volume.
           </p>
         </div>
@@ -901,7 +901,7 @@ export default function TeamPetitionsPage() {
             return (
               <article
                 key={petition.petitionId}
-                className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden"
+                className="rounded-xl bg-sl-surface border border-sl-border shadow-sm overflow-hidden"
               >
                 <button
                   type="button"
@@ -909,11 +909,11 @@ export default function TeamPetitionsPage() {
                   onClick={() =>
                     setExpandedId(isExpanded ? null : petition.petitionId)
                   }
-                  className="w-full text-left p-4 hover:bg-gray-50 flex flex-wrap items-center justify-between gap-3"
+                  className="w-full text-left p-4 hover:bg-sl-surface-subtle flex flex-wrap items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-base font-bold text-gray-900">
+                      <span className="text-base font-bold text-sl-ink">
                         {petition.athleteName}
                       </span>
                       <span
@@ -927,17 +927,17 @@ export default function TeamPetitionsPage() {
                         {petition.status}
                       </span>
                       {petition.appliedToGroup && (
-                        <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                        <span className="inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-xs font-medium text-emerald-900 dark:text-emerald-200">
                           Moved to Group
                         </span>
                       )}
                     </div>
-                    <div className="text-sm text-gray-700 font-medium">
+                    <div className="text-sm text-sl-ink font-medium">
                       {transitionSummary}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4 text-xs text-gray-500">
+                  <div className="flex items-center gap-4 text-xs text-sl-ink-muted">
                     <span>
                       TT:{' '}
                       <strong>
@@ -958,18 +958,18 @@ export default function TeamPetitionsPage() {
                         {ev.strava.connected ? `${ev.strava.miles30d} mi` : '—'}
                       </strong>
                     </span>
-                    <span className="text-blue-600 font-semibold">
+                    <span className="text-sl-pine font-semibold">
                       {isExpanded ? 'Hide Details ▲' : 'View Evidence ▼'}
                     </span>
                   </div>
                 </button>
 
                 {isExpanded && (
-                  <div className="border-t border-gray-200 p-5 space-y-5 bg-gray-50/50">
+                  <div className="border-t border-sl-border p-5 space-y-5 bg-sl-surface-subtle">
                     {/* Rationale */}
-                    <div className="rounded-lg bg-white border border-gray-200 p-4">
+                    <div className="rounded-lg bg-sl-surface border border-sl-border p-4">
                       <div className="flex items-center justify-between mb-1.5">
-                        <h3 className="text-xs font-semibold uppercase text-gray-500">
+                        <h3 className="text-xs font-semibold uppercase text-sl-ink-muted">
                           Coach Rationale
                         </h3>
                         {petition.status === 'draft' && (
@@ -980,14 +980,14 @@ export default function TeamPetitionsPage() {
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleSaveDraftEdit(petition.petitionId)}
-                                  className="text-xs font-semibold text-blue-600 hover:underline"
+                                  className="text-xs font-semibold text-sl-pine hover:underline"
                                 >
                                   Save
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingDraftId(null)}
-                                  className="text-xs text-gray-500 hover:underline"
+                                  className="text-xs text-sl-ink-muted hover:underline"
                                 >
                                   Cancel
                                 </button>
@@ -999,7 +999,7 @@ export default function TeamPetitionsPage() {
                                   setEditingDraftId(petition.petitionId);
                                   setEditRationale(petition.rationale);
                                 }}
-                                className="text-xs font-semibold text-blue-600 hover:underline"
+                                className="text-xs font-semibold text-sl-pine hover:underline"
                               >
                                 Edit Rationale
                               </button>
@@ -1014,15 +1014,15 @@ export default function TeamPetitionsPage() {
                           rows={3}
                           value={editRationale}
                           onChange={(e) => setEditRationale(e.target.value)}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                          className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                         />
                       ) : (
-                        <p className="text-sm text-gray-800 whitespace-pre-wrap">
+                        <p className="text-sm text-sl-ink whitespace-pre-wrap">
                           {petition.rationale}
                         </p>
                       )}
 
-                      <div className="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">
+                      <div className="mt-3 flex flex-wrap gap-4 text-xs text-sl-ink-muted">
                         <span>Created: {formatDateTime(petition.createdAt)}</span>
                         {petition.submittedAt && (
                           <span>Submitted: {formatDateTime(petition.submittedAt)}</span>
@@ -1032,20 +1032,20 @@ export default function TeamPetitionsPage() {
                         )}
                       </div>
                       {petition.decisionNotes && (
-                        <div className="mt-2 rounded bg-gray-50 border border-gray-200 p-2.5 text-xs text-gray-700">
+                        <div className="mt-2 rounded bg-sl-surface-subtle border border-sl-border p-2.5 text-xs text-sl-ink">
                           <strong>Decision Notes:</strong> {petition.decisionNotes}
                         </div>
                       )}
                     </div>
 
                     {/* Supporting Evidence Packet */}
-                    <div className="rounded-lg bg-white border border-gray-200 p-4 space-y-3">
+                    <div className="rounded-lg bg-sl-surface border border-sl-border p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <h3 className="text-sm font-bold text-gray-900">
+                          <h3 className="text-sm font-bold text-sl-ink">
                             Supporting Evidence Packet
                           </h3>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-xs text-sl-ink-muted">
                             Snapshot captured: {formatDateTime(ev.capturedAt)}
                           </p>
                         </div>
@@ -1057,7 +1057,7 @@ export default function TeamPetitionsPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleRefreshEvidence(petition.petitionId)}
-                              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                              className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-1.5 text-xs font-semibold text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
                             >
                               {isBusy ? 'Refreshing...' : 'Refresh Evidence'}
                             </button>
@@ -1067,27 +1067,27 @@ export default function TeamPetitionsPage() {
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {/* TT Results */}
-                        <div className="rounded-lg bg-gray-50 border border-gray-200 p-3">
-                          <div className="text-xs font-semibold uppercase text-gray-500">
+                        <div className="rounded-lg bg-sl-surface-subtle border border-sl-border p-3">
+                          <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                             Time Trial Results
                           </div>
                           {ev.latestTimeTrial ? (
                             <div className="mt-1.5 space-y-1">
-                              <div className="text-xl font-bold text-gray-900">
+                              <div className="text-xl font-bold text-sl-ink">
                                 {formatSeconds(ev.latestTimeTrial.durationSeconds)}
                               </div>
-                              <div className="text-xs text-gray-600">
+                              <div className="text-xs text-sl-ink-muted">
                                 {ev.latestTimeTrial.timeTrialName ?? 'Time Trial'} ·{' '}
                                 {ev.latestTimeTrial.recordedDate}
                               </div>
                               {ev.latestTimeTrial.rank !== null && (
-                                <div className="text-xs font-semibold text-blue-700">
+                                <div className="text-xs font-semibold text-sl-pine">
                                   Rank #{ev.latestTimeTrial.rank} of{' '}
                                   {ev.latestTimeTrial.totalParticipants}
                                 </div>
                               )}
                               {ev.timeTrials.length > 1 && (
-                                <div className="pt-1 border-t border-gray-200 mt-2 space-y-0.5 text-[11px] text-gray-500">
+                                <div className="pt-1 border-t border-sl-border mt-2 space-y-0.5 text-[11px] text-sl-ink-muted">
                                   {ev.timeTrials.slice(1, 4).map((tt) => (
                                     <div key={`${tt.timeTrialId}-${tt.recordedDate}`}>
                                       {tt.recordedDate}: {formatSeconds(tt.durationSeconds)}
@@ -1098,25 +1098,25 @@ export default function TeamPetitionsPage() {
                               )}
                             </div>
                           ) : (
-                            <div className="mt-1.5 text-xs text-gray-500">
+                            <div className="mt-1.5 text-xs text-sl-ink-muted">
                               No time trial results recorded
                             </div>
                           )}
                         </div>
 
                         {/* Skill Rubric */}
-                        <div className="rounded-lg bg-gray-50 border border-gray-200 p-3">
-                          <div className="text-xs font-semibold uppercase text-gray-500">
+                        <div className="rounded-lg bg-sl-surface-subtle border border-sl-border p-3">
+                          <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                             Skill Rubric Average
                           </div>
                           {ev.latestSkillAverage !== null ? (
                             <div className="mt-1.5 space-y-1">
-                              <div className="text-xl font-bold text-gray-900">
+                              <div className="text-xl font-bold text-sl-ink">
                                 {ev.latestSkillAverage.toFixed(2)} / 4.0
                               </div>
                               {ev.skillAssessments[0] && (
                                 <>
-                                  <div className="text-xs text-gray-600">
+                                  <div className="text-xs text-sl-ink-muted">
                                     {ev.skillAssessments[0].label} ·{' '}
                                     {ev.skillAssessments[0].assessedAt}
                                   </div>
@@ -1125,7 +1125,7 @@ export default function TeamPetitionsPage() {
                                       ([skill, score]) => (
                                         <span
                                           key={skill}
-                                          className="rounded bg-white border border-gray-200 px-1.5 py-0.5 text-[11px] text-gray-700"
+                                          className="rounded bg-sl-surface border border-sl-border px-1.5 py-0.5 text-[11px] text-sl-ink"
                                         >
                                           {skill}: {score}
                                         </span>
@@ -1136,19 +1136,19 @@ export default function TeamPetitionsPage() {
                               )}
                             </div>
                           ) : (
-                            <div className="mt-1.5 text-xs text-gray-500">
+                            <div className="mt-1.5 text-xs text-sl-ink-muted">
                               No skill assessments recorded
                             </div>
                           )}
                         </div>
 
                         {/* Strava Volume & PMC */}
-                        <div className="rounded-lg bg-gray-50 border border-gray-200 p-3">
-                          <div className="text-xs font-semibold uppercase text-gray-500">
+                        <div className="rounded-lg bg-sl-surface-subtle border border-sl-border p-3">
+                          <div className="text-xs font-semibold uppercase text-sl-ink-muted">
                             Strava Volume &amp; PMC
                           </div>
                           {ev.strava.connected ? (
-                            <div className="mt-1.5 space-y-1.5 text-xs text-gray-700">
+                            <div className="mt-1.5 space-y-1.5 text-xs text-sl-ink">
                               <div>
                                 <span className="font-semibold">7-Day:</span>{' '}
                                 {ev.strava.miles7d} mi ·{' '}
@@ -1163,20 +1163,20 @@ export default function TeamPetitionsPage() {
                               </div>
                               {ev.strava.pmc && (
                                 <div className="flex flex-wrap gap-1.5 pt-1">
-                                  <span className="rounded bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
+                                  <span className="rounded bg-sl-pine-soft border border-sl-pine/30 px-2 py-0.5 text-[11px] font-semibold text-sl-ink">
                                     CTL {ev.strava.pmc.ctl}
                                   </span>
-                                  <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                                  <span className="rounded bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
                                     ATL {ev.strava.pmc.atl}
                                   </span>
-                                  <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                  <span className="rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200">
                                     TSB {ev.strava.pmc.tsb}
                                   </span>
                                 </div>
                               )}
                             </div>
                           ) : (
-                            <div className="mt-1.5 text-xs text-gray-500">
+                            <div className="mt-1.5 text-xs text-sl-ink-muted">
                               Strava not connected
                             </div>
                           )}
@@ -1186,8 +1186,8 @@ export default function TeamPetitionsPage() {
 
                     {/* Workflow Controls (Managers) */}
                     <RoleGuard allowedRoles={MANAGER_ROLES}>
-                      <div className="rounded-lg bg-white border border-gray-200 p-4 space-y-3">
-                        <h3 className="text-xs font-semibold uppercase text-gray-500">
+                      <div className="rounded-lg bg-sl-surface border border-sl-border p-4 space-y-3">
+                        <h3 className="text-xs font-semibold uppercase text-sl-ink-muted">
                           Review &amp; Decision
                         </h3>
 
@@ -1197,7 +1197,7 @@ export default function TeamPetitionsPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleSubmitPetition(petition.petitionId)}
-                              className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                              className="rounded-lg bg-sl-pine px-4 py-2 text-xs font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                             >
                               Submit Petition
                             </button>
@@ -1209,7 +1209,7 @@ export default function TeamPetitionsPage() {
                             <div>
                               <label
                                 htmlFor={`notes-${petition.petitionId}`}
-                                className="block text-xs font-medium text-gray-600 mb-1"
+                                className="block text-xs font-medium text-sl-ink-muted mb-1"
                               >
                                 Decision Notes (optional)
                               </label>
@@ -1224,12 +1224,12 @@ export default function TeamPetitionsPage() {
                                   }))
                                 }
                                 placeholder="Add coaching decision rationale or NICA league ticket reference..."
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface text-sl-ink"
                               />
                             </div>
 
                             {petition.petitionType === 'ride_group_move' && (
-                              <label className="inline-flex items-center gap-2 text-sm text-gray-700">
+                              <label className="inline-flex items-center gap-2 text-sm text-sl-ink">
                                 <input
                                   type="checkbox"
                                   checked={applyMoveChecked}
@@ -1252,7 +1252,7 @@ export default function TeamPetitionsPage() {
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleDecidePetition(petition, 'approved')}
-                                className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                className="rounded-lg bg-sl-pine px-4 py-2 text-xs font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                               >
                                 Approve Petition
                               </button>
@@ -1260,7 +1260,7 @@ export default function TeamPetitionsPage() {
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleDecidePetition(petition, 'denied')}
-                                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                                className="rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
                               >
                                 Deny Petition
                               </button>
@@ -1268,7 +1268,7 @@ export default function TeamPetitionsPage() {
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleReopenPetition(petition.petitionId)}
-                                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                                className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-2 text-xs font-semibold text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
                               >
                                 Return to Draft
                               </button>
@@ -1281,14 +1281,14 @@ export default function TeamPetitionsPage() {
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleReopenPetition(petition.petitionId)}
-                            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                            className="rounded-lg border border-sl-border-strong bg-sl-surface px-4 py-2 text-xs font-semibold text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
                           >
                             Reopen as Draft
                           </button>
                         )}
 
                         {petition.status === 'approved' && (
-                          <div className="text-xs text-emerald-700 font-medium">
+                          <div className="text-xs text-emerald-900 dark:text-emerald-200 font-medium">
                             This petition has been approved
                             {petition.appliedToGroup
                               ? ' and the athlete ride group assignment has been updated.'
@@ -1299,16 +1299,16 @@ export default function TeamPetitionsPage() {
                     </RoleGuard>
 
                     {/* NICA League Petition Summary Copy/Print */}
-                    <div className="rounded-lg bg-white border border-gray-200 p-4 space-y-2">
+                    <div className="rounded-lg bg-sl-surface border border-sl-border p-4 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase text-gray-500">
+                        <h3 className="text-xs font-semibold uppercase text-sl-ink-muted">
                           NICA League Petition Summary
                         </h3>
                         <div className="flex gap-2">
                           <button
                             type="button"
                             onClick={() => handleCopySummary(petition)}
-                            className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                            className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-1 text-xs font-semibold text-sl-ink hover:bg-sl-surface-subtle"
                           >
                             {copiedId === petition.petitionId
                               ? 'Copied!'
@@ -1317,7 +1317,7 @@ export default function TeamPetitionsPage() {
                           <button
                             type="button"
                             onClick={() => window.print()}
-                            className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                            className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-1 text-xs font-semibold text-sl-ink hover:bg-sl-surface-subtle"
                           >
                             Print
                           </button>

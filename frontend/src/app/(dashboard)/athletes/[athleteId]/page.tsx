@@ -131,63 +131,63 @@ export default function AthleteDetailPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="text-gray-500">Loading athlete...</div>
+        <div className="text-sl-ink-muted">Loading athlete...</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="rounded-lg bg-red-50 border border-red-200 p-4">
-        <p className="text-red-800">{error}</p>
+      <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4">
+        <p className="text-red-800 dark:text-red-200">{error}</p>
       </div>
     );
   }
 
   if (!athlete) {
     return (
-      <div className="text-center py-12 text-gray-500">Athlete not found.</div>
+      <div className="text-center py-12 text-sl-ink-muted">Athlete not found.</div>
     );
   }
 
   return (
     <div>
       <div className="mb-6">
-        <Link href="/athletes" className="text-sm text-blue-600 hover:underline">
+        <Link href="/athletes" className="text-sm text-sl-pine hover:underline">
           &larr; Back to Athletes
         </Link>
       </div>
 
       {saveSuccess && (
-        <div className="rounded-lg bg-green-50 border border-green-200 p-4 mb-6">
-          <p className="text-green-800">Athlete updated successfully.</p>
+        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 mb-6">
+          <p className="text-emerald-900 dark:text-emerald-200">Athlete updated successfully.</p>
         </div>
       )}
 
       {saveError && (
-        <div className="rounded-lg bg-red-50 border border-red-200 p-4 mb-6">
-          <p className="text-red-800">{saveError}</p>
+        <div className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 mb-6">
+          <p className="text-red-800 dark:text-red-200">{saveError}</p>
         </div>
       )}
 
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-3xl font-bold text-sl-ink">
             {athlete.firstName} {athlete.lastName}
           </h1>
-          <p className="text-gray-500 mt-1">{athlete.email}</p>
+          <p className="text-sl-ink-muted mt-1">{athlete.email}</p>
         </div>
         <div className="flex items-center gap-3">
           <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ${
             athlete.status === 'active'
-              ? 'bg-green-100 text-green-800'
-              : 'bg-gray-100 text-gray-800'
+              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+              : 'bg-sl-surface-subtle text-sl-ink'
           }`}>
             {athlete.status}
           </span>
           <Link
             href={`/athletes/${athlete.athleteId}/training`}
-            className="rounded-lg border border-orange-300 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-800 hover:bg-orange-100 transition-colors"
+            className="rounded-lg border border-sl-sandstone/40 bg-sl-sandstone-soft px-4 py-2 text-sm font-semibold text-sl-sandstone hover:bg-sl-sandstone-soft transition-colors"
           >
             Training Dashboard
           </Link>
@@ -195,7 +195,7 @@ export default function AthleteDetailPage() {
             <RoleGuard allowedRoles={['SuperAdmin', 'OrgAdmin', 'OrgManager', 'TeamAdmin', 'TeamManager']}>
               <button
                 onClick={startEditing}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors"
+                className="rounded-lg bg-sl-pine px-4 py-2 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors"
               >
                 Edit
               </button>
@@ -205,10 +205,10 @@ export default function AthleteDetailPage() {
       </div>
 
       {isEditing ? (
-        <form onSubmit={handleSave} className="space-y-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
+        <form onSubmit={handleSave} className="space-y-6 bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6 mb-8">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="firstName" className="block text-sm font-medium text-sl-ink mb-1">
                 First Name *
               </label>
               <input
@@ -218,11 +218,11 @@ export default function AthleteDetailPage() {
                 required
                 value={form.firstName}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="lastName" className="block text-sm font-medium text-sl-ink mb-1">
                 Last Name *
               </label>
               <input
@@ -232,13 +232,13 @@ export default function AthleteDetailPage() {
                 required
                 value={form.lastName}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="email" className="block text-sm font-medium text-sl-ink mb-1">
               Email
             </label>
             <input
@@ -247,13 +247,13 @@ export default function AthleteDetailPage() {
               name="email"
               value={form.email}
               onChange={handleChange}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="phone" className="block text-sm font-medium text-sl-ink mb-1">
                 Phone
               </label>
               <input
@@ -262,11 +262,11 @@ export default function AthleteDetailPage() {
                 name="phone"
                 value={form.phone}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label htmlFor="dateOfBirth" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="dateOfBirth" className="block text-sm font-medium text-sl-ink mb-1">
                 Date of Birth
               </label>
               <input
@@ -275,14 +275,14 @@ export default function AthleteDetailPage() {
                 name="dateOfBirth"
                 value={form.dateOfBirth}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="positions" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="positions" className="block text-sm font-medium text-sl-ink mb-1">
                 Positions
               </label>
               <input
@@ -292,11 +292,11 @@ export default function AthleteDetailPage() {
                 value={form.positions}
                 onChange={handleChange}
                 placeholder="e.g. Forward, Midfielder"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
             <div>
-              <label htmlFor="jerseyNumber" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="jerseyNumber" className="block text-sm font-medium text-sl-ink mb-1">
                 Jersey Number
               </label>
               <input
@@ -305,13 +305,13 @@ export default function AthleteDetailPage() {
                 name="jerseyNumber"
                 value={form.jerseyNumber}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="status" className="block text-sm font-medium text-sl-ink mb-1">
               Status
             </label>
             <select
@@ -319,7 +319,7 @@ export default function AthleteDetailPage() {
               name="status"
               value={form.status}
               onChange={handleChange}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine focus:border-transparent bg-sl-surface text-sl-ink"
             >
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
@@ -330,14 +330,14 @@ export default function AthleteDetailPage() {
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors disabled:opacity-50"
             >
               {isSaving ? 'Saving...' : 'Save'}
             </button>
             <button
               type="button"
               onClick={cancelEditing}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              className="rounded-lg border border-sl-border-strong px-4 py-2 text-sm font-medium text-sl-ink hover:bg-sl-surface-subtle transition-colors"
             >
               Cancel
             </button>
@@ -345,26 +345,26 @@ export default function AthleteDetailPage() {
         </form>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Details</h2>
+          <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
+            <h2 className="text-lg font-semibold text-sl-ink mb-4">Details</h2>
             <dl className="space-y-3">
               <div>
-                <dt className="text-sm font-medium text-gray-500">Phone</dt>
-                <dd className="text-sm text-gray-900">{athlete.phone || '-'}</dd>
+                <dt className="text-sm font-medium text-sl-ink-muted">Phone</dt>
+                <dd className="text-sm text-sl-ink">{athlete.phone || '-'}</dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-gray-500">Date of Birth</dt>
-                <dd className="text-sm text-gray-900">{athlete.dateOfBirth || '-'}</dd>
+                <dt className="text-sm font-medium text-sl-ink-muted">Date of Birth</dt>
+                <dd className="text-sm text-sl-ink">{athlete.dateOfBirth || '-'}</dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-gray-500">Positions</dt>
-                <dd className="text-sm text-gray-900">
+                <dt className="text-sm font-medium text-sl-ink-muted">Positions</dt>
+                <dd className="text-sm text-sl-ink">
                   {athlete.positions?.length > 0 ? athlete.positions.join(', ') : '-'}
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-gray-500">Jersey Number</dt>
-                <dd className="text-sm text-gray-900">{athlete.jerseyNumber || '-'}</dd>
+                <dt className="text-sm font-medium text-sl-ink-muted">Jersey Number</dt>
+                <dd className="text-sm text-sl-ink">{athlete.jerseyNumber || '-'}</dd>
               </div>
             </dl>
           </div>
@@ -372,8 +372,8 @@ export default function AthleteDetailPage() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Team Memberships</h2>
+        <div className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6">
+          <h2 className="text-lg font-semibold text-sl-ink mb-4">Team Memberships</h2>
           <PersonTeamMembershipsManager
             memberId={athlete.athleteId}
             memberType="athlete"

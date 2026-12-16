@@ -194,7 +194,7 @@ export default function TeamCoachesPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="text-gray-500">Loading coaches...</div>
+        <div className="text-sl-ink-muted">Loading coaches...</div>
       </div>
     );
   }
@@ -204,7 +204,7 @@ export default function TeamCoachesPage() {
       <div className="mb-6">
         <Link
           href={`/teams/${teamId}`}
-          className="text-sm text-blue-600 hover:underline"
+          className="text-sm text-sl-pine hover:underline"
         >
           &larr; Back to Team
         </Link>
@@ -213,14 +213,14 @@ export default function TeamCoachesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-3xl font-bold text-gray-900">
+            <h1 className="text-3xl font-bold text-sl-ink">
               {currentTeam ? `${currentTeam.name} Coaches` : 'Team Coaches'}
             </h1>
-            <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-0.5 text-xs font-semibold">
+            <span className="inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 px-3 py-0.5 text-xs font-semibold">
               Team Roster
             </span>
           </div>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-sl-ink-muted mt-1">
             Active coaches and ride leaders assigned to this team.
           </p>
         </div>
@@ -229,14 +229,14 @@ export default function TeamCoachesPage() {
             <button
               type="button"
               onClick={handleScrollToInvites}
-              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-4 py-2 text-sm font-semibold text-sl-ink hover:bg-sl-surface-subtle transition-colors"
             >
               Invite Staff
             </button>
             <button
               type="button"
               onClick={() => setShowAddForm(!showAddForm)}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white font-semibold hover:bg-blue-700 transition-colors"
+              className="rounded-lg bg-sl-pine px-4 py-2 text-sm text-sl-on-pine font-semibold hover:bg-sl-pine-hover transition-colors"
             >
               {showAddForm ? 'Cancel' : 'Add Existing Member'}
             </button>
@@ -247,28 +247,28 @@ export default function TeamCoachesPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg bg-red-50 border border-red-200 p-4 mb-6"
+          className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 mb-6"
         >
-          <p className="text-red-800">{error}</p>
+          <p className="text-red-800 dark:text-red-200">{error}</p>
         </div>
       )}
 
       {showAddForm && (
         <form
           onSubmit={handleAdd}
-          className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6 space-y-4"
+          className="bg-sl-surface rounded-xl shadow-sm border border-sl-border p-6 mb-6 space-y-4"
         >
-          <h2 className="text-lg font-semibold text-gray-900">
+          <h2 className="text-lg font-semibold text-sl-ink">
             Add Existing Coach to Team
           </h2>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-sl-ink-muted">
             Link an existing organization coach to this team without creating a
             duplicate profile.
           </p>
           {availableCoaches.length === 0 ? (
-            <div className="text-sm text-gray-500">
+            <div className="text-sm text-sl-ink-muted">
               No available coaches.{' '}
-              <Link href="/coaches/new" className="text-blue-600 hover:underline">
+              <Link href="/coaches/new" className="text-sl-pine hover:underline">
                 Create a new coach
               </Link>{' '}
               first.
@@ -278,7 +278,7 @@ export default function TeamCoachesPage() {
               <div>
                 <label
                   htmlFor="select-existing-coach"
-                  className="block text-sm font-medium text-gray-700 mb-1"
+                  className="block text-sm font-medium text-sl-ink mb-1"
                 >
                   Select Coach *
                 </label>
@@ -287,7 +287,7 @@ export default function TeamCoachesPage() {
                   required
                   value={selectedCoachId}
                   onChange={(e) => setSelectedCoachId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine bg-sl-surface text-sl-ink"
                 >
                   <option value="">Choose a coach...</option>
                   {availableCoaches.map((c) => (
@@ -301,7 +301,7 @@ export default function TeamCoachesPage() {
               <div>
                 <label
                   htmlFor="select-coach-role"
-                  className="block text-sm font-medium text-gray-700 mb-1"
+                  className="block text-sm font-medium text-sl-ink mb-1"
                 >
                   Team Role
                 </label>
@@ -309,7 +309,7 @@ export default function TeamCoachesPage() {
                   id="select-coach-role"
                   value={selectedRole}
                   onChange={(e) => setSelectedRole(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sl-pine bg-sl-surface text-sl-ink"
                 >
                   <option value="head_coach">Head Coach</option>
                   <option value="assistant_coach">Assistant Coach</option>
@@ -319,7 +319,7 @@ export default function TeamCoachesPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || !selectedCoachId}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-white font-semibold hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                className="rounded-lg bg-sl-pine px-4 py-2 text-sl-on-pine font-semibold hover:bg-sl-pine-hover disabled:opacity-50 transition-colors"
               >
                 {isSubmitting ? 'Adding...' : 'Add to Team'}
               </button>
@@ -328,26 +328,26 @@ export default function TeamCoachesPage() {
         </form>
       )}
 
-      <div className="rounded-xl bg-white shadow-sm border border-gray-200 overflow-x-auto">
+      <div className="rounded-xl bg-sl-surface shadow-sm border border-sl-border overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="border-b border-gray-200">
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+            <tr className="border-b border-sl-border">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Name
               </th>
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Email
               </th>
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Team Role
               </th>
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Account / Invite
               </th>
-              <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-left text-sm font-medium text-sl-ink-muted">
                 Certifications
               </th>
-              <th className="px-6 py-3 text-right text-sm font-medium text-gray-500">
+              <th className="px-6 py-3 text-right text-sm font-medium text-sl-ink-muted">
                 Actions
               </th>
             </tr>
@@ -357,7 +357,7 @@ export default function TeamCoachesPage() {
               <tr>
                 <td
                   colSpan={6}
-                  className="px-6 py-12 text-center text-sm text-gray-500"
+                  className="px-6 py-12 text-center text-sm text-sl-ink-muted"
                 >
                   No active coaches assigned to this team yet.
                 </td>
@@ -373,37 +373,37 @@ export default function TeamCoachesPage() {
                 return (
                   <tr
                     key={coach.teamMemberId}
-                    className="border-b border-gray-100 hover:bg-gray-50"
+                    className="border-b border-sl-border hover:bg-sl-surface-subtle"
                   >
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                    <td className="px-6 py-4 text-sm font-medium text-sl-ink">
                       <Link
                         href={`/coaches/${coach.memberId}`}
-                        className="text-blue-600 hover:underline"
+                        className="text-sl-pine hover:underline"
                       >
                         {coach.details.firstName} {coach.details.lastName}
                       </Link>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-600">
+                    <td className="px-6 py-4 text-sm text-sl-ink-muted">
                       {coach.details.email || '—'}
                     </td>
                     <td className="px-6 py-4">
-                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-purple-100 text-purple-800">
+                      <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200">
                         {coach.role}
                       </span>
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex flex-wrap items-center gap-2">
                         {isAccountActive ? (
-                          <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-medium">
+                          <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 px-2.5 py-0.5 text-xs font-medium">
                             Account Active
                           </span>
                         ) : pendingInvite ? (
-                          <span className="inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2.5 py-0.5 text-xs font-medium">
+                          <span className="inline-flex items-center rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 px-2.5 py-0.5 text-xs font-medium">
                             Invite Pending
                           </span>
                         ) : (
                           <>
-                            <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-medium">
+                            <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-xs font-medium">
                               Not Invited
                             </span>
                             <RoleGuard
@@ -415,7 +415,7 @@ export default function TeamCoachesPage() {
                                 onClick={() =>
                                   handleQuickInviteCoach(coach.details)
                                 }
-                                className="rounded-md border border-blue-200 px-2 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                                className="rounded-md border border-sl-pine/30 px-2 py-0.5 text-xs font-medium text-sl-pine hover:bg-sl-pine-soft"
                               >
                                 Invite
                               </button>
@@ -429,7 +429,7 @@ export default function TeamCoachesPage() {
                         {(coach.details.certifications || []).map((cert) => (
                           <span
                             key={cert}
-                            className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
+                            className="inline-flex items-center rounded-full bg-sl-surface-subtle px-2 py-0.5 text-xs text-sl-ink-muted"
                           >
                             {cert}
                           </span>
@@ -444,7 +444,7 @@ export default function TeamCoachesPage() {
                         <button
                           type="button"
                           onClick={() => handleRemove(coach.teamMemberId)}
-                          className="text-sm text-red-600 hover:underline"
+                          className="text-sm text-red-800 dark:text-red-200 hover:underline"
                         >
                           Remove
                         </button>

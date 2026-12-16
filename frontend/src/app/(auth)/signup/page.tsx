@@ -69,7 +69,7 @@ function SignUpForm() {
   }
 
   if (isLoading || isAuthenticated) {
-    return <div className="text-center text-gray-500 py-8">Loading...</div>;
+    return <div className="text-center text-sl-ink-muted py-8">Loading...</div>;
   }
 
   const loginHref = inviteCode
@@ -78,15 +78,15 @@ function SignUpForm() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-center text-gray-900 mb-1">
+      <h1 className="text-2xl font-bold text-center text-sl-ink mb-1">
         Create your account
       </h1>
-      <p className="text-center text-sm text-gray-500 mb-6">
+      <p className="text-center text-sm text-sl-ink-muted mb-6">
         Fastest way: continue with Google — no password required
       </p>
 
       {error && (
-        <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+        <div role="alert" className="mb-4 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 rounded-lg text-sm">
           {error}
         </div>
       )}
@@ -99,16 +99,16 @@ function SignUpForm() {
 
       <div className="my-6 relative">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-gray-200" />
+          <div className="w-full border-t border-sl-border" />
         </div>
         <div className="relative flex justify-center text-xs uppercase tracking-wide">
-          <span className="bg-white px-3 text-gray-400">or create with email</span>
+          <span className="bg-sl-surface px-3 text-sl-ink-muted">or create with email</span>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="auth-field">
-          <label htmlFor="full-name" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="full-name" className="block text-sm font-medium text-sl-ink mb-1">
             Full Name
           </label>
           <input
@@ -120,17 +120,17 @@ function SignUpForm() {
             required
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full px-3 py-2 border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted rounded-lg focus:ring-2 focus:ring-sl-pine focus:border-sl-pine"
             placeholder="Alex Rivera"
           />
           <p className="field-error">Please enter your name.</p>
         </div>
 
         <div className="auth-field">
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="email" className="block text-sm font-medium text-sl-ink mb-1">
             Email
           </label>
-          <span id="signup-email-hint" className="block text-xs text-gray-500 mb-1">
+          <span id="signup-email-hint" className="block text-xs text-sl-ink-muted mb-1">
             Format: you@example.com
           </span>
           <input
@@ -144,7 +144,7 @@ function SignUpForm() {
             aria-describedby="signup-email-hint"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full px-3 py-2 border border-sl-border-strong bg-sl-surface text-sl-ink placeholder:text-sl-ink-muted rounded-lg focus:ring-2 focus:ring-sl-pine focus:border-sl-pine"
             placeholder="you@example.com"
           />
           <p className="field-error">
@@ -153,12 +153,12 @@ function SignUpForm() {
         </div>
 
         <div className="auth-field">
-          <label htmlFor="new-password" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="new-password" className="block text-sm font-medium text-sl-ink mb-1">
             Password
           </label>
           <ul
             id="signup-password-rules"
-            className="rules-list text-xs text-gray-500 list-disc pl-4 mb-1.5 space-y-0.5"
+            className="rules-list text-xs text-sl-ink-muted list-disc pl-4 mb-1.5 space-y-0.5"
           >
             <li>At least 8 characters</li>
             <li>One uppercase letter, one lowercase letter, one number, and one symbol</li>
@@ -176,13 +176,13 @@ function SignUpForm() {
               aria-describedby="signup-password-rules"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 pr-16 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-3 py-2 pr-16 border border-sl-border-strong bg-sl-surface text-sl-ink rounded-lg focus:ring-2 focus:ring-sl-pine focus:border-sl-pine"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute inset-y-0 right-2 px-2 text-xs font-medium text-gray-600 hover:text-gray-900"
+              className="absolute inset-y-0 right-2 px-2 text-xs font-medium text-sl-ink-muted hover:text-sl-ink"
             >
               {showPassword ? 'Hide' : 'Show'}
             </button>
@@ -195,15 +195,15 @@ function SignUpForm() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-2.5 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium transition-colors"
+          className="w-full py-2.5 px-4 bg-sl-pine text-sl-on-pine rounded-lg hover:bg-sl-pine-hover disabled:opacity-50 font-medium transition-colors"
         >
           {isSubmitting ? 'Creating account...' : 'Create Account'}
         </button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-gray-600">
+      <p className="mt-5 text-center text-sm text-sl-ink-muted">
         Already have an account?{' '}
-        <Link href={loginHref} className="text-blue-600 font-medium hover:underline">
+        <Link href={loginHref} className="text-sl-pine font-medium hover:underline">
           Sign in
         </Link>
       </p>
@@ -213,7 +213,7 @@ function SignUpForm() {
 
 export default function SignUpPage() {
   return (
-    <Suspense fallback={<div className="text-center text-gray-500 py-8">Loading...</div>}>
+    <Suspense fallback={<div className="text-center text-sl-ink-muted py-8">Loading...</div>}>
       <SignUpForm />
     </Suspense>
   );

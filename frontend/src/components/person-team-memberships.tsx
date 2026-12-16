@@ -52,7 +52,7 @@ export function TeamMembershipBadges({
 
   if (active.length === 0) {
     return (
-      <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-0.5 text-xs font-medium">
+      <span className="inline-flex items-center rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-2.5 py-0.5 text-xs font-medium">
         Unassigned
       </span>
     );
@@ -64,7 +64,7 @@ export function TeamMembershipBadges({
         <Link
           key={`${membership.teamId}-${membership.role}`}
           href={`/teams/${membership.teamId}`}
-          className="inline-flex items-center rounded-full bg-blue-50 border border-blue-200 text-blue-800 px-2.5 py-0.5 text-xs font-medium hover:bg-blue-100 transition-colors"
+          className="inline-flex items-center rounded-full bg-sl-pine-soft border border-sl-pine/30 text-sl-pine px-2.5 py-0.5 text-xs font-medium hover:opacity-90 transition-colors"
         >
           {membership.teamName} · {membership.role}
         </Link>
@@ -218,16 +218,16 @@ export function PersonTeamMembershipsManager({
       {error && (
         <div
           role="alert"
-          className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700"
+          className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200"
         >
           {error}
         </div>
       )}
 
       {isLoading ? (
-        <p className="text-sm text-gray-500">Loading team memberships...</p>
+        <p className="text-sm text-sl-ink-muted">Loading team memberships...</p>
       ) : memberships.length === 0 ? (
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-sl-ink-muted">
           {personName ? `${personName} is` : 'Not'} currently unassigned to any
           team.
         </p>
@@ -236,16 +236,16 @@ export function PersonTeamMembershipsManager({
           {memberships.map((membership) => (
             <li
               key={membership.teamMemberId}
-              className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2"
+              className="flex items-center justify-between gap-3 rounded-lg border border-sl-border bg-sl-surface-subtle px-3 py-2"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   href={`/teams/${membership.teamId}`}
-                  className="text-sm font-medium text-blue-600 hover:underline"
+                  className="text-sm font-medium text-sl-pine hover:underline"
                 >
                   {membership.teamName}
                 </Link>
-                <span className="inline-flex items-center rounded-full bg-blue-50 border border-blue-200 text-blue-800 px-2 py-0.5 text-xs font-medium">
+                <span className="inline-flex items-center rounded-full bg-sl-pine-soft border border-sl-pine/30 text-sl-pine px-2 py-0.5 text-xs font-medium">
                   {membership.role}
                 </span>
               </div>
@@ -254,7 +254,7 @@ export function PersonTeamMembershipsManager({
                   type="button"
                   disabled={isMutating}
                   onClick={() => handleRemoveFromTeam(membership.teamMemberId)}
-                  className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                  className="text-xs font-medium text-sl-danger hover:underline disabled:opacity-50"
                 >
                   Remove
                 </button>
@@ -268,12 +268,12 @@ export function PersonTeamMembershipsManager({
         {availableTeamsToAdd.length > 0 && (
           <form
             onSubmit={handleAddToTeam}
-            className="pt-3 border-t border-gray-200 flex flex-wrap items-end gap-2.5"
+            className="pt-3 border-t border-sl-border flex flex-wrap items-end gap-2.5"
           >
             <div className="flex-1 min-w-[160px]">
               <label
                 htmlFor={`assign-team-${memberId}`}
-                className="block text-xs font-medium text-gray-700 mb-1"
+                className="block text-xs font-medium text-sl-ink mb-1"
               >
                 Add to Team
               </label>
@@ -282,7 +282,7 @@ export function PersonTeamMembershipsManager({
                 aria-label="Add to Team"
                 value={targetTeamId}
                 onChange={(e) => setTargetTeamId(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
+                className="w-full rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-2.5 py-1.5 text-sm"
               >
                 <option value="">Select a team...</option>
                 {availableTeamsToAdd.map((team) => (
@@ -295,7 +295,7 @@ export function PersonTeamMembershipsManager({
             <div>
               <label
                 htmlFor={`assign-role-${memberId}`}
-                className="block text-xs font-medium text-gray-700 mb-1"
+                className="block text-xs font-medium text-sl-ink mb-1"
               >
                 Team Role
               </label>
@@ -304,7 +304,7 @@ export function PersonTeamMembershipsManager({
                 aria-label="Team Role"
                 value={targetRole}
                 onChange={(e) => setTargetRole(e.target.value)}
-                className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm"
+                className="rounded-lg border border-sl-border-strong bg-sl-surface text-sl-ink px-2.5 py-1.5 text-sm"
               >
                 {roleOptions.map((role) => (
                   <option key={role.value} value={role.value}>
@@ -316,7 +316,7 @@ export function PersonTeamMembershipsManager({
             <button
               type="submit"
               disabled={isMutating || !targetTeamId}
-              className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-lg bg-sl-pine px-3.5 py-1.5 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
             >
               {isMutating ? 'Saving...' : 'Assign'}
             </button>
@@ -341,20 +341,20 @@ export function ManagePersonTeamsModal({
       aria-modal="true"
       aria-label={`Manage teams for ${personName ?? memberType}`}
     >
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl border border-gray-200 p-6">
+      <div className="w-full max-w-lg rounded-2xl bg-sl-surface shadow-xl border border-sl-border p-6">
         <div className="flex items-center justify-between gap-4 mb-4">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">
+            <h2 className="text-lg font-bold text-sl-ink">
               Manage Team Assignments
             </h2>
             {personName && (
-              <p className="text-sm text-gray-500">{personName}</p>
+              <p className="text-sm text-sl-ink-muted">{personName}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-1.5 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle"
           >
             Close
           </button>

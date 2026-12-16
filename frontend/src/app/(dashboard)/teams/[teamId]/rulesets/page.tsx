@@ -127,11 +127,11 @@ const DISCIPLINE_LABELS: Record<SportDiscipline, string> = {
 };
 
 const DISCIPLINE_BADGE_STYLES: Record<SportDiscipline, string> = {
-  mtb_nica: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  cyclocross: 'bg-amber-100 text-amber-800 border-amber-200',
-  gravel: 'bg-orange-100 text-orange-800 border-orange-200',
-  road: 'bg-blue-100 text-blue-800 border-blue-200',
-  other: 'bg-gray-100 text-gray-800 border-gray-200',
+  mtb_nica: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800',
+  cyclocross: 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800',
+  gravel: 'bg-sl-sandstone-soft text-sl-sandstone border-sl-sandstone/40',
+  road: 'bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 border-sl-pine/30',
+  other: 'bg-sl-surface-subtle text-sl-ink border-sl-border',
 };
 
 const DIVISION_LABELS: Record<CategoryDivision, string> = {
@@ -147,15 +147,15 @@ const SOURCE_BADGES: Record<
 > = {
   team: {
     label: 'Team Override',
-    style: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    style: 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800',
   },
   organization: {
     label: 'Org Default',
-    style: 'bg-blue-100 text-blue-800 border-blue-200',
+    style: 'bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 border-sl-pine/30',
   },
   default: {
     label: 'Utah NICA Default',
-    style: 'bg-gray-100 text-gray-800 border-gray-200',
+    style: 'bg-sl-surface-subtle text-sl-ink border-sl-border',
   },
 };
 
@@ -499,7 +499,7 @@ export default function TeamLeagueRulesetsPage() {
 
   if (isLoading) {
     return (
-      <div className="py-12 text-center text-gray-500">
+      <div className="py-12 text-center text-sl-ink-muted">
         Loading league rulesets...
       </div>
     );
@@ -512,16 +512,16 @@ export default function TeamLeagueRulesetsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
+          <div className="flex items-center gap-2 text-sm text-sl-ink-muted mb-1">
             <Link
               href={`/teams/${teamId}`}
-              className="text-blue-600 hover:underline font-medium"
+              className="text-sl-pine hover:underline font-medium"
             >
               &larr; Back to Team
             </Link>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-bold text-gray-900">
+            <h1 className="text-3xl font-bold text-sl-ink">
               League Rulesets
             </h1>
             <span
@@ -531,7 +531,7 @@ export default function TeamLeagueRulesetsPage() {
               {activeBadge.label}
             </span>
           </div>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-sl-ink-muted mt-1">
             Configure eligibility thresholds, registration system labels,
             youth-safety coaching guardrails, category ladders, and race series
             stages for your league.
@@ -543,7 +543,7 @@ export default function TeamLeagueRulesetsPage() {
             type="button"
             onClick={handleResetToOrgDefault}
             disabled={isResetting}
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            className="rounded-lg border border-sl-border-strong bg-sl-surface px-4 py-2 text-sm font-semibold text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
           >
             {isResetting ? 'Resetting...' : 'Reset to Org Default'}
           </button>
@@ -553,14 +553,14 @@ export default function TeamLeagueRulesetsPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-800"
+          className="rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200"
         >
           {error}
         </div>
       )}
 
       {bannerMessage && (
-        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
+        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 text-sm text-emerald-900 dark:text-emerald-200">
           {bannerMessage}
         </div>
       )}
@@ -568,24 +568,24 @@ export default function TeamLeagueRulesetsPage() {
       {/* League Preset Picker */}
       <section
         aria-labelledby="preset-picker-heading"
-        className="rounded-xl bg-white border border-gray-200 shadow-sm p-6 space-y-4"
+        className="rounded-xl bg-sl-surface border border-sl-border shadow-sm p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2
               id="preset-picker-heading"
-              className="text-lg font-bold text-gray-900"
+              className="text-lg font-bold text-sl-ink"
             >
               Curated League Presets
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-sl-ink-muted mt-0.5">
               Start from a built-in league template and customize any threshold
               or category below.
             </p>
           </div>
 
           <RoleGuard allowedRoles={TEAM_EDITOR_ROLES}>
-            <label className="inline-flex items-center gap-2 text-sm text-gray-700">
+            <label className="inline-flex items-center gap-2 text-sm text-sl-ink">
               <input
                 type="checkbox"
                 checked={seedWaveConfigs}
@@ -604,13 +604,13 @@ export default function TeamLeagueRulesetsPage() {
                 key={preset.presetId}
                 className={`rounded-xl border p-4 flex flex-col justify-between gap-3 ${
                   isActivePreset
-                    ? 'border-blue-400 bg-blue-50/40'
-                    : 'border-gray-200 bg-white'
+                    ? 'border-sl-pine bg-sl-pine-soft'
+                    : 'border-sl-border bg-sl-surface'
                 }`}
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold text-gray-900 text-sm">
+                    <h3 className="font-semibold text-sl-ink text-sm">
                       {preset.leagueName}
                     </h3>
                     <span
@@ -619,34 +619,34 @@ export default function TeamLeagueRulesetsPage() {
                       {DISCIPLINE_LABELS[preset.sportDiscipline]}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-600">{preset.description}</p>
-                  <div className="flex flex-wrap gap-1.5 text-[11px] text-gray-700 pt-1">
-                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                  <p className="text-xs text-sl-ink-muted">{preset.description}</p>
+                  <div className="flex flex-wrap gap-1.5 text-[11px] text-sl-ink pt-1">
+                    <span className="rounded bg-sl-surface-subtle px-2 py-0.5">
                       {preset.registrationSystemLabel}
                     </span>
-                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                    <span className="rounded bg-sl-surface-subtle px-2 py-0.5">
                       {preset.requiredTrailWorkHours}h trail
                     </span>
-                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                    <span className="rounded bg-sl-surface-subtle px-2 py-0.5">
                       {preset.requiredTeamShifts} team /{' '}
                       {preset.requiredLeagueShifts} league shifts
                     </span>
-                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                    <span className="rounded bg-sl-surface-subtle px-2 py-0.5">
                       {preset.maxRiderToLeaderRatio}:1 ratio
                     </span>
-                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                    <span className="rounded bg-sl-surface-subtle px-2 py-0.5">
                       {preset.categoryLadder.length} categories
                     </span>
                   </div>
                 </div>
 
                 <RoleGuard allowedRoles={TEAM_EDITOR_ROLES}>
-                  <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
+                  <div className="flex items-center gap-2 pt-2 border-t border-sl-border">
                     <button
                       type="button"
                       onClick={() => handleApplyPreset(preset.presetId, 'team')}
                       disabled={applyingPresetId !== null}
-                      className="flex-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                      className="flex-1 rounded-lg bg-sl-pine px-3 py-1.5 text-xs font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
                     >
                       {applyingPresetId === preset.presetId
                         ? 'Applying...'
@@ -659,7 +659,7 @@ export default function TeamLeagueRulesetsPage() {
                           handleApplyPreset(preset.presetId, 'organization')
                         }
                         disabled={applyingPresetId !== null}
-                        className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        className="rounded-lg border border-sl-border-strong bg-sl-surface px-2.5 py-1.5 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
                       >
                         Org Default
                       </button>
@@ -675,16 +675,16 @@ export default function TeamLeagueRulesetsPage() {
       {/* Eligibility & Volunteer Thresholds */}
       <section
         aria-labelledby="eligibility-heading"
-        className="rounded-xl bg-white border border-gray-200 shadow-sm p-6 space-y-4"
+        className="rounded-xl bg-sl-surface border border-sl-border shadow-sm p-6 space-y-4"
       >
         <div>
           <h2
             id="eligibility-heading"
-            className="text-lg font-bold text-gray-900"
+            className="text-lg font-bold text-sl-ink"
           >
             Eligibility &amp; Volunteer Thresholds
           </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="text-xs text-sl-ink-muted mt-0.5">
             Controls how athlete race eligibility is computed across Obligations
             and Race Day call-up checks.
           </p>
@@ -694,7 +694,7 @@ export default function TeamLeagueRulesetsPage() {
           <div>
             <label
               htmlFor="league-name"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               League Name
             </label>
@@ -704,14 +704,14 @@ export default function TeamLeagueRulesetsPage() {
               value={leagueName}
               onChange={(e) => setLeagueName(e.target.value)}
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             />
           </div>
 
           <div>
             <label
               htmlFor="sport-discipline"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               Sport Discipline
             </label>
@@ -722,7 +722,7 @@ export default function TeamLeagueRulesetsPage() {
                 setSportDiscipline(e.target.value as SportDiscipline)
               }
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             >
               {Object.entries(DISCIPLINE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -735,7 +735,7 @@ export default function TeamLeagueRulesetsPage() {
           <div>
             <label
               htmlFor="registration-label"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               Registration System Label
             </label>
@@ -746,12 +746,12 @@ export default function TeamLeagueRulesetsPage() {
               onChange={(e) => setRegistrationSystemLabel(e.target.value)}
               placeholder="PitZone, USA Cycling, BikeReg, Club Waiver"
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             />
           </div>
 
           <div className="flex items-end pb-2">
-            <label className="inline-flex items-center gap-2 text-sm text-gray-700">
+            <label className="inline-flex items-center gap-2 text-sm text-sl-ink">
               <input
                 id="require-registration"
                 type="checkbox"
@@ -770,7 +770,7 @@ export default function TeamLeagueRulesetsPage() {
           <div>
             <label
               htmlFor="trail-hours"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               Required Trail Work Hours
             </label>
@@ -785,14 +785,14 @@ export default function TeamLeagueRulesetsPage() {
                 setRequiredTrailWorkHours(Number(e.target.value))
               }
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             />
           </div>
 
           <div>
             <label
               htmlFor="team-shifts"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               Required Team Shifts
             </label>
@@ -805,14 +805,14 @@ export default function TeamLeagueRulesetsPage() {
               value={requiredTeamShifts}
               onChange={(e) => setRequiredTeamShifts(Number(e.target.value))}
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             />
           </div>
 
           <div>
             <label
               htmlFor="league-shifts"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               Required League Shifts
             </label>
@@ -825,7 +825,7 @@ export default function TeamLeagueRulesetsPage() {
               value={requiredLeagueShifts}
               onChange={(e) => setRequiredLeagueShifts(Number(e.target.value))}
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             />
           </div>
         </div>
@@ -834,13 +834,13 @@ export default function TeamLeagueRulesetsPage() {
       {/* Youth Safety & Coaching Guardrails */}
       <section
         aria-labelledby="safety-heading"
-        className="rounded-xl bg-white border border-gray-200 shadow-sm p-6 space-y-4"
+        className="rounded-xl bg-sl-surface border border-sl-border shadow-sm p-6 space-y-4"
       >
         <div>
-          <h2 id="safety-heading" className="text-lg font-bold text-gray-900">
+          <h2 id="safety-heading" className="text-lg font-bold text-sl-ink">
             Youth Safety &amp; Coaching Guardrails
           </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="text-xs text-sl-ink-muted mt-0.5">
             SquadLogic enforces a hard floor of 2 adults per ride group to
             uphold youth safety and Two-Adult Rule policies across all leagues.
           </p>
@@ -850,7 +850,7 @@ export default function TeamLeagueRulesetsPage() {
           <div>
             <label
               htmlFor="max-ratio"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               Max Rider-to-Leader Ratio (e.g. 6 = 6:1)
             </label>
@@ -863,14 +863,14 @@ export default function TeamLeagueRulesetsPage() {
               value={maxRiderToLeaderRatio}
               onChange={(e) => setMaxRiderToLeaderRatio(Number(e.target.value))}
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             />
           </div>
 
           <div>
             <label
               htmlFor="min-leaders"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               Min Leaders per Group (Two-Adult Rule Floor &ge; 2)
             </label>
@@ -883,9 +883,9 @@ export default function TeamLeagueRulesetsPage() {
               value={minLeadersPerGroup}
               onChange={(e) => setMinLeadersPerGroup(Number(e.target.value))}
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             />
-            <p className="text-xs text-amber-700 mt-1">
+            <p className="text-xs text-amber-900 dark:text-amber-200 mt-1">
               Cannot be set below 2 leaders per group (Two-Adult Rule youth
               safety guardrail).
             </p>
@@ -896,17 +896,17 @@ export default function TeamLeagueRulesetsPage() {
       {/* Category Ladder Editor */}
       <section
         aria-labelledby="category-ladder-heading"
-        className="rounded-xl bg-white border border-gray-200 shadow-sm p-6 space-y-4"
+        className="rounded-xl bg-sl-surface border border-sl-border shadow-sm p-6 space-y-4"
       >
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2
               id="category-ladder-heading"
-              className="text-lg font-bold text-gray-900"
+              className="text-lg font-bold text-sl-ink"
             >
               Category Ladder
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-sl-ink-muted mt-0.5">
               Ordered racing categories used in petitions, placements, and race
               planning.
             </p>
@@ -915,7 +915,7 @@ export default function TeamLeagueRulesetsPage() {
             <button
               type="button"
               onClick={handleAddCategory}
-              className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+              className="rounded-lg border border-sl-pine/30 bg-sl-pine-soft px-3 py-1.5 text-xs font-semibold text-sl-ink hover:bg-sl-pine-soft"
             >
               + Add Category
             </button>
@@ -926,9 +926,9 @@ export default function TeamLeagueRulesetsPage() {
           {categoryLadder.map((cat, index) => (
             <div
               key={cat.id}
-              className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center rounded-lg border border-gray-200 p-3 bg-gray-50/50"
+              className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center rounded-lg border border-sl-border p-3 bg-sl-surface-subtle"
             >
-              <div className="md:col-span-1 text-xs font-semibold text-gray-500">
+              <div className="md:col-span-1 text-xs font-semibold text-sl-ink-muted">
                 #{index + 1}
               </div>
               <div className="md:col-span-4">
@@ -941,7 +941,7 @@ export default function TeamLeagueRulesetsPage() {
                   }
                   placeholder="Category name"
                   disabled={!canEditTeam}
-                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm bg-white disabled:bg-gray-100"
+                  className="w-full rounded-md border border-sl-border-strong px-2.5 py-1.5 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
                 />
               </div>
               <div className="md:col-span-3">
@@ -954,7 +954,7 @@ export default function TeamLeagueRulesetsPage() {
                     })
                   }
                   disabled={!canEditTeam}
-                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm bg-white disabled:bg-gray-100"
+                  className="w-full rounded-md border border-sl-border-strong px-2.5 py-1.5 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
                 >
                   {Object.entries(DIVISION_LABELS).map(([val, lbl]) => (
                     <option key={val} value={val}>
@@ -978,7 +978,7 @@ export default function TeamLeagueRulesetsPage() {
                   }
                   placeholder="Laps"
                   disabled={!canEditTeam}
-                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm bg-white disabled:bg-gray-100"
+                  className="w-full rounded-md border border-sl-border-strong px-2.5 py-1.5 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
                 />
               </div>
               <div className="md:col-span-2 flex items-center justify-end gap-1">
@@ -989,7 +989,7 @@ export default function TeamLeagueRulesetsPage() {
                       onClick={() => handleMoveCategory(index, -1)}
                       disabled={index === 0}
                       aria-label={`Move ${cat.name || `category ${index + 1}`} up`}
-                      className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-40"
+                      className="rounded border border-sl-border-strong bg-sl-surface px-2 py-1 text-xs text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-40"
                     >
                       &uarr;
                     </button>
@@ -998,7 +998,7 @@ export default function TeamLeagueRulesetsPage() {
                       onClick={() => handleMoveCategory(index, 1)}
                       disabled={index === categoryLadder.length - 1}
                       aria-label={`Move ${cat.name || `category ${index + 1}`} down`}
-                      className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-40"
+                      className="rounded border border-sl-border-strong bg-sl-surface px-2 py-1 text-xs text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-40"
                     >
                       &darr;
                     </button>
@@ -1007,7 +1007,7 @@ export default function TeamLeagueRulesetsPage() {
                       onClick={() => handleRemoveCategory(index)}
                       disabled={categoryLadder.length <= 1}
                       aria-label={`Remove ${cat.name || `category ${index + 1}`}`}
-                      className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700 hover:bg-red-100 disabled:opacity-40"
+                      className="rounded border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-2 py-1 text-xs text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70 disabled:opacity-40"
                     >
                       Remove
                     </button>
@@ -1022,17 +1022,17 @@ export default function TeamLeagueRulesetsPage() {
       {/* Race Series Stages & Scoring Rules */}
       <section
         aria-labelledby="stages-scoring-heading"
-        className="rounded-xl bg-white border border-gray-200 shadow-sm p-6 space-y-5"
+        className="rounded-xl bg-sl-surface border border-sl-border shadow-sm p-6 space-y-5"
       >
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2
               id="stages-scoring-heading"
-              className="text-lg font-bold text-gray-900"
+              className="text-lg font-bold text-sl-ink"
             >
               Race Series Stages &amp; Scoring Rules
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-sl-ink-muted mt-0.5">
               Define the season race calendar stages and team scoring
               parameters.
             </p>
@@ -1041,7 +1041,7 @@ export default function TeamLeagueRulesetsPage() {
             <button
               type="button"
               onClick={handleAddStage}
-              className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+              className="rounded-lg border border-sl-pine/30 bg-sl-pine-soft px-3 py-1.5 text-xs font-semibold text-sl-ink hover:bg-sl-pine-soft"
             >
               + Add Stage
             </button>
@@ -1052,7 +1052,7 @@ export default function TeamLeagueRulesetsPage() {
           {seriesStages.map((stage, index) => (
             <div
               key={`${stage.key}-${index}`}
-              className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center rounded-lg border border-gray-200 p-3 bg-gray-50/50"
+              className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center rounded-lg border border-sl-border p-3 bg-sl-surface-subtle"
             >
               <div className="md:col-span-3">
                 <input
@@ -1064,7 +1064,7 @@ export default function TeamLeagueRulesetsPage() {
                   }
                   placeholder="stage_key"
                   disabled={!canEditTeam}
-                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm bg-white font-mono disabled:bg-gray-100"
+                  className="w-full rounded-md border border-sl-border-strong px-2.5 py-1.5 text-sm bg-sl-surface font-mono disabled:bg-sl-surface-subtle text-sl-ink"
                 />
               </div>
               <div className="md:col-span-4">
@@ -1077,11 +1077,11 @@ export default function TeamLeagueRulesetsPage() {
                   }
                   placeholder="Stage label"
                   disabled={!canEditTeam}
-                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm bg-white disabled:bg-gray-100"
+                  className="w-full rounded-md border border-sl-border-strong px-2.5 py-1.5 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
                 />
               </div>
               <div className="md:col-span-3">
-                <label className="inline-flex items-center gap-2 text-xs text-gray-700">
+                <label className="inline-flex items-center gap-2 text-xs text-sl-ink">
                   <input
                     type="checkbox"
                     checked={stage.isChampionship}
@@ -1102,7 +1102,7 @@ export default function TeamLeagueRulesetsPage() {
                     onClick={() => handleRemoveStage(index)}
                     disabled={seriesStages.length <= 1}
                     aria-label={`Remove ${stage.label || `stage ${index + 1}`}`}
-                    className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700 hover:bg-red-100 disabled:opacity-40"
+                    className="rounded border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-2 py-1 text-xs text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/70 disabled:opacity-40"
                   >
                     Remove
                   </button>
@@ -1112,11 +1112,11 @@ export default function TeamLeagueRulesetsPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-gray-200">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-sl-border">
           <div>
             <label
               htmlFor="top-scorers-count"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               Top Scorers Count
             </label>
@@ -1128,12 +1128,12 @@ export default function TeamLeagueRulesetsPage() {
               value={topScorersCount}
               onChange={(e) => setTopScorersCount(Number(e.target.value))}
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             />
           </div>
 
           <div className="flex items-end pb-2">
-            <label className="inline-flex items-center gap-2 text-sm text-gray-700">
+            <label className="inline-flex items-center gap-2 text-sm text-sl-ink">
               <input
                 id="require-mixed-gender"
                 type="checkbox"
@@ -1148,7 +1148,7 @@ export default function TeamLeagueRulesetsPage() {
           <div className="md:col-span-2">
             <label
               htmlFor="scoring-notes"
-              className="block text-xs font-semibold uppercase text-gray-600 mb-1"
+              className="block text-xs font-semibold uppercase text-sl-ink-muted mb-1"
             >
               Scoring Notes
             </label>
@@ -1159,7 +1159,7 @@ export default function TeamLeagueRulesetsPage() {
               onChange={(e) => setScoringNotes(e.target.value)}
               placeholder="Optional division scoring or tiebreaker details..."
               disabled={!canEditTeam}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-50"
+              className="w-full rounded-lg border border-sl-border-strong px-3 py-2 text-sm bg-sl-surface disabled:bg-sl-surface-subtle text-sl-ink"
             />
           </div>
         </div>
@@ -1173,7 +1173,7 @@ export default function TeamLeagueRulesetsPage() {
               type="button"
               onClick={() => handleSave('organization')}
               disabled={isSaving}
-              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-4 py-2 text-sm font-semibold text-sl-ink hover:bg-sl-surface-subtle disabled:opacity-50"
             >
               {isSaving ? 'Saving...' : 'Save as Org Default'}
             </button>
@@ -1182,7 +1182,7 @@ export default function TeamLeagueRulesetsPage() {
             type="button"
             onClick={() => handleSave('team')}
             disabled={isSaving}
-            className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            className="rounded-lg bg-sl-pine px-5 py-2 text-sm font-semibold text-sl-on-pine hover:bg-sl-pine-hover disabled:opacity-50"
           >
             {isSaving ? 'Saving...' : 'Save as Team Override'}
           </button>

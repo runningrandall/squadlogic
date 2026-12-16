@@ -120,23 +120,23 @@ export function SetupChecklistCard({
     }
 
     return (
-      <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5">
-        <div className="flex items-center gap-2 text-sm text-blue-900">
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">
+      <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-sl-pine/30 bg-sl-pine-soft px-4 py-2.5">
+        <div className="flex items-center gap-2 text-sm text-sl-ink">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-sl-pine text-xs font-semibold text-sl-on-pine">
             {checklist.completedRequiredCount}
           </span>
           <span className="font-medium">
             {checklist.teamName} setup: {checklist.completedRequiredCount} of{' '}
             {checklist.totalRequiredCount} required steps complete
           </span>
-          <span className="hidden sm:inline text-blue-700">
+          <span className="hidden sm:inline text-sl-pine">
             · ~{checklist.estimatedMinutesRemaining} min left
           </span>
         </div>
         <button
           type="button"
           onClick={handleRestore}
-          className="rounded-full bg-white px-3.5 py-1 text-xs font-semibold text-blue-700 shadow-xs ring-1 ring-blue-300 hover:bg-blue-50 transition-colors shrink-0"
+          className="rounded-full bg-sl-surface px-3.5 py-1 text-xs font-semibold text-sl-pine shadow-xs ring-1 ring-sl-pine/40 hover:bg-sl-surface-subtle transition-colors shrink-0"
         >
           Show Setup Checklist
         </button>
@@ -161,8 +161,8 @@ export function SetupChecklistCard({
       aria-label="New Team Setup Checklist"
       className={`mb-8 rounded-2xl border shadow-sm transition-colors ${
         checklist.isComplete
-          ? 'border-emerald-200 bg-emerald-50/60'
-          : 'border-gray-200 bg-white'
+          ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30'
+          : 'border-sl-border bg-sl-surface'
       }`}
     >
       {/* Header */}
@@ -173,24 +173,24 @@ export function SetupChecklistCard({
               <span
                 className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                   checklist.isComplete
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-blue-100 text-blue-800'
+                    ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200'
+                    : 'bg-sl-pine-soft text-sl-pine'
                 }`}
               >
                 {checklist.isComplete ? 'Pilot-Ready' : '5-Minute Setup'}
               </span>
-              <h2 className="text-lg font-bold text-gray-900">
+              <h2 className="text-lg font-bold text-sl-ink">
                 {checklist.teamName}
               </h2>
               {teams && teams.length > 1 && onSelectTeam && (
-                <label className="inline-flex items-center gap-1.5 text-xs text-gray-600">
+                <label className="inline-flex items-center gap-1.5 text-xs text-sl-ink-muted">
                   <span className="sr-only">Select team</span>
                   <select
                     aria-label="Select team"
                     value={checklist.teamId}
                     onChange={(e) => onSelectTeam(e.target.value)}
                     disabled={isLoading}
-                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                    className="rounded-md border border-sl-border-strong bg-sl-surface px-2 py-1 text-xs font-medium text-sl-ink focus:border-sl-pine focus:ring-1 focus:ring-sl-pine"
                   >
                     {teams.map((t) => (
                       <option key={t.teamId} value={t.teamId}>
@@ -201,7 +201,7 @@ export function SetupChecklistCard({
                 </label>
               )}
             </div>
-            <p id={progressId} className="text-sm text-gray-600">
+            <p id={progressId} className="text-sm text-sl-ink-muted">
               {progressText}
             </p>
           </div>
@@ -212,14 +212,14 @@ export function SetupChecklistCard({
               aria-expanded={isExpanded}
               aria-controls={bodyId}
               onClick={() => setIsExpanded((prev) => !prev)}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              className="rounded-lg border border-sl-border-strong bg-sl-surface px-3 py-1.5 text-xs font-medium text-sl-ink hover:bg-sl-surface-subtle transition-colors"
             >
               {isExpanded ? 'Collapse' : 'Expand'}
             </button>
             <button
               type="button"
               onClick={handleDismiss}
-              className="rounded-lg px-3 py-1.5 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors"
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-sl-ink-muted hover:bg-sl-surface-subtle hover:text-sl-ink transition-colors"
             >
               Dismiss checklist
             </button>
@@ -228,11 +228,11 @@ export function SetupChecklistCard({
 
         {/* Accessible native progress bar */}
         <div className="mt-4">
-          <div className="flex items-center justify-between text-xs font-medium text-gray-500 mb-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-sl-ink-muted mb-1.5">
             <span>Setup progress</span>
             <span>{checklist.percentComplete}%</span>
           </div>
-          <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-gray-200">
+          <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-sl-surface-subtle">
             <progress
               aria-labelledby={progressId}
               value={checklist.completedRequiredCount}
@@ -242,7 +242,7 @@ export function SetupChecklistCard({
             <div
               aria-hidden="true"
               className={`h-full rounded-full transition-all duration-300 ${
-                checklist.isComplete ? 'bg-emerald-600' : 'bg-blue-600'
+                checklist.isComplete ? 'bg-sl-success' : 'bg-sl-pine'
               }`}
               style={{ width: `${checklist.percentComplete}%` }}
             />
@@ -253,20 +253,20 @@ export function SetupChecklistCard({
         {checklist.isComplete && (
           <div
             role="status"
-            className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-emerald-200 bg-white p-4"
+            className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-sl-surface p-4"
           >
             <div className="flex items-start gap-3">
               <span
                 aria-hidden="true"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-bold"
               >
                 ✓
               </span>
               <div>
-                <p className="text-sm font-bold text-emerald-900">
+                <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
                   Your team is ready to roll!
                 </p>
-                <p className="text-xs text-emerald-700 mt-0.5">
+                <p className="text-xs text-emerald-900 dark:text-emerald-200 mt-0.5">
                   All {checklist.totalRequiredCount} required launch steps are
                   complete for {checklist.teamName}.
                   {checklist.completedOptionalCount <
@@ -284,7 +284,7 @@ export function SetupChecklistCard({
       {isExpanded && (
         <div
           id={bodyId}
-          className="border-t border-gray-200/80 divide-y divide-gray-100"
+          className="border-t border-sl-border divide-y divide-sl-border"
         >
           {checklist.steps.map((step) => {
             const stepNum = requiredStepNumbers.get(step.id);
@@ -293,7 +293,7 @@ export function SetupChecklistCard({
               <div
                 key={step.id}
                 className={`p-4 sm:px-6 transition-colors ${
-                  step.completed ? 'bg-gray-50/60' : 'bg-white'
+                  step.completed ? 'bg-sl-surface-subtle/60' : 'bg-sl-surface'
                 }`}
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -302,7 +302,7 @@ export function SetupChecklistCard({
                     {step.completed ? (
                       <span
                         aria-label={`${step.title} completed`}
-                        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 text-sm font-bold"
+                        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 text-sm font-bold"
                       >
                         ✓
                       </span>
@@ -311,8 +311,8 @@ export function SetupChecklistCard({
                         aria-hidden="true"
                         className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                           step.optional
-                            ? 'bg-gray-100 text-gray-600'
-                            : 'bg-blue-100 text-blue-700'
+                            ? 'bg-sl-surface-subtle text-sl-ink-muted'
+                            : 'bg-sl-pine-soft text-sl-pine'
                         }`}
                       >
                         {step.optional ? 'Opt' : stepNum}
@@ -323,35 +323,35 @@ export function SetupChecklistCard({
                       <div className="flex flex-wrap items-center gap-2">
                         <h3
                           className={`text-sm font-semibold ${
-                            step.completed ? 'text-gray-700' : 'text-gray-900'
+                            step.completed ? 'text-sl-ink-muted' : 'text-sl-ink'
                           }`}
                         >
                           {step.title}
                         </h3>
                         {step.optional && (
-                          <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                          <span className="inline-flex items-center rounded-full bg-sl-surface-subtle px-2 py-0.5 text-[11px] font-medium text-sl-ink-muted">
                             Optional
                           </span>
                         )}
                         {!step.completed && (
-                          <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                          <span className="inline-flex items-center rounded-full bg-sl-pine-soft px-2 py-0.5 text-[11px] font-medium text-sl-pine">
                             ~{step.estimatedMinutes} min
                           </span>
                         )}
                       </div>
 
-                      <p className="mt-1 text-xs text-gray-600">
+                      <p className="mt-1 text-xs text-sl-ink-muted">
                         {step.description}
                       </p>
 
-                      <p className="mt-1.5 text-xs font-medium text-gray-500">
+                      <p className="mt-1.5 text-xs font-medium text-sl-ink-muted">
                         {step.metricSummary}
                       </p>
 
                       {step.warning && (
                         <div
                           role="alert"
-                          className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                          className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
                         >
                           <span aria-hidden="true" className="font-bold shrink-0">
                             !
@@ -367,8 +367,8 @@ export function SetupChecklistCard({
                       href={step.href}
                       className={`inline-flex items-center justify-center rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
                         step.completed
-                          ? 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                          : 'bg-blue-600 text-white hover:bg-blue-700'
+                          ? 'border border-sl-border-strong bg-sl-surface text-sl-ink hover:bg-sl-surface-subtle'
+                          : 'bg-sl-pine text-sl-on-pine hover:bg-sl-pine-hover'
                       }`}
                     >
                       {step.ctaLabel}
